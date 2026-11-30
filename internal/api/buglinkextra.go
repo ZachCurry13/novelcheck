@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -20,7 +21,25 @@ func (s *Server) writeFamilyFilters(b *strings.Builder) {
 	}
 }
 
+var kbCache struct {
+	sync.Mutex
+	at   time.Time
+	text string
+}
+
+// writeKindleBackups lists the backup folders; walking thousands of files made this page slow, so the answer is kept five minutes.
 func (s *Server) writeKindleBackups(b *strings.Builder) {
+	kbCache.Lock()
+	defer kbCache.Unlock()
+	if time.Since(kbCache.at) > 5*time.Minute || kbCache.text == "" {
+		var one strings.Builder
+		s.scanKindleBackups(&one)
+		kbCache.at, kbCache.text = time.Now(), one.String()
+	}
+	b.WriteString(kbCache.text)
+}
+
+func (s *Server) scanKindleBackups(b *strings.Builder) {
 	root := filepath.Join(s.Cfg.DataDir, "kindle-backup")
 	b.WriteString("\n== Kindle backups (user / device: files, size, newest file, unfinished pieces) ==\n")
 	users, _ := os.ReadDir(root)

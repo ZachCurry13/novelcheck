@@ -126,7 +126,7 @@ func (s *Server) handleFree(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleFreeBrowse(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page, _ := strconv.Atoi(q.Get("page"))
-	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	p, err := s.freeClient().List(ctx, q.Get("q"), q.Get("topic"), page)
 	if err != nil {

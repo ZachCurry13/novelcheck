@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"time"
 
@@ -112,6 +113,7 @@ func (s *Server) NameLoop(ctx context.Context) {
 			s.Store.RecheckNames()
 			_ = s.Store.SetSetting(namesVersionKey, namesVersion)
 		}
+		s.retryTitles(ctx)
 		if n := s.fixNames(ctx, 2000); n > 0 {
 			s.Store.NotifyRoutine("names-fixed", fmt.Sprintf("Book names: %d books have their true title from Open Library. Calibre books are waiting under Admin → Library → Tidy titles in Calibre.", n), "#/admin?tab=cleanup")
 		}
@@ -138,7 +140,43 @@ func (s *Server) saveTitleInCalibre(ctx context.Context, bookID int64, title str
 	fixed, skipped, ok := s.pushTitles(rec, r, []titlePush{{Book: bookID, Title: title, Series: b.Series, Index: b.SeriesIndex}})
 	if !ok || fixed == 0 {
 		log.Printf("name finder: “%s” → “%s” not saved in Calibre: %s%s", b.Title, title, strings.TrimSpace(rec.Body.String()), strings.Join(skipped, "; "))
+		s.rememberTitleRetry(bookID, title)
 		return false
 	}
 	return true
+}
+
+const keyTitleRetry = "names_retry" // "bookID|title" lines for titles Calibre refused (often because its Content server was behind)
+
+// rememberTitleRetry keeps a title Calibre did not take, to try again the next time the name finder runs.
+func (s *Server) rememberTitleRetry(bookID int64, title string) {
+	lines := strings.Split(strings.TrimSpace(s.Store.Setting(keyTitleRetry)), "\n")
+	prefix := strconv.FormatInt(bookID, 10) + "|"
+	out := []string{}
+	for _, l := range lines {
+		if l != "" && !strings.HasPrefix(l, prefix) {
+			out = append(out, l)
+		}
+	}
+	out = append(out, prefix+strings.ReplaceAll(title, "\n", " "))
+	if len(out) > 50 {
+		out = out[len(out)-50:]
+	}
+	_ = s.Store.SetSetting(keyTitleRetry, strings.Join(out, "\n"))
+}
+
+// retryTitles tries the remembered titles again; one Calibre takes (or that is gone) is forgotten.
+func (s *Server) retryTitles(ctx context.Context) {
+	raw := strings.TrimSpace(s.Store.Setting(keyTitleRetry))
+	if raw == "" {
+		return
+	}
+	_ = s.Store.SetSetting(keyTitleRetry, "") // the ones that fail again are written back by saveTitleInCalibre
+	for _, l := range strings.Split(raw, "\n") {
+		id, title, ok := strings.Cut(l, "|")
+		n, err := strconv.ParseInt(id, 10, 64)
+		if ok && err == nil && ctx.Err() == nil {
+			s.saveTitleInCalibre(ctx, n, title)
+		}
+	}
 }

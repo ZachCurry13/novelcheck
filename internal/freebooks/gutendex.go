@@ -40,6 +40,7 @@ type Client struct {
 	mu       sync.Mutex
 	cache    map[string]cached
 	failedAt time.Time // the last time the service did not answer: for a while nothing waits for it again
+	lastErr  string    // why it last failed, for the bug log
 }
 
 type cached struct {
@@ -114,6 +115,7 @@ func (c *Client) Find(ctx context.Context, title, author string) (Match, bool) {
 		c.cache[key] = cached{m, ok, time.Now()}
 	} else {
 		c.failedAt = time.Now()
+		c.lastErr = err.Error()
 	}
 	c.mu.Unlock()
 	return m, ok
@@ -218,4 +220,14 @@ func Agree(catTitle, catAuthor, title, author string) bool {
 		}
 	}
 	return false
+}
+
+// Status says whether the service answered last time ("" when it never failed), for the bug log.
+func (c *Client) Status() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lastErr == "" {
+		return ""
+	}
+	return c.failedAt.UTC().Format("2006-01-02 15:04") + " UTC: " + c.lastErr
 }

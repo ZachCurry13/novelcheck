@@ -68,6 +68,12 @@ func TestFailureBacksOff(t *testing.T) {
 	if first == 0 || hits != first {
 		t.Fatalf("a second look went to the network: %d then %d", first, hits)
 	}
+	if _, err := c.List(context.Background(), "", "Classics", 1); err == nil || hits != first {
+		t.Fatalf("a list waited for the service again: %v, hits %d", err, hits)
+	}
+	if c.Status() == "" {
+		t.Fatal("the failure should be remembered for the bug log")
+	}
 }
 
 func TestListShowsOnlyEpubBooks(t *testing.T) {

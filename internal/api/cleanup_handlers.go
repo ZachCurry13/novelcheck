@@ -86,8 +86,8 @@ func (s *Server) refreshCalibre() {
 	}
 }
 
-// handleCleanupRefresh: POST re-reads the Calibre library. It answers when that is done, or after a minute
-// with "running" (a big library takes longer than a tunnel waits); the reading carries on either way.
+// handleCleanupRefresh: POST re-reads the Calibre library. It answers when that is done, or after 15 seconds
+// with "running" (a big library takes longer than a page should wait); the reading carries on either way.
 func (s *Server) handleCleanupRefresh(w http.ResponseWriter, r *http.Request) {
 	done := make(chan struct{})
 	go func() {
@@ -99,7 +99,7 @@ func (s *Server) handleCleanupRefresh(w http.ResponseWriter, r *http.Request) {
 	select {
 	case <-done:
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-	case <-time.After(time.Minute):
+	case <-time.After(15 * time.Second):
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "running": true})
 	}
 }

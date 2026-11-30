@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -166,6 +167,7 @@ func (s *Server) matchAudiobooks(ctx context.Context, hc *hardcover.Client, item
 		}
 		if info, ok, err := hc.InfoByTitle(ctx, it.Title, it.Author); err == nil && ok {
 			out = append(out, absMatch{it: it, info: info, certain: true})
+		} else if t, a, split := splitDashTitle(it.Title); split && s.matchSplit(ctx, hc, it, t, a, &out) {
 		} else if t := s.closestTitle(ctx, it.Title, it.Author); t != "" {
 			if info, ok, err := hc.InfoByTitle(ctx, t, it.Author); err == nil && ok {
 				out = append(out, absMatch{it: it, info: info, why: fmt.Sprintf("Found as “%s” (the title looked misspelled)", t)})
@@ -229,4 +231,27 @@ func absFix(it store.AudioItem, b hardcover.BookInfo) audiobookshelf.Fix {
 		f.Cover = b.Image
 	}
 	return f
+}
+
+var dashYear = regexp.MustCompile(`\s*-\s*(1[5-9]\d\d|20\d\d)\s*$`)
+
+// splitDashTitle reads a title made in a folder-name style, "Title - Author" or "Title - Author - 1962", as the title and the author.
+func splitDashTitle(raw string) (title, author string, ok bool) {
+	s := strings.TrimSpace(dashYear.ReplaceAllString(raw, ""))
+	parts := strings.Split(s, " - ")
+	if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" || len(strings.Fields(parts[1])) < 2 || strings.ContainsAny(parts[1], "0123456789") {
+		return "", "", false
+	}
+	return strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1]), true
+}
+
+// matchSplit looks the split title up on Hardcover; a book it finds is the match (Hardcover's title and author then replace the
+// folder-style ones when the fix is applied), but it is only a suggestion to confirm, not a certain one.
+func (s *Server) matchSplit(ctx context.Context, hc *hardcover.Client, it store.AudioItem, title, author string, out *[]absMatch) bool {
+	info, ok, err := hc.InfoByTitle(ctx, title, author)
+	if err != nil || !ok {
+		return false
+	}
+	*out = append(*out, absMatch{it: it, info: info, why: fmt.Sprintf("The title looked like “Title - Author”; found as “%s” by %s", info.Title, strings.Join(info.Authors, " & "))})
+	return true
 }

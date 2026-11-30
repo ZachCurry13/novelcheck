@@ -139,7 +139,7 @@ func (s *Server) errorRecorder(next http.Handler) http.Handler {
 			default:
 			}
 		}
-		if recordable(rec.status) {
+		if recordable(rec.status) && !(rec.status == http.StatusConflict && strings.Contains(string(rec.body), "already")) { // "already running" is not a fault
 			s.noteError(rec, r, rec.status)
 		}
 		if took := time.Since(began); took >= slowAfter && !slowExempt(r.URL.Path) {

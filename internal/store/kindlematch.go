@@ -1,6 +1,7 @@
 package store
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/zachcurry13/novelcheck/internal/titles"
@@ -42,6 +43,9 @@ func koKey(md5, title, authors string) string {
 // file's fingerprint, the book's own title and author (read by the plugin),
 // then guesses from the file name.
 func (s *Store) findForDevice(userID int64, b DeviceBook) (int64, bool) {
+	if kindleTool(b) { // KUAL, KOReader and the like sit among the documents but are not books
+		return 0, true
+	}
 	if o, ok := s.override(userID, deviceKey(b.MD5, b.Filename)); ok {
 		if o.Ignored || o.BookID == 0 || s.bookExists(o.BookID) { // a choice about a book since merged away or deleted is no choice
 			return o.BookID, o.Ignored
@@ -137,4 +141,15 @@ func (s *Store) ApplyMatch(userID int64, ref MatchRef, bookID int64, ignored boo
 func (s *Store) bookExists(id int64) bool {
 	var n int
 	return s.DB.Get(&n, `SELECT COUNT(*) FROM books WHERE id = ?`, id) == nil && n > 0
+}
+
+// kindleTool says whether a "book" on a Kindle is really a tool's launcher (KUAL, KindleForge, KOReader, NovelCheck's own).
+func kindleTool(b DeviceBook) bool {
+	name := strings.ToLower(strings.TrimSuffix(b.Filename, filepath.Ext(b.Filename)))
+	for _, t := range []string{"kual", "koreader", "kindleforge", "novelcheck"} {
+		if name == t || strings.HasPrefix(name, t+"-") || strings.HasPrefix(name, t+"_") || (b.Author == "" && strings.ToLower(strings.TrimSpace(b.Title)) == t) {
+			return true
+		}
+	}
+	return false
 }

@@ -61,6 +61,9 @@ func (t *logTap) keep(line string) {
 	if len(msg) > 20 && msg[4] == '/' && msg[7] == '/' {
 		msg = strings.TrimSpace(msg[20:])
 	}
+	if strings.Contains(msg, "kept its old rating") && strings.HasSuffix(msg, "context canceled") { // a rating cut short by a restart: it is done again
+		return
+	}
 	if msg == "" || !failure.MatchString(msg) || quiet.MatchString(msg) || strings.Contains(msg, `" from `) { // request lines are logged apart
 		return
 	}

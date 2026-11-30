@@ -30,3 +30,14 @@ func TestFromFilename(t *testing.T) {
 		t.Errorf("both readings should be offered: %+v", g)
 	}
 }
+
+func TestFromFilenameBracketsAndTags(t *testing.T) {
+	g := FromFilename("300 Things I Hope (Iain S. Thomas, Carla Kreuser) (z-lib.org).epub")
+	if len(g) < 2 || g[0] != (Guess{"300 Things I Hope", "Iain S. Thomas"}) || g[1] != (Guess{Title: "300 Things I Hope"}) {
+		t.Errorf("author in brackets: %+v", g)
+	}
+	g = FromFilename("Emma (Barnes & Noble Classics Series).epub")
+	if len(g) == 0 || g[0] != (Guess{Title: "Emma"}) {
+		t.Errorf("a series in brackets is not an author: %+v", g)
+	}
+}

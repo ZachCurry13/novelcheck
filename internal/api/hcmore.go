@@ -42,6 +42,13 @@ var hcMoreCache = struct {
 }{m: map[int]hcMore{}}
 
 // handleHCMore: GET /api/books/{id}/hardcover. Empty when nobody connected Hardcover or it doesn't know the book.
+type hcMoreAnswer struct {
+	out hcMore
+	at  time.Time
+}
+
+var hcMoreKept sync.Map // book id -> hcMoreAnswer
+
 func (s *Server) handleHCMore(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r)
 	id, ok := pathID(r, "id")
@@ -56,9 +63,17 @@ func (s *Server) handleHCMore(w http.ResponseWriter, r *http.Request) {
 	}
 	// A person is looking at a page: when Hardcover is resting or busy with the background work (it shares one pace per token), the
 	// page opens without this part after a few seconds instead of waiting a minute or more behind it.
-	hctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
-	defer cancel()
-	out, _ := s.hardcoverMore(hctx, b)
+	var out hcMore
+	if v, ok := hcMoreKept.Load(id); ok && time.Since(v.(hcMoreAnswer).at) < 24*time.Hour { // a book's Hardcover details hardly change in a day
+		out = v.(hcMoreAnswer).out
+	} else {
+		hctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		defer cancel()
+		var err error
+		if out, err = s.hardcoverMore(hctx, b); err == nil && s.Store.RatingsToken() != "" {
+			hcMoreKept.Store(id, hcMoreAnswer{out, time.Now()})
+		}
+	}
 	// Kids see only the similar books they could open in the family's libraries.
 	list := []similarBook{}
 	for _, x := range out.Similar {

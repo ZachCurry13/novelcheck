@@ -12,6 +12,15 @@ becomes the release notes for that version and is shown in the app under
 ### 🔎 Check a book looks for a free copy by itself
 - **The book window searches Project Gutenberg and your automatic catalogs when it opens,** says what it is doing ("Looking for a free copy…", then what it found or where it looked), and offers **Add to NovelCheck (free)** when there is one. Newer books are still under copyright, so most recent books will say none was found.
 
+### 🧰 Fixes from the bug log
+- **Free books fails fast.** When the free-book service does not answer, the list now says so at once and stays quiet for ten minutes, instead of hanging for 12 seconds every time. The bug log shows why it last failed. {admin}
+- **The bug-log page is quicker.** The count of Kindle backup files is kept for five minutes (it took 8 to 13 seconds to load). {admin}
+- **A title Calibre refuses is tried again.** When the name finder's title could not be saved in Calibre (usually because its Content server was behind), it is remembered and tried again at the next daily run.
+- **Audiobooks named like a folder get found.** A title such as "A Wrinkle in Time - Madelein L'Engle - 1962" is also looked up as the title and the author, so the audiobook cleanup can suggest its proper name. The suggestion waits for a parent to confirm. {admin}
+- **More Kindle files match their book.** Names with the author in brackets ("300 Things I Hope (Iain S. Thomas, Carla Kreuser)"), several site tags, and a series in brackets ("Emma (Barnes & Noble Classics Series)") are read properly. Launchers such as KUAL are no longer listed as books that could not be matched.
+- **A book's Hardcover details open faster the second time.** They are kept for a day.
+- **Quieter bug log.** "Already running" refusals and ratings cut short by a restart are no longer listed as errors, the cover finder says nothing when it only skipped books it searched this week, and Library cleanup's "Read Calibre again" answers after 15 seconds and carries on in the background. {admin}
+
 ### 🗂️ Kindle backups, one Kindle one entry
 - **A Kindle's app copy and plugin copy are listed together** under the Kindle's name when they are linked as one Kindle. An app copy that is not linked but is most likely the same Kindle as the person's plugin copy says so, with what to do (link them, then Tidy backups drops the doubled files). {admin}
 

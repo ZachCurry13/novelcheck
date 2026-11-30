@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // Item is one book in a list of free books.
@@ -26,7 +27,21 @@ type Page struct {
 
 // List searches Gutendex (query) or lists a subject (topic), most downloaded first; only books with an EPUB are shown. Not cached or
 // held back by the back-off beyond a refusal while the service is failing: it is a person looking at a page.
-func (c *Client) List(ctx context.Context, query, topic string, page int) (Page, error) {
+func (c *Client) List(ctx context.Context, query, topic string, page int) (p Page, err error) {
+	c.mu.Lock()
+	down := time.Since(c.failedAt) < backoff && c.lastErr != ""
+	last := c.lastErr
+	c.mu.Unlock()
+	if down { // it did not answer a moment ago: say so at once instead of waiting again
+		return Page{}, fmt.Errorf("the free-book service failed a moment ago (%s)", last)
+	}
+	defer func() {
+		if err != nil {
+			c.mu.Lock()
+			c.failedAt, c.lastErr = time.Now(), err.Error()
+			c.mu.Unlock()
+		}
+	}()
 	q := url.Values{"languages": {"en"}}
 	if s := strings.TrimSpace(query); s != "" {
 		q.Set("search", s)
@@ -60,7 +75,7 @@ func (c *Client) List(ctx context.Context, query, topic string, page int) (Page,
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&out); err != nil {
 		return Page{}, err
 	}
-	p := Page{Items: []Item{}, More: out.Next != ""}
+	p = Page{Items: []Item{}, More: out.Next != ""}
 	for _, r := range out.Results {
 		if r.Formats["application/epub+zip"] == "" {
 			continue

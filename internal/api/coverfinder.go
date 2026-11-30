@@ -148,7 +148,7 @@ func (s *Server) findCovers(again, freeOnly bool) {
 		j.Running, j.Current = false, ""
 		found, total, note, skipped, nfree, retry := j.Found, j.Total, j.Note, j.Skipped, j.Free, j.Retry
 		j.mu.Unlock()
-		if total > 0 && (!freeOnly || found > 0) { // the quick pass only says something when it found one
+		if total > 0 && (!freeOnly || found > 0) && (found > 0 || total > skipped) { // the quick pass only says something when it found one; a run that only skipped books searched this week says nothing
 			msg := fmt.Sprintf("Cover finder: found covers for %d of %d books that had none.%s", found, total, note)
 			if nfree > 0 {
 				msg += fmt.Sprintf(" %d of them were free books.", nfree)
