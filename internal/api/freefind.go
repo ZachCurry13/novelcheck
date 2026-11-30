@@ -126,3 +126,14 @@ func (s *Server) freeWishPass(ctx context.Context, tried map[int64]time.Time) {
 		cancel()
 	}
 }
+
+// autoCatalogs are the catalogs that are searched by themselves.
+func (s *Server) autoCatalogs() []opdsclient.Catalog {
+	out := []opdsclient.Catalog{}
+	for _, c := range s.catalogs() {
+		if c.Auto {
+			out = append(out, c)
+		}
+	}
+	return out
+}

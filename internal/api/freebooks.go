@@ -112,13 +112,13 @@ func (s *Server) addEpub(ctx context.Context, u *store.User, title string, data 
 // handleFree: GET /api/free?title=&author= says whether a free copy exists.
 func (s *Server) handleFree(w http.ResponseWriter, r *http.Request) {
 	if !mayAddFree(auth.UserFrom(r)) { // someone who cannot add it is not offered it
-		writeJSON(w, http.StatusOK, map[string]any{"free": false})
+		writeJSON(w, http.StatusOK, map[string]any{"free": false, "can_add": false})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second) // catalogs set to search by themselves are asked too
 	defer cancel()
 	h, ok := s.findFree(ctx, r.URL.Query().Get("title"), r.URL.Query().Get("author"))
-	writeJSON(w, http.StatusOK, map[string]any{"free": ok, "from": h.From})
+	writeJSON(w, http.StatusOK, map[string]any{"free": ok, "from": h.From, "can_add": true, "looked_in": 1 + len(s.autoCatalogs())})
 }
 
 // handleFreeBrowse: GET /api/free/browse?q=&topic=&page= lists free books to look through (anyone signed in may look; adding needs

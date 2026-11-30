@@ -141,10 +141,11 @@ export async function openBook(id, state, onChange) {
         ${owned && can(state.user, "calibre") && b.delete_requests ? `<a href="#/deletions" data-close class="btn-ghost">Review delete requests (${b.delete_requests})</a>` : ""}
       </div>
       ${friend ? "" : removePanel(b, data, entries, owned, state.user)}
+      ${!owned && !friend ? `<p data-free-status class="mb-2 text-xs text-slate-500"></p>` : ""}
       <div class="sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap gap-2 border-t border-slate-800 bg-slate-900/95 px-6 py-3 backdrop-blur">
         ${readable ? `<a href="/reader.html?id=${b.id}" class="btn-primary"><span class="ms" aria-hidden="true">local_library</span>Read</a>` : ""}
         ${on(state.user, "queue") ? `<button data-act="queue" class="${readable ? "btn-secondary" : "btn-primary"}">${owned || friend ? "＋ Nightstand" : "＋ Nightstand (to get)"}</button>` : ""}
-        ${data.free && !owned && !friend ? `<button data-act="free" class="btn-primary" title="A public-domain copy from Project Gutenberg goes into the library">Add the free copy to the library</button>` : ""}
+        ${data.free && !owned && !friend ? `<button data-act="free" class="btn-primary" title="A public-domain copy from Project Gutenberg goes into the library">Add to NovelCheck (free)</button>` : ""}
         ${!owned && !friend ? (data.my_wish ? `<button data-act="unwish" class="btn-ghost" title="Remove it from your wishlist">On your wishlist · Remove</button>` : `<button data-act="wish" class="btn-secondary">Add to Wishlist</button>`) : ""}
         ${manager ? `<button data-act="edit-verdict" class="btn-secondary">Edit rating</button>` : ""}
       </div>
@@ -158,11 +159,14 @@ export async function openBook(id, state, onChange) {
   if (parents) bindAgeAndNotes(dlg, b, data.notes || [], state.user, onChange);
   // The free-copy answer is looked up after the window is open (it can take seconds), then the button is added to the footer.
   if (!data.free && !owned && !friend) {
+    const status = dlg.querySelector("[data-free-status]");
+    if (status) status.textContent = "Looking for a free copy…";
     get(`/api/free?title=${encodeURIComponent(b.title)}&author=${encodeURIComponent(b.author || "")}`).then((r) => {
       const foot = dlg.querySelector(".sticky.border-t");
+      if (status) status.textContent = !r || r.can_add === false ? "" : r.free ? `A free copy is available (${r.from || "free"}).` : `No free copy found in ${r.looked_in > 1 ? `Project Gutenberg or your ${r.looked_in - 1} other catalog${r.looked_in > 2 ? "s" : ""}` : "Project Gutenberg"}.`;
       if (!r?.free || !foot || foot.querySelector('[data-act="free"]')) return;
-      foot.insertAdjacentHTML("afterbegin", `<button data-act="free" class="btn-primary" title="A public-domain copy from Project Gutenberg goes into the library">Add the free copy to the library</button>`);
-    }).catch(() => {});
+      foot.insertAdjacentHTML("afterbegin", `<button data-act="free" class="btn-primary" title="A free copy (${esc(r.from || "public domain")}) goes into the library">Add to NovelCheck (free)</button>`);
+    }).catch(() => { if (status) status.textContent = ""; });
   }
   dlg.onclick = async (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
@@ -227,7 +231,7 @@ export async function openBook(id, state, onChange) {
       btn.textContent = "Adding…";
       const ok = await attempt(() => post("/api/free/add", { title: b.title, author: b.author }), "Added to the library; it shows up in a minute");
       if (ok) btn.textContent = "Added: it shows in the Library soon";
-      else { btn.disabled = false; btn.textContent = "Add the free copy to the library"; }
+      else { btn.disabled = false; btn.textContent = "Add to NovelCheck (free)"; }
     } else if (act === "wish") {
       const note = prompt("Add a note for the family? (optional)", "");
       if (note === null) return;
