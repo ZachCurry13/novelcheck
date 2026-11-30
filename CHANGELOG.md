@@ -12,6 +12,11 @@ becomes the release notes for that version and is shown in the app under
 - **A Kindle that reports an empty list is accepted.** KOReader writes an empty list in a way the server did not understand, so that Kindle's report failed (the "E-a427" error). It now counts as received and the stored list is left alone.
 - **Friends no longer get a notifications error.** The bell is hidden for friend accounts, and the free-copy button is only offered to people who can add books.
 
+### 👪 From Karrin's feedback
+- **The wishlist is private to each person.** Everyone sees only their own wishes. Only an admin sees everyone's and can approve, decline or mark them as got (a parent account used to see and decide them all).
+- **The AI & Scans tab is for admins who were given the AI area.** Parent accounts no longer see it in Admin. They keep People & Rules.
+- **No home address to set on a person's Kindle page.** The admin sets it once under Admin → Integrations and every Kindle picks it up by itself, so the box is gone from Settings → Kindle. {admin}
+
 ## [2.1.56]
 
 ### 📡 The wanted-list feed works with LazyLibrarian

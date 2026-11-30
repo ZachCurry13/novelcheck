@@ -9,7 +9,7 @@ import { tabStrip } from "./tabs.js";
 // [key, icon, label, shown when]: no rule = every parent. Five tabs; the pages of their own (Deep Scan, Integrations,
 // Usage) sit under the tab they belong to, in a second strip.
 const TABS = [
-  ["ai", "🤖", "AI & Scans"],
+  ["ai", "🤖", "AI & Scans", () => canHere("ai")],
   ["users", "👪", "People & Rules"],
   ["cleanup", "🧹", "Library", () => canHere("calibre")],
   ["delivery", "📬", "E-readers & Delivery", () => canHere("calibre") || canHere("services") || canHere("system")],

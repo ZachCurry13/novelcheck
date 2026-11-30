@@ -64,7 +64,7 @@ func (s *Server) handleRemoveWish(w http.ResponseWriter, r *http.Request) {
 // handleWishlist lists the wishlist: everyone's for parents, one's own otherwise.
 func (s *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r)
-	manager := u.Role == store.RoleAdmin || u.Role == store.RoleEditor
+	manager := u.IsAdmin() // only an admin sees everyone's wishes and decides; everyone else sees their own
 	items, err := s.Store.Wishes(u.ID, manager)
 	if err != nil {
 		writeStoreErr(w, err)

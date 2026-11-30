@@ -31,7 +31,7 @@ export async function renderAdmin(view, state) {
   const hasTab = (k) => tabs.some(([t]) => t === k);
   const access = isAdmin && !u.owner ? `<p class="mb-3 text-sm text-slate-400">Your access: ${(u.areas || []).map((a) => esc(AREA_NAMES[a] || a)).join(" · ") || "kids' accounts only"}.
     The main admin can change it.</p>` : "";
-  let current = tabs.some(([k]) => k === tabFromHash()) ? tabFromHash() : "ai";
+  let current = tabs.some(([k]) => k === tabFromHash()) ? tabFromHash() : tabs[0][0];
   view.innerHTML = `
     <h1 class="sr-only">${isAdmin ? "Admin Control Panel" : "Manage NovelCheck"}</h1>
     ${adminNavHTML(current)}

@@ -176,7 +176,7 @@ func (s *Server) Router() http.Handler {
 				r.Delete("/events/{id}", s.handleDeleteEvent)
 				r.Post("/events/{id}/books/{book}/claim", s.handleClaimEventBook)
 				r.Get("/collections/ai/{job}", s.handleFillJob)
-				r.Post("/wishlist/{id}/{action}", s.handleDecideWish)
+				r.With(auth.RequireAdmin).Post("/wishlist/{id}/{action}", s.handleDecideWish)
 				r.Get("/admin/users/{id}/opds", s.handleUserOPDS)
 				r.Get("/admin/users/{id}/kosync", s.handleUserKosync)
 				r.Post("/admin/users/{id}/kosync", s.handleUserKosync)
