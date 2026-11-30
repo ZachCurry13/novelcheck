@@ -189,3 +189,11 @@ func (s *Store) ownedAs(bookID int64, format string) bool {
 		WHERE cb.book_id = ? AND c.name NOT IN ('`+LookedUpCatalog+`', '`+DiscoverCatalog+`', '`+EventsCatalog+`') AND `+cond, bookID)
 	return n > 0
 }
+
+// OpenEbookWishes are the wishes still waiting (not audiobooks) for books that are not in a library yet, oldest first.
+func (s *Store) OpenEbookWishes() []Wish {
+	out := []Wish{}
+	_ = s.DB.Select(&out, `SELECT `+wishCols+` FROM wishlist w JOIN books b ON b.id = w.book_id
+		WHERE w.status IN ('wanted', 'approved') AND w.format != 'audio' AND NOT `+ownedCond+` ORDER BY w.id LIMIT 100`)
+	return out
+}

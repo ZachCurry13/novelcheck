@@ -24,6 +24,7 @@ type Catalog struct {
 	URL  string `json:"url"`
 	User string `json:"user,omitempty"`
 	Pass string `json:"pass,omitempty"`
+	Auto bool   `json:"auto"` // searched by itself for wishes and when a book is checked
 }
 
 // Item is one book found in a catalog; Href is where its EPUB is.

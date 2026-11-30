@@ -51,7 +51,7 @@ func (s *Server) handleFreeCatalogs(w http.ResponseWriter, r *http.Request) {
 	for _, c := range s.catalogs() {
 		row := map[string]any{"id": c.ID, "name": c.Name}
 		if admin {
-			row["url"], row["user"], row["has_pass"] = c.URL, c.User, c.Pass != ""
+			row["url"], row["user"], row["has_pass"], row["auto"] = c.URL, c.User, c.Pass != "", c.Auto
 		}
 		out = append(out, row)
 	}

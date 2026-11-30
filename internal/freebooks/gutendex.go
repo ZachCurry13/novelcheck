@@ -201,3 +201,21 @@ func (c *Client) Fetch(ctx context.Context, m Match) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// Agree says whether a catalog's book (its title and author) is the asked-for one: the title is the same or the asked one followed by a
+// subtitle, and the asked author's last name is among the catalog's authors (when an author was asked for).
+func Agree(catTitle, catAuthor, title, author string) bool {
+	if !titleAgrees(catTitle, title) {
+		return false
+	}
+	want := surname(author)
+	if want == "" {
+		return true
+	}
+	for _, a := range strings.Split(catAuthor, "&") {
+		if surname(a) == want {
+			return true
+		}
+	}
+	return false
+}

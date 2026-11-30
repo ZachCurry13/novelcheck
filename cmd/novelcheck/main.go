@@ -171,6 +171,7 @@ func main() {
 		go srv.IdentifyLoop(ctx)      // unsure books named from their own first pages; unsure duplicates settled
 		go srv.CoverLoop(ctx)         // a real cover for books Calibre has none for, once a day
 		go srv.NewBooksLoop(ctx)      // new books and audiobooks on everyone's phones
+		go srv.FreeWishLoop(ctx)      // the free copy of a wished-for book added by itself
 		go srv.BoxLoop(ctx)           // box sets read and split into their books when it is sure
 		go srv.UpdateNudgeLoop(ctx)   // one phone notice to a person when a new Kindle app or plugin is out and theirs is older
 		go srv.ImportLoop(ctx)        // books dropped into the to-process folder are added to Calibre

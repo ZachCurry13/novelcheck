@@ -78,17 +78,17 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 	if !u.IsAdmin() && s.Store.UploadsToday(u.ID) >= maxUploadsPerDay {
 		return "", http.StatusTooManyRequests, errors.New("that's " + strconv.Itoa(maxUploadsPerDay) + " books today: try again tomorrow")
 	}
-	m, ok := s.freeMatch(ctx, title, author)
+	h, ok := s.findFree(ctx, title, author)
 	if !ok {
 		return "", http.StatusNotFound, errors.New("there is no free copy of that book")
 	}
-	fctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	fctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	data, err := s.freeClient().Fetch(fctx, m)
+	data, err := s.fetchFree(fctx, h)
 	if err != nil {
 		return "", http.StatusBadGateway, errors.New("the free library couldn't send it: " + err.Error())
 	}
-	return s.addEpub(ctx, u, m.Title, data, "free, public domain")
+	return s.addEpub(ctx, u, h.Title, data, h.From)
 }
 
 // addEpub puts an EPUB in Calibre for u (named by title), checks it with Hardcover and tells NovelCheck to read Calibre again.
@@ -115,8 +115,10 @@ func (s *Server) handleFree(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"free": false})
 		return
 	}
-	m, ok := s.freeMatch(r.Context(), r.URL.Query().Get("title"), r.URL.Query().Get("author"))
-	writeJSON(w, http.StatusOK, map[string]any{"free": ok, "match": m})
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second) // catalogs set to search by themselves are asked too
+	defer cancel()
+	h, ok := s.findFree(ctx, r.URL.Query().Get("title"), r.URL.Query().Get("author"))
+	writeJSON(w, http.StatusOK, map[string]any{"free": ok, "from": h.From})
 }
 
 // handleFreeBrowse: GET /api/free/browse?q=&topic=&page= lists free books to look through (anyone signed in may look; adding needs
@@ -198,8 +200,10 @@ func (s *Server) handlePluginFree(w http.ResponseWriter, r *http.Request) {
 	if s.kosyncUser(w, r) == nil {
 		return
 	}
-	m, ok := s.freeMatch(r.Context(), r.URL.Query().Get("title"), r.URL.Query().Get("author"))
-	kosyncJSON(w, http.StatusOK, map[string]any{"free": ok, "match": m})
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	h, ok := s.findFree(ctx, r.URL.Query().Get("title"), r.URL.Query().Get("author"))
+	kosyncJSON(w, http.StatusOK, map[string]any{"free": ok, "from": h.From})
 }
 
 // handlePluginFreeSearch: GET /kosync/plugin/free-search?q= lists free books for the e-reader's Free books menu (the most

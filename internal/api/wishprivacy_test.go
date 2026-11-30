@@ -127,3 +127,25 @@ func TestPluginFreeSearch(t *testing.T) {
 		t.Fatalf("answer: %+v", out)
 	}
 }
+
+// A catalog set to search by itself is asked when a book is checked, and a different book is not mistaken for it.
+func TestAutoCatalogFindsTheFreeCopy(t *testing.T) {
+	cat := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/opds" {
+			_, _ = w.Write([]byte(`<feed><link rel="search" href="/s?q={searchTerms}"/></feed>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<feed><entry><title>Emma</title><author><name>Jane Austen</name></author><link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/e.epub"/></entry></feed>`))
+	}))
+	defer cat.Close()
+	srv, _ := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	admin.do("PUT", "/api/admin/free-catalogs", map[string]any{"catalogs": []map[string]any{{"name": "Mine", "url": cat.URL + "/opds", "auto": true}, {"name": "Manual", "url": cat.URL + "/opds"}}}, true)
+	_, d := admin.do("GET", "/api/free?title=Emma&author=Jane+Austen", nil, false)
+	if d["free"] != true || d["from"] != "from Mine" {
+		t.Fatalf("found: %v", d)
+	}
+	if _, d := admin.do("GET", "/api/free?title=Persuasion&author=Jane+Austen", nil, false); d["free"] == true {
+		t.Fatalf("a different book was taken for it: %v", d)
+	}
+}
