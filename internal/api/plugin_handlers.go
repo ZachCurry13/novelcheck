@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"log"
@@ -81,9 +82,9 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Device string             `json:"device"`
-		Plugin string             `json:"plugin_version"`
-		Books  []store.DeviceBook `json:"books"`
+		Device string         `json:"device"`
+		Plugin string         `json:"plugin_version"`
+		Books  deviceBookList `json:"books"`
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
 	if err == nil {
@@ -109,7 +110,17 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.Store.SaveDeviceInfo(u.ID, device, strings.TrimSpace(body.Plugin))
-	s.Store.AutoLink(u.ID, device)              // the plugin and the app on one Kindle, when their names say so
+	s.Store.AutoLink(u.ID, device) // the plugin and the app on one Kindle, when their names say so
+	var probe struct {
+		Books json.RawMessage `json:"books"`
+	}
+	_ = json.Unmarshal(raw, &probe)
+	if t := bytes.TrimSpace(probe.Books); len(t) > 0 && t[0] == '{' {
+		// "books": {} is how KOReader writes an empty table: the Kindle may have nothing or may not have been able to read its books. Either
+		// way its list is left as it was (an empty list would look like every book had left), and the report counts as received.
+		kosyncJSON(w, http.StatusOK, map[string]any{"books": 0, "matched": 0, "added": 0, "left": []store.LeftBook{}})
+		return
+	}
 	if strings.HasPrefix(body.Plugin, "app ") { // the Kindle app: Amazon store books join the person's store library
 		s.addStoreBooks(u, body.Books)
 	}
@@ -172,4 +183,22 @@ func cleanJSONStrings(b []byte) []byte {
 		}
 	}
 	return b
+}
+
+// deviceBookList is the books an e-reader reports. KOReader's JSON writes an empty Lua table as {} rather than [], so a Kindle with
+// nothing to report sent "books": {} and the whole report was refused as "bad request" (karrin's Kindle, three times): an object is
+// read as no books.
+type deviceBookList []store.DeviceBook
+
+func (l *deviceBookList) UnmarshalJSON(b []byte) error {
+	if t := bytes.TrimSpace(b); len(t) > 0 && t[0] == '{' {
+		*l = nil
+		return nil
+	}
+	var v []store.DeviceBook
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*l = v
+	return nil
 }

@@ -26,12 +26,39 @@ type wantItem struct {
 
 const maxWant = 40
 
-// wantList reads the shelf and matches it; connected is false when the person has not connected Hardcover.
+type shelfKept struct {
+	at    time.Time
+	books []hardcover.Book
+}
+
+var shelves sync.Map // person -> the Hardcover shelf as last read
+
+// shelfFor is the person's Hardcover shelf: the one read in the last ten minutes, else read again (Hardcover is slow and limits how
+// often it is asked, and every Check a book page asks); when Hardcover does not answer, the last one read, however old.
+func (s *Server) shelfFor(ctx context.Context, u *store.User) ([]hardcover.Book, error) {
+	if v, ok := shelves.Load(u.ID); ok && time.Since(v.(shelfKept).at) < 10*time.Minute {
+		return v.(shelfKept).books, nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	books, err := s.hardcoverClient(u.ID).Shelves(rctx)
+	if err != nil {
+		if v, ok := shelves.Load(u.ID); ok {
+			return v.(shelfKept).books, nil
+		}
+		return nil, err
+	}
+	shelves.Store(u.ID, shelfKept{time.Now(), books})
+	return books, nil
+}
+
+// wantList reads the shelf and matches it; connected is false when the person has not connected Hardcover. It never waits for the free
+// library: a book's free copy shows once that has been looked up (it is started in the background).
 func (s *Server) wantList(ctx context.Context, u *store.User) (items []wantItem, connected bool, err error) {
 	if s.Store.HardcoverToken(u.ID) == "" {
 		return []wantItem{}, false, nil
 	}
-	shelf, err := s.hardcoverClient(u.ID).Shelves(ctx)
+	shelf, err := s.shelfFor(ctx, u)
 	if err != nil {
 		return nil, true, err
 	}
@@ -51,24 +78,11 @@ func (s *Server) wantList(ctx context.Context, u *store.User) (items []wantItem,
 			}
 			it.Wished = s.Store.MyWish(id, u.ID) != nil
 		}
+		if !it.InLibrary && mayAddFree(u) {
+			it.Free = s.freeKnown(it.Title, it.Author)
+		}
 		items = append(items, it)
 	}
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 4)
-	lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	for i := range items {
-		if items[i].InLibrary || !mayAddFree(u) {
-			continue
-		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(it *wantItem) {
-			defer func() { <-sem; wg.Done() }()
-			_, it.Free = s.freeMatch(lctx, it.Title, it.Author)
-		}(&items[i])
-	}
-	wg.Wait()
 	return items, true, nil
 }
 

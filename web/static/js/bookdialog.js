@@ -156,6 +156,14 @@ export async function openBook(id, state, onChange) {
   if (dlg.querySelector("#disagree-box")) bindDisagree(dlg.querySelector("#disagree-box"), b);
   if (manager) bindVerdictForm(dlg, b.id, refresh);
   if (parents) bindAgeAndNotes(dlg, b, data.notes || [], state.user, onChange);
+  // The free-copy answer is looked up after the window is open (it can take seconds), then the button is added to the footer.
+  if (!data.free && !owned && !friend) {
+    get(`/api/free?title=${encodeURIComponent(b.title)}&author=${encodeURIComponent(b.author || "")}`).then((r) => {
+      const foot = dlg.querySelector(".sticky.border-t");
+      if (!r?.free || !foot || foot.querySelector('[data-act="free"]')) return;
+      foot.insertAdjacentHTML("afterbegin", `<button data-act="free" class="btn-primary" title="A public-domain copy from Project Gutenberg goes into the library">Add the free copy to the library</button>`);
+    }).catch(() => {});
+  }
   dlg.onclick = async (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
     if (e.target.closest("[data-peppers]")) return openPepperGuide();

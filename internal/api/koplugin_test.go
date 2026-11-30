@@ -526,3 +526,19 @@ func TestDeviceReportWithControlCharacters(t *testing.T) {
 		t.Fatalf("report with a tab and a line break: %d", res.StatusCode)
 	}
 }
+
+// KOReader writes an empty Lua table as {}: the report is accepted and the stored list is left alone.
+func TestDeviceReportWithEmptyObjectBooks(t *testing.T) {
+	srv, st := setup(t)
+	_ = st.SetSetting(store.KeyModuleKOReader, "true")
+	admin := login(t, srv, "admin", "adminpass1")
+	_, ks := admin.do("GET", "/api/me/kosync", nil, false)
+	sum := md5.Sum([]byte(ks["code"].(string)))
+	req, _ := http.NewRequest("POST", srv.URL+"/kosync/plugin/device", strings.NewReader(`{"device":"Empty Kindle","plugin_version":"1.0.0","books":{}}`))
+	req.Header.Set("x-auth-user", "admin")
+	req.Header.Set("x-auth-key", hex.EncodeToString(sum[:]))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("report with books {}: %v %v", err, res)
+	}
+}

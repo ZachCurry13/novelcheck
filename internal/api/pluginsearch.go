@@ -161,7 +161,7 @@ func (s *Server) handlePluginInfo(w http.ResponseWriter, r *http.Request) {
 	out["status"], out["can_look_up"] = b.Status, mayLookUp(u)
 	s.requestInfo(u, b, out)
 	if _, has := out["url"]; !has && !s.Store.Owned(b.ID) && mayAddFree(u) {
-		if _, free := s.freeMatch(r.Context(), b.Title, b.Author); free {
+		if s.freeKnown(b.Title, b.Author) {
 			out["free"] = true // public domain: the plugin offers to add it to the library
 		}
 	}

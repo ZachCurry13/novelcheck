@@ -124,7 +124,7 @@ func (s *Server) handleGetBook(w http.ResponseWriter, r *http.Request) {
 		out["owned"] = len(copies) > 0
 	}
 	if owned, _ := out["owned"].(bool); !owned && mayAddFree(u) { // public domain: the window offers to add the free copy to the library
-		if _, free := s.freeMatch(r.Context(), b.Title, b.Author); free {
+		if s.freeKnown(b.Title, b.Author) { // from what is known at once; the window asks again by itself when it is not
 			out["free"] = true
 		}
 	}

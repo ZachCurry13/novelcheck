@@ -4,6 +4,14 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.57]
+
+### 🐢 Book windows and lists are fast again
+- **Looking for a free copy never makes a page wait.** The free-copy lookup used to hold up every book window, search result and your Want to read list for up to five seconds. Now the answer is read from memory, and when it is not known yet it is fetched in the background (the free-copy button then appears a moment after the window opens). After the free-book service fails to answer, NovelCheck leaves it alone for ten minutes.
+- **Want to read opens quickly.** Your Hardcover shelf is kept for ten minutes (an older copy is shown if Hardcover is down) instead of being fetched on every open.
+- **A Kindle that reports an empty list is accepted.** KOReader writes an empty list in a way the server did not understand, so that Kindle's report failed (the "E-a427" error). It now counts as received and the stored list is left alone.
+- **Friends no longer get a notifications error.** The bell is hidden for friend accounts, and the free-copy button is only offered to people who can add books.
+
 ## [2.1.56]
 
 ### 📡 The wanted-list feed works with LazyLibrarian

@@ -34,9 +34,32 @@ func (s *Server) freeClient() *freebooks.Client {
 
 // freeMatch is the free copy of a book, if any (the answer is kept for hours, so this is cheap to ask again).
 func (s *Server) freeMatch(ctx context.Context, title, author string) (freebooks.Match, bool) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second) // Check a book must not wait long for a third party
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second) // a page must not wait long for a third party (and after one failure nothing waits for ten minutes)
 	defer cancel()
 	return s.freeClient().Find(ctx, title, author)
+}
+
+var warming sync.Map // titles being looked up in the background
+
+// freeKnown is whether a free copy exists, from what is already known: it never waits for the internet. When it is not known yet it
+// is looked up in the background, so the next time the answer is there (the book's window also asks for it separately).
+func (s *Server) freeKnown(title, author string) bool {
+	c := s.freeClient()
+	if m, ok, known := c.Cached(title, author); known {
+		_ = m
+		return ok
+	}
+	key := strings.ToLower(title + "|" + author)
+	if _, busy := warming.LoadOrStore(key, true); busy {
+		return false
+	}
+	go func() {
+		defer warming.Delete(key)
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		c.Find(ctx, title, author)
+	}()
+	return false
 }
 
 // mayAddFree: who may put a free book in the library.
@@ -83,6 +106,10 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 
 // handleFree: GET /api/free?title=&author= says whether a free copy exists.
 func (s *Server) handleFree(w http.ResponseWriter, r *http.Request) {
+	if !mayAddFree(auth.UserFrom(r)) { // someone who cannot add it is not offered it
+		writeJSON(w, http.StatusOK, map[string]any{"free": false})
+		return
+	}
 	m, ok := s.freeMatch(r.Context(), r.URL.Query().Get("title"), r.URL.Query().Get("author"))
 	writeJSON(w, http.StatusOK, map[string]any{"free": ok, "match": m})
 }

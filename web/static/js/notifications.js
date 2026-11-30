@@ -126,7 +126,7 @@ function paintPanel() {
 
 export function initBell(state) {
   const bell = $("#bell-btn");
-  const show = canManage(state.user);
+  const show = canManage(state.user) && state.user.role !== "friend"; // a friend's account has no notices (the server says 403)
   admin = can(state.user, "system"); // Diagnose and "Check everything" need System
   bell.classList.toggle("hidden", !show);
   active = show;

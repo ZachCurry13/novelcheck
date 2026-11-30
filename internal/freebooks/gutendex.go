@@ -20,6 +20,7 @@ const (
 	defaultBase = "https://gutendex.com"
 	maxBytes    = 60 << 20 // an e-book from Gutenberg is a few MB; more than this is not one
 	cacheFor    = 6 * time.Hour
+	backoff     = 10 * time.Minute // after the service fails to answer
 )
 
 // Match is one free book.
@@ -35,8 +36,9 @@ type Client struct {
 	Base string
 	HTTP *http.Client
 
-	mu    sync.Mutex
-	cache map[string]cached
+	mu       sync.Mutex
+	cache    map[string]cached
+	failedAt time.Time // the last time the service did not answer: for a while nothing waits for it again
 }
 
 type cached struct {
@@ -100,14 +102,35 @@ func (c *Client) Find(ctx context.Context, title, author string) (Match, bool) {
 		c.mu.Unlock()
 		return v.m, v.ok
 	}
+	if time.Since(c.failedAt) < backoff { // it did not answer a moment ago: no page waits for it again yet
+		c.mu.Unlock()
+		return Match{}, false
+	}
 	c.mu.Unlock()
 	m, ok, err := c.search(ctx, title, author)
-	if err == nil { // an error (the service down) is not remembered as "no free copy"
-		c.mu.Lock()
+	c.mu.Lock()
+	if err == nil { // an error (the service down) is not remembered as "no free copy", only as "not now"
 		c.cache[key] = cached{m, ok, time.Now()}
-		c.mu.Unlock()
+	} else {
+		c.failedAt = time.Now()
 	}
+	c.mu.Unlock()
 	return m, ok
+}
+
+// Cached is what Find would answer without asking anyone: known says whether it is already known, so a page can show the answer at once
+// when it is and ask in the background when it is not.
+func (c *Client) Cached(title, author string) (m Match, ok, known bool) {
+	key := squash(title) + "|" + surname(author)
+	if len(squash(title)) < 3 {
+		return Match{}, false, true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if v, found := c.cache[key]; found && time.Since(v.at) < cacheFor {
+		return v.m, v.ok, true
+	}
+	return Match{}, false, false
 }
 
 func (c *Client) search(ctx context.Context, title, author string) (Match, bool, error) {

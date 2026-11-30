@@ -48,3 +48,24 @@ func TestFindAndFetch(t *testing.T) {
 		t.Fatal("not an e-book is refused")
 	}
 }
+
+// After a failure nothing waits for the service again for a while, and Cached never goes to the network.
+func TestFailureBacksOff(t *testing.T) {
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		http.Error(w, "down", 500)
+	}))
+	defer srv.Close()
+	c := New()
+	c.Base = srv.URL
+	if _, _, known := c.Cached("Frankenstein", "Mary Shelley"); known {
+		t.Fatal("nothing is known yet")
+	}
+	c.Find(context.Background(), "Frankenstein", "Mary Shelley")
+	first := hits
+	c.Find(context.Background(), "Emma", "Jane Austen")
+	if first == 0 || hits != first {
+		t.Fatalf("a second look went to the network: %d then %d", first, hits)
+	}
+}
