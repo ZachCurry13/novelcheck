@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.62]
+
+### ⚙️ Options for the free-book helpers
+- **An off switch and limits.** On the Free books page, admins have a new "Automatic free copies" card: turn the automatic free copy of wished-for books off, set how many books are added per half hour (it was always 5), and set a daily limit for books from Project Gutenberg. {admin}
+- **Daily limits survive a restart.** The "books a day" count of each catalog (and Gutenberg's) is kept, so restarting the server no longer gives a catalog a fresh day. {admin}
+
 ## [2.1.61]
 
 ### 📖 Free books work when Project Gutenberg's search is down

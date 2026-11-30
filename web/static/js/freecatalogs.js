@@ -8,6 +8,9 @@ const BLANK = { name: "", url: "", user: "", pass: "", auto: true, off: false, p
 export async function catalogEditor(host, onChange) {
   const d = await attempt(() => get("/api/admin/free-catalogs"));
   if (!d) return;
+  const opts = document.createElement("div");
+  host.before(opts);
+  optionsCard(opts);
   let list = d.catalogs;
   const card = (c, i) => `<div class="rounded border border-slate-800 p-3" data-i="${i}">
     <div class="grid gap-2 sm:grid-cols-2"><input class="input" data-f="name" value="${esc(c.name)}" placeholder="Name" maxlength="40"><input class="input" data-f="url" value="${esc(c.url)}" placeholder="https://…/opds" maxlength="300">
@@ -48,4 +51,20 @@ export async function catalogEditor(host, onChange) {
     if (e.target.closest("[data-save]")) save(c ? list.map((x, j) => (j === i ? read(el, x) : x)) : [...list, read(el, BLANK)]);
   };
   draw();
+}
+
+// optionsCard: the automatic free copies of wished-for books (on or off, how many per half hour) and the daily limit for Project Gutenberg.
+async function optionsCard(el) {
+  const o = await attempt(() => get("/api/admin/free-options"));
+  if (!o) return;
+  el.innerHTML = `<details class="card mt-6"><summary class="cursor-pointer font-semibold">Automatic free copies (admin)</summary>
+    <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" id="fo-auto" ${o.auto_wishes ? "checked" : ""}> Add the free copy of a wished-for book by itself (looked at every half hour)</label>
+    <div class="mt-2 grid gap-2 sm:grid-cols-2"><label class="text-xs text-slate-400">Books added per half hour<input id="fo-pass" class="input mt-1" type="number" min="1" max="50" value="${o.per_pass}"></label>
+    <label class="text-xs text-slate-400">Books a day from Project Gutenberg (0: no limit)<input id="fo-gut" class="input mt-1" type="number" min="0" max="1000" value="${o.gutenberg_daily}"></label></div>
+    <p class="mt-2 flex items-center gap-2"><button type="button" id="fo-save" class="btn-secondary py-1 text-sm">Save</button><span id="fo-msg" class="text-sm text-slate-400"></span></p></details>`;
+  el.querySelector("#fo-save").onclick = async () => {
+    const r = await attempt(() => put("/api/admin/free-options", { auto_wishes: el.querySelector("#fo-auto").checked, per_pass: Number(el.querySelector("#fo-pass").value) || 5,
+      gutenberg_daily: Number(el.querySelector("#fo-gut").value) || 0 }), "Saved");
+    if (r) el.querySelector("#fo-msg").textContent = "Saved";
+  };
 }

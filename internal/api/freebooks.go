@@ -80,6 +80,9 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 	}
 	h, ok := s.findFree(ctx, title, author)
 	if !ok {
+		if o := s.freeOptions(); o.GutenbergDaily > 0 && s.usedToday("gutenberg") >= o.GutenbergDaily {
+			return "", http.StatusTooManyRequests, errors.New("today's limit of books from Project Gutenberg is used up: try again tomorrow")
+		}
 		return "", http.StatusNotFound, errors.New("there is no free copy of that book")
 	}
 	fctx, cancel := context.WithTimeout(ctx, 4*time.Minute) // the public mirrors can be slow

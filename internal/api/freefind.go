@@ -31,11 +31,13 @@ var catCache sync.Map // "catalog id|title|author" -> catAnswer, kept six hours 
 // findFree looks for a free copy: Project Gutenberg first, then each catalog set to search by itself. A catalog that does not answer is
 // skipped (and remembered as "nothing" for the six hours, which is also the cost of a catalog being down).
 func (s *Server) findFree(ctx context.Context, title, author string) (freeHit, bool) {
-	if m, ok := s.freeMatch(ctx, title, author); ok {
-		return freeHit{Title: m.Title, Author: m.Author, From: "free, public domain", Gut: m}, true
+	if o := s.freeOptions(); o.GutenbergDaily == 0 || s.usedToday("gutenberg") < o.GutenbergDaily {
+		if m, ok := s.freeMatch(ctx, title, author); ok {
+			return freeHit{Title: m.Title, Author: m.Author, From: "free, public domain", Gut: m}, true
+		}
 	}
 	for _, c := range s.catalogs() {
-		if !c.Auto || catFull(c) || ctx.Err() != nil {
+		if !c.Auto || s.catFull(c) || ctx.Err() != nil {
 			continue
 		}
 		key := strings.ToLower(fmt.Sprintf("%s|%s|%s", c.ID, title, author))
@@ -72,11 +74,15 @@ func (s *Server) fetchFree(ctx context.Context, h freeHit) ([]byte, error) {
 	if h.Cat != nil {
 		data, err := s.opds().Fetch(ctx, *h.Cat, h.Href)
 		if err == nil {
-			catCount(*h.Cat)
+			s.catCount(*h.Cat)
 		}
 		return data, err
 	}
-	return s.freeClient().Fetch(ctx, h.Gut)
+	data, err := s.freeClient().Fetch(ctx, h.Gut)
+	if err == nil {
+		s.noteUsed("gutenberg")
+	}
+	return data, err
 }
 
 // FreeWishLoop adds the free copy of every open e-book wish that has one (Gutenberg or an automatic catalog), for the person who
@@ -99,12 +105,13 @@ func (s *Server) FreeWishLoop(ctx context.Context) {
 }
 
 func (s *Server) freeWishPass(ctx context.Context, tried map[int64]time.Time) {
-	if s.Store.Setting(store.KeyCalibreSrvURL) == "" {
+	o := s.freeOptions()
+	if !o.AutoWishes || s.Store.Setting(store.KeyCalibreSrvURL) == "" {
 		return
 	}
 	added := 0
 	for _, w := range s.Store.OpenEbookWishes() {
-		if added >= 5 || ctx.Err() != nil {
+		if added >= o.PerPass || ctx.Err() != nil {
 			return
 		}
 		if at, ok := tried[w.ID]; ok && time.Since(at) < 24*time.Hour {

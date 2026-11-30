@@ -143,6 +143,8 @@ func (s *Server) adminRoutes(r chi.Router) {
 		r.Use(area(store.AreaServices))
 		r.Post("/admin/smtp-test", s.handleSMTPTest)
 		r.Get("/admin/free-catalogs", s.handleFreeCatalogs)
+		r.Get("/admin/free-options", s.handleFreeOptions)
+		r.Put("/admin/free-options", s.handleFreeOptions)
 		r.Put("/admin/free-catalogs", s.handleSaveFreeCatalogs)
 		r.Post("/admin/free-catalogs/test", s.handleTestFreeCatalog)
 		r.Post("/admin/events-mail/use-smtp", s.handleEventsMailUseSMTP)

@@ -50,22 +50,13 @@ func (s *Server) catalogs() []opdsclient.Catalog {
 	return on
 }
 
-var catUsed sync.Map // "catalog id|day" -> books added from it today (a restart starts the count again: shortcut, fine for a courtesy limit)
-
-func catDay(id string) string { return id + "|" + time.Now().Format("2006-01-02") }
-
-// catFull says the catalog's daily limit of added books is used up.
-func catFull(c opdsclient.Catalog) bool {
-	n, _ := catUsed.Load(catDay(c.ID))
-	used, _ := n.(int)
-	return c.Daily > 0 && used >= c.Daily
+// catFull says the catalog's daily limit of added books is used up; catCount counts one more. The counts are kept in a setting, so a
+// restart does not give a catalog a fresh day.
+func (s *Server) catFull(c opdsclient.Catalog) bool {
+	return c.Daily > 0 && s.usedToday(c.ID) >= c.Daily
 }
 
-func catCount(c opdsclient.Catalog) {
-	n, _ := catUsed.Load(catDay(c.ID))
-	used, _ := n.(int)
-	catUsed.Store(catDay(c.ID), used+1)
-}
+func (s *Server) catCount(c opdsclient.Catalog) { s.noteUsed(c.ID) }
 
 func (s *Server) catalog(id string) (opdsclient.Catalog, bool) {
 	for _, c := range s.catalogs() {
@@ -174,7 +165,7 @@ func (s *Server) handleCatalogAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusTooManyRequests, "that's "+strconv.Itoa(maxUploadsPerDay)+" books today: try again tomorrow")
 		return
 	}
-	if catFull(cat) {
+	if s.catFull(cat) {
 		writeErr(w, http.StatusTooManyRequests, cat.Name+"'s daily limit of books is used up: try again tomorrow")
 		return
 	}
@@ -190,7 +181,7 @@ func (s *Server) handleCatalogAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, status, err.Error())
 		return
 	}
-	catCount(cat)
+	s.catCount(cat)
 	writeJSON(w, http.StatusOK, map[string]string{"title": title})
 }
 

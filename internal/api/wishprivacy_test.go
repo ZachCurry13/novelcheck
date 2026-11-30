@@ -235,3 +235,20 @@ func TestLibriVoxNeedsAQuery(t *testing.T) {
 		t.Fatalf("an empty search: %d", res.StatusCode)
 	}
 }
+
+// An admin can switch the automatic free copies off and set limits; the day's counts are kept in a setting.
+func TestFreeOptions(t *testing.T) {
+	srv, _ := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	_, o := admin.do("GET", "/api/admin/free-options", nil, false)
+	if o["auto_wishes"] != true || o["per_pass"].(float64) != 5 || o["gutenberg_daily"].(float64) != 0 {
+		t.Fatalf("defaults: %v", o)
+	}
+	_, o = admin.do("PUT", "/api/admin/free-options", map[string]any{"auto_wishes": false, "per_pass": 2, "gutenberg_daily": 10}, true)
+	if o["auto_wishes"] != false || o["per_pass"].(float64) != 2 || o["gutenberg_daily"].(float64) != 10 {
+		t.Fatalf("saved: %v", o)
+	}
+	if res, _ := admin.do("PUT", "/api/admin/free-options", map[string]any{"auto_wishes": true, "per_pass": 0, "gutenberg_daily": 0}, true); res.StatusCode != 400 {
+		t.Fatalf("books per half hour 0 was accepted: %d", res.StatusCode)
+	}
+}
