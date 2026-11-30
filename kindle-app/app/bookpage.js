@@ -61,10 +61,20 @@ function paintDetails(b) {
     if (b.rating_only) d.appendChild(el("p", "headsup", b.message));
     else if (!inLib && !b.url) d.appendChild(el("p", "headsup", "Not available in the library yet."));
     if (b.url) acts.appendChild(downloadButton(b, true));
-    if (b.free && !b.url && inLib === false) { // public domain: one tap puts the free copy in the library
-      var fr = el("button", "main", "Add the free copy to the library");
+    var freeBtn = function () {
+      var fr = el("button", "main", "Add to NovelCheck (free)");
       fr.onclick = function () { fr.disabled = true; addFree(b, fr); };
-      acts.appendChild(fr);
+      return fr;
+    };
+    if (b.free && !b.url && inLib === false) acts.appendChild(freeBtn()); // public domain: one tap puts the free copy in the library
+    else if (!inLib && !b.url && !b.rating_only) { // not in the library: look in the free book sources, then offer to add it
+      var fs = el("p", "meta", "Looking for a free copy…");
+      d.appendChild(fs);
+      api("GET", "/kosync/plugin/free?title=" + encodeURIComponent(b.title || "") + "&author=" + encodeURIComponent(b.author || ""), null, function (ferr, fr2) {
+        if (ferr || !fr2 || fr2.can_add === false) { fs.textContent = ""; return; }
+        fs.textContent = fr2.free ? "A free copy is available (" + (fr2.from || "free") + ")." : "No free copy found.";
+        if (fr2.free) acts.insertBefore(freeBtn(), acts.firstChild);
+      });
     }
     var fmts = { ebook: "ebook", audio: "audiobook" };
     var asks = b.request || [];

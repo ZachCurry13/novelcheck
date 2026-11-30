@@ -205,3 +205,24 @@ func TestHomeAddressRidesWithTasks(t *testing.T) {
 		t.Fatalf("home: %q", out.Home)
 	}
 }
+
+// The e-reader's free-copy lookup says whether the person may add, so a button is only shown to someone who can.
+func TestPluginFreeLookupSaysCanAdd(t *testing.T) {
+	srv, st := setup(t)
+	_ = st.SetSetting(store.KeyModuleKOReader, "true")
+	admin := login(t, srv, "admin", "adminpass1")
+	_, ks := admin.do("GET", "/api/me/kosync", nil, false)
+	sum := md5.Sum([]byte(ks["code"].(string)))
+	req, _ := http.NewRequest("GET", srv.URL+"/kosync/plugin/free?title=Emma&author=Jane+Austen", nil)
+	req.Header.Set("x-auth-user", "admin")
+	req.Header.Set("x-auth-key", hex.EncodeToString(sum[:]))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("free: %v %v", err, res)
+	}
+	var out map[string]any
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if out["can_add"] != true || out["free"] != false {
+		t.Fatalf("answer: %v", out)
+	}
+}

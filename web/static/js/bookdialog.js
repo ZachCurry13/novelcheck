@@ -230,7 +230,11 @@ export async function openBook(id, state, onChange) {
       btn.disabled = true;
       btn.textContent = "Adding…";
       const ok = await attempt(() => post("/api/free/add", { title: b.title, author: b.author }), "Added to the library; it shows up in a minute");
-      if (ok) btn.textContent = "Added: it shows in the Library soon";
+      if (ok) {
+        btn.textContent = "Added: it shows in the Library soon";
+        const q = dlg.querySelector('[data-act="queue"]');
+        if (q) q.textContent = "＋ Nightstand"; // it is in the library now: the Nightstand button no longer says "to get"
+      }
       else { btn.disabled = false; btn.textContent = "Add to NovelCheck (free)"; }
     } else if (act === "wish") {
       const note = prompt("Add a note for the family? (optional)", "");

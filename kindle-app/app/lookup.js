@@ -86,10 +86,12 @@ function paintBlocked(b) {
 
 // addFree puts the public-domain copy of a book in the library (Project Gutenberg); it shows in the library a minute later.
 function addFree(b, btn) {
-  api("POST", "/kosync/plugin/free-add", { title: b.title, author: b.author }, function (err) {
+  api("POST", "/kosync/plugin/free-add", { title: b.title, author: b.author }, function (err, data) {
     if (err) { btn.disabled = false; return note(err); }
     btn.textContent = "Added";
-    note("Added to the library. Open this book again in a minute to download it.");
+    // the library has it already: its page, with Add to Nightstand, takes the place of this one
+    if (data && data.book_id) { note("Added to the library."); return details(data.book_id); }
+    note("Added to the library. Check this book again in a minute to put it on your Nightstand.");
   });
 }
 

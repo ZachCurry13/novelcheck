@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.60]
+
+### ➕ Check a book, then Add to NovelCheck, then Add to Nightstand
+- **On the Kindle, a book that is not in the library is looked up in the free book sources.** The Kindle app (1.31.0) and the KOReader plugin (1.80.0) say "Looking for a free copy…" and, when there is one (Project Gutenberg or your automatic catalogs), offer **Add to NovelCheck (free)**. Once it is added, its library page opens with **Add to Nightstand**. If the library is slow to show it, the app says to check the book again in a minute.
+- **On the web,** the same button reads "Add to NovelCheck (free)", and its Nightstand button stops saying "to get" once the book is added.
+
 ## [2.1.59]
 
 ### 🏠 The home address reaches every Kindle

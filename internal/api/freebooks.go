@@ -170,7 +170,7 @@ func (s *Server) handleFreeAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, status, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"title": title})
+	writeJSON(w, http.StatusOK, map[string]any{"title": title, "book_id": s.waitForLibraryBook(r.Context(), title, body.Title, body.Author)})
 }
 
 // handlePluginFreeAdd: POST /kosync/plugin/free-add {"title", "author"}, the same for the e-reader.
@@ -192,18 +192,23 @@ func (s *Server) handlePluginFreeAdd(w http.ResponseWriter, r *http.Request) {
 		kosyncJSON(w, status, map[string]string{"message": err.Error()})
 		return
 	}
-	kosyncJSON(w, http.StatusOK, map[string]string{"title": title})
+	kosyncJSON(w, http.StatusOK, map[string]any{"title": title, "book_id": s.waitForLibraryBook(r.Context(), title, body.Title, body.Author)})
 }
 
 // handlePluginFree: GET /kosync/plugin/free?title=&author= says whether a free copy exists.
 func (s *Server) handlePluginFree(w http.ResponseWriter, r *http.Request) {
-	if s.kosyncUser(w, r) == nil {
+	u := s.kosyncUser(w, r)
+	if u == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
+	if !mayAddFree(u) {
+		kosyncJSON(w, http.StatusOK, map[string]any{"free": false, "can_add": false})
+		return
+	}
 	h, ok := s.findFree(ctx, r.URL.Query().Get("title"), r.URL.Query().Get("author"))
-	kosyncJSON(w, http.StatusOK, map[string]any{"free": ok, "from": h.From})
+	kosyncJSON(w, http.StatusOK, map[string]any{"free": ok, "from": h.From, "can_add": true})
 }
 
 // handlePluginFreeSearch: GET /kosync/plugin/free-search?q= lists free books for the e-reader's Free books menu (the most
@@ -226,4 +231,23 @@ func (s *Server) handlePluginFreeSearch(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"books": p.Items, "can_add": mayAddFree(u)})
+}
+
+// waitForLibraryBook is the id of the book just added once NovelCheck has read Calibre again and shows it as owned (up to 12 seconds),
+// or 0: so an e-reader can go straight on to "Add to Nightstand".
+func (s *Server) waitForLibraryBook(ctx context.Context, titles ...string) int64 {
+	author := titles[len(titles)-1]
+	for i := 0; i < 12; i++ {
+		for _, t := range titles[:len(titles)-1] {
+			if id := s.Store.MatchBook(t, author); id > 0 && s.Store.Owned(id) {
+				return id
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return 0
+		case <-time.After(time.Second):
+		}
+	}
+	return 0
 }

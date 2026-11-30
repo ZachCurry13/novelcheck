@@ -168,6 +168,14 @@ return function(NovelCheck)
         if info.genres and #info.genres > 0 then
             table.insert(more, table.concat(info.genres, ", "))
         end
+        if not info.in_library and not info.url and not info.free then -- not in the library: look in the free book sources
+            local code, body = self:request("/kosync/plugin/free?title=" .. util.urlEncode(info.title or hit.title or "") .. "&author=" .. util.urlEncode(info.author or ""))
+            local okf, r = pcall(json.decode, body or "")
+            if code == 200 and okf and type(r) == "table" and r.free then
+                info.free = true
+                table.insert(lines, _("A free copy is available") .. (r.from and (" (" .. r.from .. ")") or "") .. ".")
+            end
+        end
         local dialog
         local buttons = {}
         if info.url then
@@ -182,7 +190,7 @@ return function(NovelCheck)
                 callback = function() UIManager:close(dialog); self:addToNightstand(hit) end } })
         end
         if info.free and not info.url then
-            table.insert(buttons, { { text = _("Add the free copy to the library"),
+            table.insert(buttons, { { text = _("Add to NovelCheck (free)"),
                 callback = function() UIManager:close(dialog); self:addFreeCopy(info.title or hit.title, info.author) end } })
         end
         for _i, f in ipairs(info.request or {}) do
@@ -210,7 +218,12 @@ return function(NovelCheck)
         UIManager:nextTick(function()
             local code, data = self:postJSON("/kosync/plugin/free-add", { title = title, author = author })
             if code == 200 then
-                UIManager:show(InfoMessage:new{ text = _("Added to the library. Open this book again in a minute to download it."), timeout = 4 })
+                if type(data.book_id) == "number" and data.book_id > 0 then
+                    -- the library has it already: its page, with Add to Nightstand, takes the place of this one
+                    self:showBookInfo({ id = data.book_id, title = data.title or title })
+                    return
+                end
+                UIManager:show(InfoMessage:new{ text = _("Added to the library. Check this book again in a minute to put it on your Nightstand."), timeout = 4 })
             else
                 UIManager:show(InfoMessage:new{ text = data.message or (_("Could not add it.") .. "\n" .. tostring(code)) })
             end
