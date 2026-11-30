@@ -69,3 +69,21 @@ func TestFailureBacksOff(t *testing.T) {
 		t.Fatalf("a second look went to the network: %d then %d", first, hits)
 	}
 }
+
+func TestListShowsOnlyEpubBooks(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("topic") != "science fiction" || r.URL.Query().Get("page") != "2" {
+			t.Errorf("query: %s", r.URL.RawQuery)
+		}
+		_, _ = w.Write([]byte(`{"next":"x","results":[
+			{"id":1,"title":"A","authors":[{"name":"Shelley, Mary"}],"download_count":5,"formats":{"application/epub+zip":"u"}},
+			{"id":2,"title":"B","authors":[],"formats":{"text/html":"h"}}]}`))
+	}))
+	defer srv.Close()
+	c := New()
+	c.Base = srv.URL
+	p, err := c.List(context.Background(), "", "science fiction", 2)
+	if err != nil || !p.More || len(p.Items) != 1 || p.Items[0].Author != "Mary Shelley" {
+		t.Fatalf("%+v %v", p, err)
+	}
+}

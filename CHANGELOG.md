@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.58]
+
+### 🆓 Free books page
+- **Look through free books yourself.** A new **Free books** tab (next to Discover, Wishlist and Events) lists public-domain books from Project Gutenberg with covers. Search by title or author, or tap a subject (Classics, Mystery, Fantasy, Fairy tales and more), then **Add to the library** and it goes into Calibre like any other book. Only people who may add books get the button. A book already in the library says so instead of adding twice.
+
 ## [2.1.57]
 
 ### 🐢 Book windows and lists are fast again

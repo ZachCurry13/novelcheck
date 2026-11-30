@@ -33,8 +33,9 @@ type Match struct {
 
 // Client asks Gutendex (Base is changed in tests) and keeps answers for a few hours, so a list of books is not many requests.
 type Client struct {
-	Base string
-	HTTP *http.Client
+	Base      string
+	CoverBase string // changed in tests; empty is Project Gutenberg
+	HTTP      *http.Client
 
 	mu       sync.Mutex
 	cache    map[string]cached

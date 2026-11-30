@@ -114,6 +114,40 @@ func (s *Server) handleFree(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"free": ok, "match": m})
 }
 
+// handleFreeBrowse: GET /api/free/browse?q=&topic=&page= lists free books to look through (anyone signed in may look; adding needs
+// mayAddFree, which the page's `can_add` says).
+func (s *Server) handleFreeBrowse(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	p, err := s.freeClient().List(ctx, q.Get("q"), q.Get("topic"), page)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, "the free library isn't answering: try again in a minute")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": p.Items, "more": p.More, "can_add": mayAddFree(auth.UserFrom(r))})
+}
+
+// handleFreeCover: GET /api/free/cover/{id} is the cover of a free book (Gutenberg's own picture, passed on; kept a week by the browser).
+func (s *Server) handleFreeCover(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	data, err := s.freeClient().Cover(ctx, int(id))
+	if err != nil || len(data) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=604800")
+	_, _ = w.Write(data)
+}
+
 // handleFreeAdd: POST /api/free/add {"title", "author"}.
 func (s *Server) handleFreeAdd(w http.ResponseWriter, r *http.Request) {
 	var body struct {

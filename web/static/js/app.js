@@ -25,6 +25,7 @@ import "./dialogback.js"; // Back closes an open window instead of leaving the p
 import { startViewState, beginRoute, restoreScroll } from "./viewstate.js";
 import { renderDeepScanAdmin } from "./deepscanadmin.js";
 import { renderWishlist } from "./wishlist.js";
+import { renderFreeBooks } from "./freebooks.js";
 import { renderDiscover } from "./discover.js";
 import { renderStats } from "./stats.js";
 import { renderWrapped } from "./wrapped.js";
@@ -64,6 +65,7 @@ const routes = {
   deletions: renderDeletions,
   deepscan: renderDeepScanAdmin,
   wishlist: renderWishlist,
+  free: renderFreeBooks,
   discover: renderDiscover,
   stats: renderStats,
   kindle: renderKindle,
@@ -83,7 +85,7 @@ const friendRoutes = new Set(["library", "discover", "events", "queue", "check",
 const ROUTE_AREA = { system: "system", usage: "system", deletions: "calibre", deepscan: "deep", health: "system" };
 const moduleRoutes = { queue: "queue", import: "import", shelf: "import" }; // pages an admin can turn off
 // Pages without a menu item of their own light up the one they belong to.
-const NAV_OF = { health: "home", accuracy: "home", wrapped: "stats", series: "collections", wishlist: "discover", events: "discover", import: "settings", shelf: "settings", deepscan: "admin", usage: "admin", system: "admin",
+const NAV_OF = { health: "home", accuracy: "home", wrapped: "stats", series: "collections", wishlist: "discover", free: "discover", events: "discover", import: "settings", shelf: "settings", deepscan: "admin", usage: "admin", system: "admin",
   duplicates: "admin", deletions: "admin" };
 
 function showOnly(id) {

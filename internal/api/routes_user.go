@@ -130,6 +130,8 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.With(s.requireModule(store.KeyModuleDiscover, "Discover"), s.cached).Get("/discover", s.handleDiscover)
 	r.Post("/books/{id}/wish", s.handleAddWish)
 	r.Get("/free", s.handleFree)
+	r.Get("/free/browse", s.handleFreeBrowse)
+	r.Get("/free/cover/{id}", s.handleFreeCover)
 	r.Get("/me/want-to-read", s.handleWantToRead)
 	r.Post("/free/add", s.handleFreeAdd)
 	r.Post("/books/{id}/ask", s.handleAskBook)
