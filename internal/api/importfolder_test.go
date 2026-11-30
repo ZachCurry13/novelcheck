@@ -100,7 +100,7 @@ func TestAddFreeBook(t *testing.T) {
 	}))
 	defer gut.Close()
 	fc := freebooks.New()
-	fc.Base = gut.URL
+	fc.Base, fc.Mirror, fc.OL = gut.URL, "http://127.0.0.1:1", "http://127.0.0.1:1"
 	cal := &fakeCalibreDetails{book: map[string]any{"title": "Frankenstein", "authors": "Mary Shelley", "series": "", "series_index": 1.0,
 		"tags": []string{}, "comments": "", "identifiers": map[string]string{}}}
 	cs := cal.serve(t)

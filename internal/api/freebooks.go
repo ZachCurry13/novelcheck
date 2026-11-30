@@ -82,7 +82,7 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 	if !ok {
 		return "", http.StatusNotFound, errors.New("there is no free copy of that book")
 	}
-	fctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	fctx, cancel := context.WithTimeout(ctx, 4*time.Minute) // the public mirrors can be slow
 	defer cancel()
 	data, err := s.fetchFree(fctx, h)
 	if err != nil {

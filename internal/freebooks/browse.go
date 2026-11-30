@@ -32,7 +32,10 @@ func (c *Client) List(ctx context.Context, query, topic string, page int) (p Pag
 	down := time.Since(c.failedAt) < backoff && c.lastErr != ""
 	last := c.lastErr
 	c.mu.Unlock()
-	if down { // it did not answer a moment ago: say so at once instead of waiting again
+	if down { // it did not answer a moment ago: a stand-in answers instead of waiting again
+		if mp, merr := c.standIn(ctx, query, topic, page); merr == nil {
+			return mp, nil
+		}
 		return Page{}, fmt.Errorf("the free-book service failed a moment ago (%s)", last)
 	}
 	defer func() {
@@ -40,6 +43,10 @@ func (c *Client) List(ctx context.Context, query, topic string, page int) (p Pag
 			c.mu.Lock()
 			c.failedAt, c.lastErr = time.Now(), err.Error()
 			c.mu.Unlock()
+			c.warmMirror()
+			if mp, merr := c.standIn(ctx, query, topic, page); merr == nil { // this once: a stand-in
+				p, err = mp, nil
+			}
 		}
 	}()
 	q := url.Values{"languages": {"en"}}
@@ -52,7 +59,9 @@ func (c *Client) List(ctx context.Context, query, topic string, page int) (p Pag
 	if page > 1 {
 		q.Set("page", fmt.Sprint(page))
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+"/books/?"+q.Encode(), nil)
+	gctx, gcancel := context.WithTimeout(ctx, 4*time.Second) // the search service gets four seconds; the mirror's catalog then has the rest
+	defer gcancel()
+	req, err := http.NewRequestWithContext(gctx, http.MethodGet, c.Base+"/books/?"+q.Encode(), nil)
 	if err != nil {
 		return Page{}, err
 	}
@@ -101,7 +110,10 @@ func tidyName(n string) string {
 func (c *Client) Cover(ctx context.Context, id int) ([]byte, error) {
 	base := c.CoverBase
 	if base == "" {
-		base = "https://www.gutenberg.org"
+		base = c.Mirror
+	}
+	if base == "" {
+		base = defaultMirror
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/cache/epub/%d/pg%d.cover.medium.jpg", base, id, id), nil)
 	if err != nil {
@@ -117,4 +129,14 @@ func (c *Client) Cover(ctx context.Context, id int) ([]byte, error) {
 		return nil, fmt.Errorf("no cover (%d)", res.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(res.Body, 2<<20))
+}
+
+// standIn answers a list when the search service cannot: a typed search from Open Library (first page), else the catalog file.
+func (c *Client) standIn(ctx context.Context, query, topic string, page int) (Page, error) {
+	if strings.TrimSpace(query) != "" && page <= 1 {
+		if p, err := c.olList(ctx, query); err == nil {
+			return p, nil
+		}
+	}
+	return c.mirrorList(ctx, query, topic, page)
 }

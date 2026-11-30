@@ -196,6 +196,6 @@ func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 // offlineFree is a free-books client that finds nothing (its address answers nobody), so a test never waits for the internet.
 func offlineFree() *freebooks.Client {
 	c := freebooks.New()
-	c.Base = "http://127.0.0.1:1"
+	c.Base, c.Mirror, c.OL = "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1"
 	return c
 }

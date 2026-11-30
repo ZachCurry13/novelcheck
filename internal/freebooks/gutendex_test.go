@@ -1,6 +1,8 @@
 package freebooks
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +28,7 @@ func TestFindAndFetch(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New()
-	c.Base = srv.URL
+	c.Base, c.Mirror, c.OL = srv.URL, "http://127.0.0.1:1", "http://127.0.0.1:1" // no test reaches the real mirror
 	m, ok := c.Find(context.Background(), "Frankenstein", "Mary Shelley")
 	if !ok || m.ID != 84 || m.Author != "Shelley, Mary Wollstonecraft" {
 		t.Fatalf("find: %+v %v", m, ok)
@@ -58,7 +60,7 @@ func TestFailureBacksOff(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New()
-	c.Base = srv.URL
+	c.Base, c.Mirror, c.OL = srv.URL, "http://127.0.0.1:1", "http://127.0.0.1:1" // no test reaches the real mirror
 	if _, _, known := c.Cached("Frankenstein", "Mary Shelley"); known {
 		t.Fatal("nothing is known yet")
 	}
@@ -87,9 +89,71 @@ func TestListShowsOnlyEpubBooks(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New()
-	c.Base = srv.URL
+	c.Base, c.Mirror, c.OL = srv.URL, "http://127.0.0.1:1", "http://127.0.0.1:1" // no test reaches the real mirror
 	p, err := c.List(context.Background(), "", "science fiction", 2)
 	if err != nil || !p.More || len(p.Items) != 1 || p.Items[0].Author != "Mary Shelley" {
 		t.Fatalf("%+v %v", p, err)
+	}
+}
+
+// With the search service down, the mirror's catalog answers and the book comes from the mirror.
+func TestMirrorAnswersWhenTheSearchServiceIsDown(t *testing.T) {
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write([]byte("\ufeffText#,Type,Issued,Title,Language,Authors,Subjects,LoCC,Bookshelves\n" +
+		"84,Text,1993-10-01,\"Frankenstein; Or, The Modern Prometheus\",en,\"Shelley, Mary Wollstonecraft, 1797-1851\",Science fiction,PR,Gothic Fiction\n" +
+		"85,Text,1993-10-01,Le Roi,fr,\"Hugo, Victor, 1802-1885\",x,x,x\n" +
+		"158,Text,1994-01-01,Emma,en,\"Austen, Jane, 1775-1817\",Love stories,PR,Best Books Ever Listings\n"))
+	_ = zw.Close()
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "pg_catalog.csv.gz"):
+			_, _ = w.Write(gz.Bytes())
+		case strings.HasSuffix(r.URL.Path, "/pg84.epub"):
+			_, _ = w.Write([]byte("PK\x03\x04 epub from the mirror"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mirror.Close()
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "down", 503) }))
+	defer down.Close()
+	c := New()
+	c.Base, c.Mirror, c.OL = down.URL, mirror.URL, "http://127.0.0.1:1"
+	m, ok := c.Find(context.Background(), "Frankenstein", "Mary Shelley")
+	if !ok || m.ID != 84 || !strings.HasSuffix(m.EPUB, "/pg84.epub") {
+		t.Fatalf("find through the mirror: %+v %v", m, ok)
+	}
+	if data, err := c.Fetch(context.Background(), m); err != nil || !strings.Contains(string(data), "mirror") {
+		t.Fatalf("fetch: %v", err)
+	}
+	p, err := c.List(context.Background(), "emma", "", 1)
+	if err != nil || len(p.Items) != 1 || p.Items[0].Author != "Jane Austen" && p.Items[0].Author != "Austen, Jane" {
+		t.Fatalf("list through the mirror: %+v %v", p, err)
+	}
+	p, err = c.List(context.Background(), "", "gothic fiction", 1)
+	if err != nil || len(p.Items) != 1 || p.Items[0].ID != 84 {
+		t.Fatalf("a subject through the mirror: %+v %v", p, err)
+	}
+}
+
+// Open Library is the quick stand-in: it names the Project Gutenberg number, and the book comes from the mirror.
+func TestOpenLibraryStandsIn(t *testing.T) {
+	ol := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"docs":[{"title":"Pride and Prejudice","author_name":["Jane Austen"],"id_project_gutenberg":["1342","42671"]},
+			{"title":"Emma","author_name":["Jane Austen"],"id_project_gutenberg":["158"]},{"title":"Emma","author_name":["Someone Else"],"id_project_gutenberg":["9"]}]}`))
+	}))
+	defer ol.Close()
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "down", 503) }))
+	defer down.Close()
+	c := New()
+	c.Base, c.OL, c.Mirror = down.URL, ol.URL, down.URL
+	m, ok := c.Find(context.Background(), "Emma", "Jane Austen")
+	if !ok || m.ID != 158 || !strings.HasSuffix(m.EPUB, "/cache/epub/158/pg158.epub") {
+		t.Fatalf("find through Open Library: %+v %v", m, ok)
+	}
+	p, err := c.List(context.Background(), "austen", "", 1)
+	if err != nil || len(p.Items) != 3 || p.Items[0].ID != 1342 {
+		t.Fatalf("list through Open Library: %+v %v", p, err)
 	}
 }

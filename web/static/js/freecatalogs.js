@@ -20,7 +20,7 @@ export async function catalogEditor(host, onChange) {
     ${c.id ? `<button type="button" data-test class="btn-ghost py-1 text-sm">Test</button><button type="button" data-rm class="btn-ghost py-1 text-sm">Remove</button>` : ""}<span data-msg class="text-sm text-slate-400"></span></p></div>`;
   const draw = () => {
     host.innerHTML = `<details class="card mt-6"><summary class="cursor-pointer font-semibold">Other catalogs (admin)</summary>
-      <p class="mt-2 text-sm text-slate-400">Add an OPDS catalog (for example Standard Ebooks: https://standardebooks.org/feeds/opds) and everyone can search it here. A password stays on the server. Only books from that catalog's own site are fetched. Add catalogs of books that are free to share (public domain or openly licensed).</p>
+      <p class="mt-2 text-sm text-slate-400">Add an OPDS catalog (for example a library's, or a Calibre-Web of your own; Standard Ebooks' feed, https://standardebooks.org/feeds/opds, wants a login from its Patrons Circle) and everyone can search it here. A password stays on the server. Only books from that catalog's own site are fetched. Add catalogs of books that are free to share (public domain or openly licensed).</p>
       <div class="mt-3 space-y-3">${[...list, BLANK].map(card).join("")}</div></details>`;
   };
   const read = (el, c) => {

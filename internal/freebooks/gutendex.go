@@ -34,13 +34,18 @@ type Match struct {
 // Client asks Gutendex (Base is changed in tests) and keeps answers for a few hours, so a list of books is not many requests.
 type Client struct {
 	Base      string
-	CoverBase string // changed in tests; empty is Project Gutenberg
+	CoverBase string // changed in tests; empty is the Project Gutenberg mirror
+	OL        string // Open Library, changed in tests
+	Mirror    string // changed in tests; empty is a public Project Gutenberg mirror (catalog file and books)
 	HTTP      *http.Client
 
-	mu       sync.Mutex
-	cache    map[string]cached
-	failedAt time.Time // the last time the service did not answer: for a while nothing waits for it again
-	lastErr  string    // why it last failed, for the bug log
+	mu        sync.Mutex
+	cache     map[string]cached
+	failedAt  time.Time // the last time the service did not answer: for a while nothing waits for it again
+	lastErr   string    // why it last failed, for the bug log
+	mirror    *mirrorCatalog
+	mirrorErr error
+	loading   chan struct{}
 }
 
 type cached struct {
@@ -104,18 +109,38 @@ func (c *Client) Find(ctx context.Context, title, author string) (Match, bool) {
 		c.mu.Unlock()
 		return v.m, v.ok
 	}
-	if time.Since(c.failedAt) < backoff { // it did not answer a moment ago: no page waits for it again yet
-		c.mu.Unlock()
-		return Match{}, false
-	}
+	down := time.Since(c.failedAt) < backoff // it did not answer a moment ago: no page waits for it again yet
 	c.mu.Unlock()
-	m, ok, err := c.search(ctx, title, author)
+	var m Match
+	var ok bool
+	var err error
+	if down {
+		err = errors.New("the search service failed a moment ago")
+	} else {
+		m, ok, err = c.search(ctx, title, author)
+	}
+	gerr := err
+	if err != nil {
+		c.warmMirror()
+	}
+	if err != nil { // the catalog on a mirror says the same (with its own time: the search service may have used up this one)
+		mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
+		if mm, mok, merr := c.olFind(mctx, title, author); merr == nil && mok {
+			m, ok, err = mm, true, nil
+		} else if mm, mok, merr := c.mirrorFind(mctx, title, author); merr == nil {
+			m, ok, err = mm, mok, nil
+		}
+	}
 	c.mu.Lock()
 	if err == nil { // an error (the service down) is not remembered as "no free copy", only as "not now"
 		c.cache[key] = cached{m, ok, time.Now()}
-	} else {
+	} else if !down {
 		c.failedAt = time.Now()
 		c.lastErr = err.Error()
+	}
+	if gerr != nil && !down { // the search service failed even though the mirror answered: remember it for the bug log and the wait
+		c.failedAt, c.lastErr = time.Now(), gerr.Error()
 	}
 	c.mu.Unlock()
 	return m, ok
@@ -176,9 +201,20 @@ func (c *Client) search(ctx context.Context, title, author string) (Match, bool,
 	return Match{}, false, nil
 }
 
-// Fetch downloads the book's EPUB, refusing anything that is not an EPUB (a zip) or is too big.
+// Fetch downloads the book's EPUB (from where the search said, or else from a Project Gutenberg mirror), refusing anything that is
+// not an EPUB (a zip) or is too big.
 func (c *Client) Fetch(ctx context.Context, m Match) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.EPUB, nil)
+	data, err := c.fetchOne(ctx, m.EPUB)
+	if err != nil && m.ID > 0 && m.EPUB != c.epubURL(m.ID) {
+		if d2, err2 := c.fetchOne(ctx, c.epubURL(m.ID)); err2 == nil {
+			return d2, nil
+		}
+	}
+	return data, err
+}
+
+func (c *Client) fetchOne(ctx context.Context, addr string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
 		return nil, err
 	}

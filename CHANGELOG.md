@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.61]
+
+### 📖 Free books work when Project Gutenberg's search is down
+- **Stand-ins take over.** When the free-book search service (Gutendex) does not answer, or gutenberg.org is down for maintenance (as on 30 November), NovelCheck asks Open Library, which knows which books are on Project Gutenberg, and answers in a second or two. Books are then fetched from a public Project Gutenberg mirror. Browsing by subject falls back to Gutenberg's own catalog file from the mirror, which downloads slowly (minutes) in the background the first time; until it arrives, subjects show "isn't answering". The search service gets only four seconds, and adding a book waits up to four minutes for a slow mirror.
+- **Standard Ebooks** needs a login from its Patrons Circle, so its feed gives "401" without one. The text on the Free books page now says so.
+
 ## [2.1.60]
 
 ### ➕ Check a book, then Add to NovelCheck, then Add to Nightstand
