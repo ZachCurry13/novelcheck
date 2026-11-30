@@ -8,6 +8,8 @@ becomes the release notes for that version and is shown in the app under
 
 ### 📖 Free books work when Project Gutenberg's search is down
 - **Stand-ins take over.** When the free-book search service (Gutendex) does not answer, or gutenberg.org is down for maintenance (as on 30 November), NovelCheck asks Open Library, which knows which books are on Project Gutenberg, and answers in a second or two. Books are then fetched from a public Project Gutenberg mirror. Browsing by subject falls back to Gutenberg's own catalog file from the mirror, which downloads slowly (minutes) in the background the first time; until it arrives, subjects show "isn't answering". The search service gets only four seconds, and adding a book waits up to four minutes for a slow mirror.
+- **The Internet Archive and Open Library catalogs can be added.** Their newer OPDS format (JSON) is now read, so `https://archive.org/services/opds` works under Other catalogs. Only books that are free to download as an EPUB are listed (loan-only books and scanned PDFs are left out), and a download that the Archive passes on to one of its own file servers is followed. {admin}
+- **LibriVox audiobooks.** The Free books page has "LibriVox audiobooks" in its Look in list. Type the start of a title and open the book on LibriVox to listen or download it there. NovelCheck does not import these into Audiobookshelf.
 - **Standard Ebooks** needs a login from its Patrons Circle, so its feed gives "401" without one. The text on the Free books page now says so.
 
 ## [2.1.60]

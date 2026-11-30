@@ -19,20 +19,26 @@ export async function renderFreeBooks(view, state) {
   let canAdd = false;
   const topics = view.querySelector("#free-topics");
   const drawSource = () => {
-    view.querySelector("#free-source").innerHTML = cats.length ? `<label class="text-sm text-slate-400">Look in <select id="free-src" class="input ml-1 inline-block w-auto"><option value="">Project Gutenberg</option>${cats.map((c) => `<option value="${esc(c.id)}"${c.id === source ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>` : "";
+    view.querySelector("#free-source").innerHTML = `<label class="text-sm text-slate-400">Look in <select id="free-src" class="input ml-1 inline-block w-auto"><option value="">Project Gutenberg</option>${cats.map((c) => `<option value="${esc(c.id)}"${c.id === source ? " selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="@librivox"${source === "@librivox" ? " selected" : ""}>LibriVox audiobooks (opens on their site)</option></select></label>`;
     topics.classList.toggle("hidden", !!source);
   };
-  const loadCats = async () => { cats = ((await attempt(() => get("/api/free/catalogs"))) || { catalogs: [] }).catalogs; if (!cats.some((c) => c.id === source)) source = ""; drawSource(); };
-  view.querySelector("#free-source").onchange = (e) => { source = e.target.value; drawSource(); list.innerHTML = ""; if (source && !q) note.textContent = "Type a title or author to search this catalog."; else load(false); };
+  const loadCats = async () => { cats = ((await attempt(() => get("/api/free/catalogs"))) || { catalogs: [] }).catalogs; if (source !== "@librivox" && !cats.some((c) => c.id === source)) source = ""; drawSource(); };
+  view.querySelector("#free-source").onchange = (e) => { source = e.target.value; drawSource(); list.innerHTML = ""; if (source && !q) note.textContent = source === "@librivox" ? "Type the start of a title to search LibriVox." : "Type a title or author to search this catalog."; else load(false); };
   const load = async (append) => {
     if (!append) { list.innerHTML = ""; page = 1; }
     note.textContent = "Looking…";
     more.classList.add("hidden");
-    if (source && !q) { note.textContent = "Type a title or author to search this catalog."; return; }
-    const d = await attempt(() => get(source ? `/api/free/catalog?id=${encodeURIComponent(source)}&q=${encodeURIComponent(q)}` : `/api/free/browse?q=${encodeURIComponent(q)}&topic=${encodeURIComponent(q ? "" : topic)}&page=${page}`));
+    if (source && !q) { note.textContent = source === "@librivox" ? "Type the start of a title to search LibriVox." : "Type a title or author to search this catalog."; return; }
+    const d = await attempt(() => get(source === "@librivox" ? `/api/free/librivox?q=${encodeURIComponent(q)}` : source ? `/api/free/catalog?id=${encodeURIComponent(source)}&q=${encodeURIComponent(q)}` : `/api/free/browse?q=${encodeURIComponent(q)}&topic=${encodeURIComponent(q ? "" : topic)}&page=${page}`));
     note.textContent = "";
     if (!d) { note.textContent = "The free library isn't answering. Try again in a minute."; return; }
     canAdd = d.can_add;
+    if (source === "@librivox") { // audiobooks are listened to on LibriVox's own page
+      list.insertAdjacentHTML("beforeend", d.items.map((b) => `<div class="card min-w-0"><p class="font-semibold">${esc(b.title)}</p><p class="text-sm text-slate-400">${esc(b.author || "Unknown")}${b.time ? ` · ${esc(b.time)}` : ""}</p>
+        <a href="${esc(b.url)}" target="_blank" rel="noopener" class="btn-secondary mt-2 inline-block py-1 text-sm">Open on LibriVox</a></div>`).join(""));
+      if (!list.children.length) note.textContent = "Nothing found: LibriVox searches the start of a title.";
+      return;
+    }
     list.insertAdjacentHTML("beforeend", d.items.map((b) => `<div class="card flex gap-3" data-title="${esc(b.title)}" data-author="${esc(b.author)}" data-href="${esc(b.href || "")}">
       ${source ? "" : `<img src="/api/free/cover/${b.id}" alt="" loading="lazy" class="h-28 w-20 shrink-0 rounded object-cover bg-slate-800" onerror="this.style.visibility='hidden'">`}
       <div class="min-w-0 flex-1"><p class="font-semibold">${esc(b.title)}</p><p class="text-sm text-slate-400">${esc(b.author || "Unknown")}</p>

@@ -132,6 +132,7 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Get("/free", s.handleFree)
 	r.Get("/free/browse", s.handleFreeBrowse)
 	r.Get("/free/catalogs", s.handleFreeCatalogs)
+	r.Get("/free/librivox", s.handleLibriVox)
 	r.Get("/free/catalog", s.handleCatalogSearch)
 	r.Post("/free/catalog/add", s.handleCatalogAdd)
 	r.Get("/free/cover/{id}", s.handleFreeCover)

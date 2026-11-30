@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -211,4 +213,53 @@ func (s *Server) handleTestFreeCatalog(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeErr(w, http.StatusNotFound, "save the catalog first")
+}
+
+// handleLibriVox: GET /api/free/librivox?q= lists LibriVox's free public-domain audiobooks whose title starts with the words (LibriVox's
+// own search asks for the start of a title). They are listened to or downloaded on LibriVox's own page: NovelCheck does not import them.
+func (s *Server) handleLibriVox(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		writeErr(w, http.StatusBadRequest, "type the start of a title")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://librivox.org/api/feed/audiobooks?format=json&limit=24&title="+url.QueryEscape("^"+q), nil)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "that search can't be made")
+		return
+	}
+	req.Header.Set("User-Agent", "NovelCheck")
+	res, err := s.freeClient().HTTP.Do(req)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, "LibriVox isn't answering: try again in a minute")
+		return
+	}
+	defer res.Body.Close()
+	var out struct {
+		Books []struct {
+			Title    string `json:"title"`
+			Time     string `json:"totaltime"`
+			URL      string `json:"url_librivox"`
+			Language string `json:"language"`
+			Authors  []struct {
+				First string `json:"first_name"`
+				Last  string `json:"last_name"`
+			} `json:"authors"`
+		} `json:"books"`
+	}
+	_ = json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&out) // no match: LibriVox answers an error object, which leaves the list empty
+	items := []map[string]string{}
+	for _, b := range out.Books {
+		if !strings.HasPrefix(b.URL, "https://librivox.org/") {
+			continue
+		}
+		names := []string{}
+		for _, a := range b.Authors {
+			names = append(names, strings.TrimSpace(a.First+" "+a.Last))
+		}
+		items = append(items, map[string]string{"title": b.Title, "author": strings.Join(names, " & "), "time": b.Time, "url": b.URL, "language": b.Language})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

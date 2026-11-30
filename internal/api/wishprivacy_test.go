@@ -226,3 +226,12 @@ func TestPluginFreeLookupSaysCanAdd(t *testing.T) {
 		t.Fatalf("answer: %v", out)
 	}
 }
+
+// LibriVox's list is passed on with only LibriVox's own pages as links.
+func TestLibriVoxNeedsAQuery(t *testing.T) {
+	srv, _ := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	if res, _ := admin.do("GET", "/api/free/librivox?q=", nil, false); res.StatusCode != 400 {
+		t.Fatalf("an empty search: %d", res.StatusCode)
+	}
+}
