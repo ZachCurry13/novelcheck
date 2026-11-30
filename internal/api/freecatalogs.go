@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,10 +30,39 @@ func (s *Server) opds() *opdsclient.Client {
 	return opdsDefault
 }
 
-func (s *Server) catalogs() []opdsclient.Catalog {
+// allCatalogs is every saved catalog (what the admin edits); catalogs is the ones switched on, lowest priority number first.
+func (s *Server) allCatalogs() []opdsclient.Catalog {
 	var out []opdsclient.Catalog
 	_ = json.Unmarshal([]byte(s.Store.Setting(store.KeyFreeCatalogs)), &out)
 	return out
+}
+
+func (s *Server) catalogs() []opdsclient.Catalog {
+	on := []opdsclient.Catalog{}
+	for _, c := range s.allCatalogs() {
+		if !c.Off {
+			on = append(on, c)
+		}
+	}
+	sort.SliceStable(on, func(i, j int) bool { return on[i].Prio < on[j].Prio })
+	return on
+}
+
+var catUsed sync.Map // "catalog id|day" -> books added from it today (a restart starts the count again: shortcut, fine for a courtesy limit)
+
+func catDay(id string) string { return id + "|" + time.Now().Format("2006-01-02") }
+
+// catFull says the catalog's daily limit of added books is used up.
+func catFull(c opdsclient.Catalog) bool {
+	n, _ := catUsed.Load(catDay(c.ID))
+	used, _ := n.(int)
+	return c.Daily > 0 && used >= c.Daily
+}
+
+func catCount(c opdsclient.Catalog) {
+	n, _ := catUsed.Load(catDay(c.ID))
+	used, _ := n.(int)
+	catUsed.Store(catDay(c.ID), used+1)
 }
 
 func (s *Server) catalog(id string) (opdsclient.Catalog, bool) {
@@ -48,10 +78,15 @@ func (s *Server) catalog(id string) (opdsclient.Catalog, bool) {
 func (s *Server) handleFreeCatalogs(w http.ResponseWriter, r *http.Request) {
 	admin := auth.UserFrom(r).IsAdmin() && strings.HasPrefix(r.URL.Path, "/api/admin/")
 	out := []map[string]any{}
-	for _, c := range s.catalogs() {
+	list := s.catalogs()
+	if admin {
+		list = s.allCatalogs()
+	}
+	for _, c := range list {
 		row := map[string]any{"id": c.ID, "name": c.Name}
 		if admin {
 			row["url"], row["user"], row["has_pass"], row["auto"] = c.URL, c.User, c.Pass != "", c.Auto
+			row["off"], row["prio"], row["daily"] = c.Off, c.Prio, c.Daily
 		}
 		out = append(out, row)
 	}
@@ -72,7 +107,7 @@ func (s *Server) handleSaveFreeCatalogs(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	old := map[string]opdsclient.Catalog{}
-	for _, c := range s.catalogs() {
+	for _, c := range s.allCatalogs() {
 		old[c.ID] = c
 	}
 	for i := range body.Catalogs {
@@ -84,6 +119,9 @@ func (s *Server) handleSaveFreeCatalogs(w http.ResponseWriter, r *http.Request) 
 		}
 		if c.ID == "" {
 			c.ID = auth.RandomToken(4)
+		}
+		if c.Daily < 0 {
+			c.Daily = 0
 		}
 		if p, ok := old[c.ID]; ok && c.Pass == "" && c.User != "" {
 			c.Pass = p.Pass
@@ -134,6 +172,10 @@ func (s *Server) handleCatalogAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusTooManyRequests, "that's "+strconv.Itoa(maxUploadsPerDay)+" books today: try again tomorrow")
 		return
 	}
+	if catFull(cat) {
+		writeErr(w, http.StatusTooManyRequests, cat.Name+"'s daily limit of books is used up: try again tomorrow")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	data, err := s.opds().Fetch(ctx, cat, body.Href)
@@ -146,5 +188,27 @@ func (s *Server) handleCatalogAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, status, err.Error())
 		return
 	}
+	catCount(cat)
 	writeJSON(w, http.StatusOK, map[string]string{"title": title})
+}
+
+// handleTestFreeCatalog: POST /api/admin/free-catalogs/test {"id"} says whether the saved catalog answers and has a search.
+func (s *Server) handleTestFreeCatalog(w http.ResponseWriter, r *http.Request) {
+	var body struct{ ID string }
+	if !readJSON(w, r, &body, 1<<10) {
+		return
+	}
+	for _, c := range s.allCatalogs() {
+		if c.ID == body.ID {
+			ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+			defer cancel()
+			if err := s.opds().Probe(ctx, c); err != nil {
+				writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "It answers and has a search."})
+			return
+		}
+	}
+	writeErr(w, http.StatusNotFound, "save the catalog first")
 }

@@ -35,7 +35,7 @@ func (s *Server) findFree(ctx context.Context, title, author string) (freeHit, b
 		return freeHit{Title: m.Title, Author: m.Author, From: "free, public domain", Gut: m}, true
 	}
 	for _, c := range s.catalogs() {
-		if !c.Auto || ctx.Err() != nil {
+		if !c.Auto || catFull(c) || ctx.Err() != nil {
 			continue
 		}
 		key := strings.ToLower(fmt.Sprintf("%s|%s|%s", c.ID, title, author))
@@ -70,7 +70,11 @@ func (s *Server) findFree(ctx context.Context, title, author string) (freeHit, b
 // fetchFree downloads the found copy's EPUB.
 func (s *Server) fetchFree(ctx context.Context, h freeHit) ([]byte, error) {
 	if h.Cat != nil {
-		return s.opds().Fetch(ctx, *h.Cat, h.Href)
+		data, err := s.opds().Fetch(ctx, *h.Cat, h.Href)
+		if err == nil {
+			catCount(*h.Cat)
+		}
+		return data, err
 	}
 	return s.freeClient().Fetch(ctx, h.Gut)
 }

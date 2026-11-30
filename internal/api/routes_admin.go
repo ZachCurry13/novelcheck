@@ -144,6 +144,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		r.Post("/admin/smtp-test", s.handleSMTPTest)
 		r.Get("/admin/free-catalogs", s.handleFreeCatalogs)
 		r.Put("/admin/free-catalogs", s.handleSaveFreeCatalogs)
+		r.Post("/admin/free-catalogs/test", s.handleTestFreeCatalog)
 		r.Post("/admin/events-mail/use-smtp", s.handleEventsMailUseSMTP)
 		r.Get("/admin/discover", s.handleDiscoverStatus)
 		r.Post("/admin/discover/refresh", s.handleDiscoverRefresh)

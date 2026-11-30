@@ -25,6 +25,10 @@ type Catalog struct {
 	User string `json:"user,omitempty"`
 	Pass string `json:"pass,omitempty"`
 	Auto bool   `json:"auto"` // searched by itself for wishes and when a book is checked
+	Off  bool   `json:"off"`  // switched off: kept in the list but never searched
+	// Prio orders the catalogs (lower first); Daily is how many books may be added from it per day (0: no limit).
+	Prio  int `json:"prio"`
+	Daily int `json:"daily"`
 }
 
 // Item is one book found in a catalog; Href is where its EPUB is.
@@ -212,4 +216,10 @@ func (cl *Client) Fetch(ctx context.Context, cat Catalog, href string) ([]byte, 
 		return nil, errors.New("what came back is not an e-book")
 	}
 	return data, nil
+}
+
+// Probe says whether the catalog answers and has a search (what a person pressing Test wants to know).
+func (cl *Client) Probe(ctx context.Context, cat Catalog) error {
+	_, err := cl.searchURL(ctx, cat)
+	return err
 }

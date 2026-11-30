@@ -149,3 +149,35 @@ func TestAutoCatalogFindsTheFreeCopy(t *testing.T) {
 		t.Fatalf("a different book was taken for it: %v", d)
 	}
 }
+
+// A catalog can be switched off, ordered by priority and tested; the daily limit stops added books.
+func TestCatalogOptions(t *testing.T) {
+	cat := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/opds" {
+			_, _ = w.Write([]byte(`<feed><link rel="search" href="/s?q={searchTerms}"/></feed>`))
+			return
+		}
+		_, _ = w.Write([]byte(`<feed/>`))
+	}))
+	defer cat.Close()
+	srv, _ := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	_, d := admin.do("PUT", "/api/admin/free-catalogs", map[string]any{"catalogs": []map[string]any{
+		{"name": "Second", "url": cat.URL + "/opds", "prio": 2, "daily": 3},
+		{"name": "First", "url": cat.URL + "/opds", "prio": 1},
+		{"name": "Hidden", "url": cat.URL + "/opds", "off": true},
+	}}, true)
+	rows := d["catalogs"].([]any)
+	if len(rows) != 3 || rows[0].(map[string]any)["daily"].(float64) != 3 || rows[2].(map[string]any)["off"] != true {
+		t.Fatalf("admin list: %v", d)
+	}
+	_, pub := admin.do("GET", "/api/free/catalogs", nil, false)
+	names := pub["catalogs"].([]any)
+	if len(names) != 2 || names[0].(map[string]any)["name"] != "First" {
+		t.Fatalf("public list should be the two that are on, First first: %v", pub)
+	}
+	id := rows[1].(map[string]any)["id"].(string)
+	if _, r := admin.do("POST", "/api/admin/free-catalogs/test", map[string]string{"id": id}, true); r["ok"] != true {
+		t.Fatalf("test: %v", r)
+	}
+}
