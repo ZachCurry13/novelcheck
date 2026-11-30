@@ -46,7 +46,7 @@ func TestWishFeedAndArrival(t *testing.T) {
 	}
 	path := url[strings.Index(url, "/feed/"):]
 	code, body := feed(path)
-	if code != 200 || !strings.Contains(body, "Fourth Wing by Rebecca Yarros (ebook)") || strings.Contains(body, "admin") {
+	if code != 200 || !strings.Contains(body, "<title>Fourth Wing by Rebecca Yarros</title>") || strings.Contains(body, "(ebook)") || strings.Contains(body, "admin") {
 		t.Fatalf("feed: %d %s", code, body)
 	}
 	if code, _ := feed(path + "x"); code != 404 {
@@ -434,4 +434,76 @@ func TestClearRepeatedBackupNotes(t *testing.T) {
 	if unread != 1 {
 		t.Fatalf("unread: %d", unread)
 	}
+}
+
+// The feed is made for a downloader such as LazyLibrarian: plain "Title by Author", one item per book however many formats were wished
+// for, a feed for each format, a stable guid, and the characters XML needs escaped.
+func TestWishFeedForLazyLibrarian(t *testing.T) {
+	srv, st := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	u, _ := st.UserByName("admin")
+	looked, _ := st.EnsureCatalog(store.LookedUpCatalog, "custom")
+	mk := func(title, author string) int64 {
+		id, _ := st.UpsertBook(title, author, "", "")
+		_ = st.AddCopy(looked, id, "lookup:"+title, "list", "")
+		return id
+	}
+	holidaze := mk("In a Holidaze", "Christina Lauren")
+	_ = st.AddWishFormat(holidaze, u, "", "audio")
+	_ = st.AddWishFormat(holidaze, u, "", "ebook")
+	sourdough := mk("Sourdough for Dummies", "")
+	_ = st.AddWishFormat(sourdough, u, "", "")
+	tom := mk("Tom & Jerry <Tales>", "A. Writer")
+	_ = st.AddWishFormat(tom, u, "", "audio")
+
+	_, on := admin.do("POST", "/api/admin/wish-feed", map[string]string{}, true)
+	url, _ := on["url"].(string)
+	path := url[strings.Index(url, "/feed/"):]
+	get := func(q string) string {
+		res, err := http.Get(srv.URL + path + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
+	}
+	all := get("")
+	if strings.Count(all, "<title>In a Holidaze by Christina Lauren</title>") != 1 || strings.Contains(all, "(audiobook)") || strings.Contains(all, "(ebook)") || strings.Contains(all, "(book)") {
+		t.Fatalf("combined feed: %s", all)
+	}
+	if !strings.Contains(all, "<title>Sourdough for Dummies</title>") || !strings.Contains(all, `<guid isPermaLink="false">wish-`) || !strings.Contains(all, "Tom &amp; Jerry &lt;Tales&gt; by A. Writer") {
+		t.Fatalf("combined feed: %s", all)
+	}
+	if !strings.Contains(all, "<title>Books Wanted</title>") || !strings.Contains(all, "Unfulfilled book and audiobook wishes from NovelCheck.") {
+		t.Fatalf("channel: %s", all)
+	}
+	eb := get("?type=ebook")
+	if !strings.Contains(eb, "In a Holidaze by Christina Lauren") || !strings.Contains(eb, "Sourdough for Dummies") || strings.Contains(eb, "Tom &amp; Jerry") {
+		t.Fatalf("ebook feed: %s", eb)
+	}
+	au := get("?type=audiobook")
+	if !strings.Contains(au, "In a Holidaze by Christina Lauren") || !strings.Contains(au, "Tom &amp; Jerry") || !strings.Contains(au, "Sourdough for Dummies") {
+		t.Fatalf("audiobook feed: %s", au)
+	}
+	if id1 := regexpFirstGUID(all, "Holidaze"); id1 == "" {
+		t.Fatalf("a guid for the book: %s", all)
+	}
+}
+
+// regexpFirstGUID is the guid that follows the title containing needle.
+func regexpFirstGUID(body, needle string) string {
+	i := strings.Index(body, needle)
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(body[i:], `isPermaLink="false">`)
+	if j < 0 {
+		return ""
+	}
+	rest := body[i+j+len(`isPermaLink="false">`):]
+	if k := strings.Index(rest, "<"); k > 0 {
+		return rest[:k]
+	}
+	return ""
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -29,13 +30,32 @@ func formatWord(f string) string {
 	return "book"
 }
 
-type rssItem struct {
-	Title string `xml:"title"`
-	GUID  string `xml:"guid"`
-	Date  string `xml:"pubDate,omitempty"`
+type rssGUID struct {
+	Permalink string `xml:"isPermaLink,attr"`
+	Value     string `xml:",chardata"`
 }
 
-// handleWishFeed: GET /feed/wishes/{token}.
+type rssItem struct {
+	Title string  `xml:"title"`
+	GUID  rssGUID `xml:"guid"`
+	Date  string  `xml:"pubDate,omitempty"`
+}
+
+// feedWants says whether a wish belongs in a feed of this type: "" is every wish, "ebook" the ebook wishes and "audiobook" the audiobook
+// wishes; a wish for the book itself (no format chosen) belongs to both, since either would do.
+func feedWants(kind, format string) bool {
+	switch kind {
+	case "ebook":
+		return format == "ebook" || format == ""
+	case "audiobook", "audio":
+		return format == "audio" || format == ""
+	}
+	return true
+}
+
+// handleWishFeed: GET /feed/wishes/{token}[?type=ebook|audiobook]. Each title is plain "Title by Author" (or just "Title"), with no
+// format in it, because a reader such as LazyLibrarian looks the title up and takes the format from the feed it was given; so the
+// same book wished in two formats is one item in the combined feed (the lowest wish number is its guid, which stays the same).
 func (s *Server) handleWishFeed(w http.ResponseWriter, r *http.Request) {
 	if !s.Store.WishFeedOK(chi.URLParam(r, "token")) {
 		http.NotFound(w, r)
@@ -48,13 +68,23 @@ func (s *Server) handleWishFeed(w http.ResponseWriter, r *http.Request) {
 	} else {
 		wishes, _ = s.Store.OpenWishesQuick()
 	}
+	kind := r.URL.Query().Get("type")
 	var items []rssItem
+	seen := map[string]bool{}
 	for _, wi := range wishes {
-		title := wi.Title
-		if wi.Author != "" {
-			title += " by " + wi.Author
+		if !feedWants(kind, wi.Format) {
+			continue
 		}
-		it := rssItem{Title: title + " (" + formatWord(wi.Format) + ")", GUID: fmt.Sprintf("wish-%d", wi.ID)}
+		title := strings.TrimSpace(wi.Title)
+		if a := strings.TrimSpace(wi.Author); a != "" {
+			title += " by " + a
+		}
+		key := strings.ToLower(title)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		it := rssItem{Title: title, GUID: rssGUID{Permalink: "false", Value: fmt.Sprintf("wish-%d", wi.ID)}}
 		if t, err := time.Parse("2006-01-02 15:04:05", wi.CreatedAt); err == nil {
 			it.Date = t.UTC().Format(time.RFC1123Z)
 		}
@@ -66,7 +96,7 @@ func (s *Server) handleWishFeed(w http.ResponseWriter, r *http.Request) {
 		Title   string    `xml:"channel>title"`
 		Desc    string    `xml:"channel>description"`
 		Items   []rssItem `xml:"channel>item"`
-	}{Version: "2.0", Title: "Books wanted", Desc: "Books and audiobooks the family has asked for and not got yet.", Items: items}
+	}{Version: "2.0", Title: "Books Wanted", Desc: "Unfulfilled book and audiobook wishes from NovelCheck.", Items: items}
 	w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Robots-Tag", "noindex")

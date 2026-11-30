@@ -4,6 +4,13 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.56]
+
+### 📡 The wanted-list feed works with LazyLibrarian
+- **Each item is plain "Title by Author"** (or just the title when no author is known), with no "(ebook)", "(audiobook)" or "(book)" in it, so a downloader can look the title up. Special characters are escaped properly, each item's guid is marked as not a web address and stays the same, and the channel is called "Books Wanted".
+- **One item per book,** however many formats were wished for (an e-book and an audiobook of the same title used to be two identical items, and the second was dropped).
+- **A feed for each format:** add `?type=ebook` or `?type=audiobook` to the link. A wish for the book with no format chosen is in both. The Wishlist-sharing card under Admin → Integrations now shows all three links with Copy buttons. {admin}
+
 ## [2.1.55]
 
 ### 🖼️ A checked book gets its cover right away
