@@ -160,7 +160,7 @@ func TestCheckRunsInTheBackground(t *testing.T) {
 		t.Fatalf("started: %d %v", res.StatusCode, out)
 	}
 	var done map[string]any
-	for i := 0; i < 100; i++ {
+	for i := 0; i < 500; i++ { // the cover search that goes with a check may wait for the internet (up to 7 s)
 		_, done = admin.do("GET", "/api/check/jobs/"+job, nil, false)
 		if done["done"] == true {
 			break
