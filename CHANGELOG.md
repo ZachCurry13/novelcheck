@@ -4,6 +4,14 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.59]
+
+### 🏠 The home address reaches every Kindle
+- **The home address you save is sent to every Kindle at its next sync,** not only when it checks for updates. Plugin 1.79.0 and Kindle app 1.30.0 take it each time they ask NovelCheck for tasks, and a change (or turning it off) follows the same way. Kindles on the older versions still get it with their update check.
+
+### 🗂️ Kindle backups, one Kindle one entry
+- **A Kindle's app copy and plugin copy are listed together** under the Kindle's name when they are linked as one Kindle. An app copy that is not linked but is most likely the same Kindle as the person's plugin copy says so, with what to do (link them, then Tidy backups drops the doubled files). {admin}
+
 ## [2.1.58]
 
 ### 🆓 Free books page

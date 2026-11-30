@@ -36,6 +36,7 @@ function syncNow(force) {
 function doTasks(said, done) {
   api("GET", "/kosync/plugin/tasks?device=" + encodeURIComponent(NC.device), null, function (err, data) {
     var tasks = [];
+    if (!err && data && typeof data.home === "string") keep("nc-home", data.home); // the home address an admin set on the server, taken at every sync
     var all = (!err && data && data.tasks) || [];
     for (var i = 0; i < all.length; i++) if (APP_TASKS[all[i].kind]) tasks.push(all[i]);
     (function next() {

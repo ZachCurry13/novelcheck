@@ -180,6 +180,11 @@ return function(NovelCheck)
         if code ~= 200 or not ok or type(data) ~= "table" or type(data.tasks) ~= "table" then
             return
         end
+        if type(data.home) == "string" and self.settings:readSetting("server_home_auto") ~= data.home then
+            self.settings:saveSetting("server_home_auto", data.home) -- the home address an admin set on the server, taken at every sync
+            self.settings:flush()
+            self.home_seen = nil
+        end
         if #data.tasks == 0 then
             if not quiet then
                 UIManager:show(InfoMessage:new{ text = _("No tasks are waiting from NovelCheck."), timeout = 3 })

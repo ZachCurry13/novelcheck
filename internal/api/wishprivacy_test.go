@@ -181,3 +181,27 @@ func TestCatalogOptions(t *testing.T) {
 		t.Fatalf("test: %v", r)
 	}
 }
+
+// The home address an admin saves reaches every Kindle with its next task poll.
+func TestHomeAddressRidesWithTasks(t *testing.T) {
+	srv, st := setup(t)
+	_ = st.SetSetting(store.KeyModuleKOReader, "true")
+	admin := login(t, srv, "admin", "adminpass1")
+	if res, _ := admin.do("PUT", "/api/admin/home-address", map[string]string{"address": "http://192.168.1.20:8080"}, true); res.StatusCode != 200 {
+		t.Fatalf("save: %d", res.StatusCode)
+	}
+	_, ks := admin.do("GET", "/api/me/kosync", nil, false)
+	sum := md5.Sum([]byte(ks["code"].(string)))
+	req, _ := http.NewRequest("GET", srv.URL+"/kosync/plugin/tasks?device=Test", nil)
+	req.Header.Set("x-auth-user", "admin")
+	req.Header.Set("x-auth-key", hex.EncodeToString(sum[:]))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("tasks: %v %v", err, res)
+	}
+	var out struct{ Home string }
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if out.Home != "http://192.168.1.20:8080" {
+		t.Fatalf("home: %q", out.Home)
+	}
+}

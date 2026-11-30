@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -24,13 +25,23 @@ func (s *Server) handleKindleBackup(w http.ResponseWriter, r *http.Request) {
 		Files  int      `json:"files"`
 		Bytes  int64    `json:"bytes"`
 		Newest []string `json:"newest"`
+		Kindle string   `json:"kindle"`          // the Kindle it belongs to: the plugin's and the app's copies of one Kindle share it
+		Maybe  string   `json:"maybe,omitempty"` // an app copy that is not linked but looks like another copy of this person's
 	}
 	out := []dev{}
 	users, _ := os.ReadDir(root)
 	for _, u := range users {
 		devs, _ := os.ReadDir(filepath.Join(root, u.Name()))
+		var links map[string]string
+		if uid, err := strconv.ParseInt(u.Name(), 10, 64); err == nil {
+			links = s.Store.DeviceLinks(uid)
+		}
+		first := len(out)
 		for _, d := range devs {
-			one := dev{User: u.Name(), Name: d.Name()}
+			one := dev{User: u.Name(), Name: d.Name(), Kindle: d.Name()}
+			if k := links[d.Name()]; k != "" {
+				one.Kindle = k
+			}
 			type seen struct {
 				name string
 				mod  int64
@@ -53,7 +64,23 @@ func (s *Server) handleKindleBackup(w http.ResponseWriter, r *http.Request) {
 			}
 			out = append(out, one)
 		}
+		// exactly one app copy and one plugin copy that are not linked: most likely one Kindle (linking them lets Tidy backups drop the doubles)
+		var apps, plugins []int
+		for i := first; i < len(out); i++ {
+			if out[i].Kindle != out[i].Name || links[out[i].Name] != "" {
+				continue
+			}
+			if strings.HasSuffix(out[i].Name, store.AppDeviceSuffix) {
+				apps = append(apps, i)
+			} else {
+				plugins = append(plugins, i)
+			}
+		}
+		if len(apps) == 1 && len(plugins) == 1 {
+			out[apps[0]].Maybe = out[plugins[0]].Name
+		}
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].User+"|"+out[i].Kindle < out[j].User+"|"+out[j].Kindle })
 	writeJSON(w, http.StatusOK, map[string]any{"devices": out, "folder": "kindle-backup (in NovelCheck's data folder)"})
 }
 

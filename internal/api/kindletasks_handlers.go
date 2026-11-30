@@ -279,7 +279,7 @@ func (s *Server) handlePluginTasks(w http.ResponseWriter, r *http.Request) {
 	for _, t := range s.Store.WaitingKindleTasks(u.ID, strings.TrimSpace(r.URL.Query().Get("device"))) {
 		out = append(out, task{t.ID, t.Kind, json.RawMessage(t.Args)})
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"tasks": out})
+	kosyncJSON(w, http.StatusOK, map[string]any{"tasks": out, "home": s.homeAddress()}) // the home address rides along, so a change reaches every Kindle at its next sync
 }
 
 // handlePluginTaskResult: POST /kosync/plugin/tasks/result {"id", "status": done|failed|skipped, "note"}.

@@ -40,8 +40,12 @@ export function bindKindleAdmin(host) {
     const r = await get("/api/admin/kindle-backup").catch(() => null);
     const mb = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
     const q = (d) => `user=${encodeURIComponent(d.user)}&device=${encodeURIComponent(d.name)}`;
+    const count = (d) => r.devices.filter((x) => x.user === d.user && x.kindle === d.kindle).length;
+    const grouped = (d) => count(d) > 1;
+    const head = (d, i) => (grouped(d) && !(i > 0 && r.devices[i - 1].user === d.user && r.devices[i - 1].kindle === d.kindle) ? `<p class="mb-1 font-semibold text-slate-200">${esc(d.kindle)} (app and plugin, one Kindle)</p>` : "");
     body.innerHTML = !r ? "Couldn't load that just now." : !r.devices.length ? "Nothing copied yet. Back up a Kindle from the Kindle remote."
-      : `${r.devices.map((d, i) => `<div class="mb-3"><p><b>${esc(d.name)}</b>: ${d.files} book${d.files === 1 ? "" : "s"}, ${mb(d.bytes)}.</p>
+      : `${r.devices.map((d, i) => `${head(d, i)}<div class="mb-3 ${grouped(d) ? "ml-4" : ""}"><p><b>${esc(d.name)}</b>${d.name === d.kindle ? "" : ` <span class="text-xs text-slate-400">(the same Kindle)</span>`}: ${d.files} book${d.files === 1 ? "" : "s"}, ${mb(d.bytes)}.</p>
+          ${d.maybe ? `<p class="text-xs text-amber-300">This looks like the same Kindle as ${esc(d.maybe)}. Link them (Settings → Kindle, "Same Kindle as…") and Tidy backups drops the doubled files.</p>` : ""}
           <p class="mt-1 flex flex-wrap gap-2">${[["all", "Everything"], ["apps", "Apps and settings"], ["books", "All books"], ["drm", "DRM books"]].map(([p, l]) =>
             `<a class="${p === "all" ? "btn-secondary" : "btn-ghost"} py-1 text-sm" href="/api/admin/kindle-backup/zip?${q(d)}&part=${p}">⬇ ${l} (ZIP)</a>`).join("")}
           <button type="button" data-kb-list="${i}" class="btn-ghost py-1 text-sm">Show the files</button></p><div data-kb-files="${i}" class="mt-2"></div></div>`).join("")}
