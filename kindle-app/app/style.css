@@ -65,9 +65,9 @@ header button { margin: 0 0.25rem; }
 .hint { margin: 0.5rem 0; text-align: center; }
 .pills .meta { margin-right: 0.25rem; }
 .pills button { margin-right: 0.25rem; margin-bottom: 0.25rem; }
-#find { margin: 0.5rem 0 1rem; }
-#find input { width: 72%; min-height: 3.5rem; font-size: 1.5rem; }
-#find button { min-height: 3.5rem; font-size: 1.5rem; font-weight: bold; }
+#find, #freefind { margin: 0.5rem 0 1rem; }
+#find input, #freefind input { width: 72%; min-height: 3.5rem; font-size: 1.5rem; }
+#find button, #freefind button { min-height: 3.5rem; font-size: 1.5rem; font-weight: bold; }
 
 /* Colour for a Kindle Colorsoft. Each colour is strong enough to show on its muted screen, and the text and borders stay black on a
    light fill, so a black-and-white Kindle shows the same page in grays, just as readable. */

@@ -22,6 +22,7 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/genrefill"
 	"github.com/zachcurry13/novelcheck/internal/libby"
 	"github.com/zachcurry13/novelcheck/internal/ollama"
+	"github.com/zachcurry13/novelcheck/internal/opdsclient"
 	"github.com/zachcurry13/novelcheck/internal/push"
 	"github.com/zachcurry13/novelcheck/internal/safemode"
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -43,6 +44,7 @@ type Server struct {
 	SysInfo     *sysinfo.Sampler
 	Push        *push.Service        // phone notifications; nil turns them off
 	Deep        *deepread.Runner     // Deep Scans (full-text reading)
+	Opds        *opdsclient.Client   // OPDS catalogs an admin added (nil = the real client)
 	Free        *freebooks.Client    // Project Gutenberg through Gutendex (nil = the real one)
 	Covers      covers.Cache         // shrunk book covers under /data/covers
 	Genres      *genrefill.Filler    // AI genres for books without Calibre tags

@@ -26,6 +26,7 @@ func (s *Server) kosyncRoutes(r chi.Router) {
 	r.Post("/plugin/check", s.handlePluginCheck)
 	r.Post("/plugin/wish", s.handlePluginWish)
 	r.Get("/plugin/free", s.handlePluginFree)
+	r.Get("/plugin/free-search", s.handlePluginFreeSearch)
 	r.Get("/plugin/want", s.handlePluginWant)
 	r.Post("/plugin/free-add", s.handlePluginFreeAdd)
 	r.Post("/plugin/access-request", s.handlePluginAccess)

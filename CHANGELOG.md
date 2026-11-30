@@ -8,6 +8,8 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🆓 Free books page
 - **Look through free books yourself.** A new **Free books** tab (next to Discover, Wishlist and Events) lists public-domain books from Project Gutenberg with covers. Search by title or author, or tap a subject (Classics, Mystery, Fantasy, Fairy tales and more), then **Add to the library** and it goes into Calibre like any other book. Only people who may add books get the button. A book already in the library says so instead of adding twice.
+- **Add other catalogs.** An admin can add an OPDS catalog (for example Standard Ebooks, a library's, or another Calibre-Web) at the bottom of the Free books page, with a sign-in if it needs one. Everyone can then pick it from "Look in" and search it. The password stays on the server, and only books from that catalog's own site are fetched. {admin}
+- **Free books on the Kindle.** The KOReader plugin (1.78.0) has a **Free books** item in its menu (the pen tab, then NovelCheck), and the Kindle app (1.29.0) has a Free books search box on its start page. Type a title or author, or leave it empty for the popular classics, and tap a book to add it to the library.
 
 ## [2.1.57]
 

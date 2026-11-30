@@ -44,6 +44,7 @@ const (
 	KeyTunnelEnabled      = "tunnel_enabled"
 	KeyTunnelToken        = "tunnel_token"
 	KeyTunnelHostname     = "tunnel_hostname"    // public address, for display and links
+	KeyFreeCatalogs       = "free_catalogs"      // JSON list of OPDS catalogs an admin added (with their passwords: a secret)
 	KeyCalibreSrvURL      = "calibre_server_url" // Content server for one-click removal
 	KeyCalibreSrvUser     = "calibre_server_user"
 	KeyCalibreSrvPassword = "calibre_server_password"
@@ -92,7 +93,7 @@ var Defaults = map[string]string{
 }
 
 // SecretKeys are never returned to the browser in clear text.
-var SecretKeys = map[string]bool{KeyLLMAPIKey: true, KeyBackupAPIKey: true, KeySMTPPassword: true, KeyGoogleBooksAPIKey: true, KeyTunnelToken: true, KeyCalibreSrvPassword: true, KeyABSToken: true, KeyBugLink: true}
+var SecretKeys = map[string]bool{KeyLLMAPIKey: true, KeyBackupAPIKey: true, KeySMTPPassword: true, KeyGoogleBooksAPIKey: true, KeyTunnelToken: true, KeyCalibreSrvPassword: true, KeyABSToken: true, KeyBugLink: true, KeyFreeCatalogs: true}
 
 // AllSettings returns stored values merged over defaults.
 func (s *Store) AllSettings() (map[string]string, error) {

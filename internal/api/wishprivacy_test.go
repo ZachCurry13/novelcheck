@@ -1,6 +1,10 @@
 package api_test
 
 import (
+	"crypto/md5"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -8,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/zachcurry13/novelcheck/internal/api"
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // A parent (editor) sees only their own wishes and cannot approve; only an admin sees everyone's and decides.
@@ -52,5 +57,73 @@ func TestFreeBrowse(t *testing.T) {
 	}
 	if res, err := admin.http.Get(srv.URL + "/api/free/cover/84"); err != nil || res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/jpeg" {
 		t.Fatalf("cover: %v %v", err, res)
+	}
+}
+
+// An admin adds an OPDS catalog; everyone can search it, only the admin sees its address, and nobody gets the password back.
+func TestFreeCatalogs(t *testing.T) {
+	var srv2 *httptest.Server
+	srv2 = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u, p, _ := r.BasicAuth(); u != "me" || p != "secret" {
+			http.Error(w, "no", 401)
+			return
+		}
+		switch r.URL.Path {
+		case "/opds":
+			_, _ = w.Write([]byte(`<feed><link rel="search" href="/s?q={searchTerms}"/></feed>`))
+		default:
+			_, _ = w.Write([]byte(`<feed><entry><title>Emma</title><author><name>Jane Austen</name></author><link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/e.epub"/></entry></feed>`))
+		}
+	}))
+	defer srv2.Close()
+	srv, _ := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	_, d := admin.do("PUT", "/api/admin/free-catalogs", map[string]any{"catalogs": []map[string]string{{"name": "Mine", "url": srv2.URL + "/opds", "user": "me", "pass": "secret"}}}, true)
+	cats, _ := d["catalogs"].([]any)
+	if len(cats) != 1 || cats[0].(map[string]any)["has_pass"] != true || strings.Contains(fmt.Sprint(d), "secret") {
+		t.Fatalf("saved: %v", d)
+	}
+	id := cats[0].(map[string]any)["id"].(string)
+	// saving again without the password keeps it
+	admin.do("PUT", "/api/admin/free-catalogs", map[string]any{"catalogs": []map[string]string{{"id": id, "name": "Mine", "url": srv2.URL + "/opds", "user": "me"}}}, true)
+	_, s := admin.do("GET", "/api/free/catalog?id="+id+"&q=emma", nil, false)
+	items, _ := s["items"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["title"] != "Emma" {
+		t.Fatalf("search: %v", s)
+	}
+	_, pub := admin.do("GET", "/api/free/catalogs", nil, false)
+	if strings.Contains(fmt.Sprint(pub), "http://") {
+		t.Fatalf("the public list shows addresses: %v", pub)
+	}
+	if res, _ := admin.do("PUT", "/api/admin/free-catalogs", map[string]any{"catalogs": []map[string]string{{"name": "Bad", "url": "ftp://x"}}}, true); res.StatusCode != 400 {
+		t.Fatalf("a bad address was accepted: %d", res.StatusCode)
+	}
+}
+
+// The e-reader's Free books menu searches Gutenberg through the sync-key endpoint.
+func TestPluginFreeSearch(t *testing.T) {
+	gut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[{"id":84,"title":"Frankenstein","authors":[{"name":"Shelley, Mary"}],"formats":{"application/epub+zip":"u"}}]}`))
+	}))
+	defer gut.Close()
+	srv, st := setupWith(t, func(s *api.Server) { s.Free.Base = gut.URL })
+	_ = st.SetSetting(store.KeyModuleKOReader, "true")
+	admin := login(t, srv, "admin", "adminpass1")
+	_, ks := admin.do("GET", "/api/me/kosync", nil, false)
+	sum := md5.Sum([]byte(ks["code"].(string)))
+	req, _ := http.NewRequest("GET", srv.URL+"/kosync/plugin/free-search?q=frank", nil)
+	req.Header.Set("x-auth-user", "admin")
+	req.Header.Set("x-auth-key", hex.EncodeToString(sum[:]))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("free-search: %v %v", err, res)
+	}
+	var out struct {
+		Books  []struct{ Title, Author string }
+		CanAdd bool `json:"can_add"`
+	}
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if len(out.Books) != 1 || out.Books[0].Author != "Mary Shelley" || !out.CanAdd {
+		t.Fatalf("answer: %+v", out)
 	}
 }

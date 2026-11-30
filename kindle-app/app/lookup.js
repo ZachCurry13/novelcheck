@@ -129,3 +129,39 @@ function showWant() {
     }
   });
 }
+
+// showFree lists free (public domain) books from Project Gutenberg, the popular classics when nothing was typed; tap Add and the book
+// goes into the library.
+function showFree(q) {
+  note("Looking…");
+  api("GET", "/kosync/plugin/free-search?q=" + encodeURIComponent(q), null, function (err, data) {
+    if (err) return note(err);
+    var books = (data && data.books) || [];
+    if (!books.length) return note("No free books found.");
+    note("");
+    showLists(false);
+    backTo = function () { openMenu(); };
+    paintNav("Free books");
+    window.scrollTo(0, 0);
+    var m = $("main");
+    m.innerHTML = "";
+    $("pages").hidden = true;
+    for (var i = 0; i < books.length; i++) {
+      (function (b) {
+        var r = el("div", "row");
+        var btn = el("button", "act", "Add");
+        btn.onclick = function () {
+          if (!data.can_add) return note("An admin has to switch on adding books for you.");
+          btn.disabled = true;
+          addFree(b, btn);
+        };
+        r.appendChild(btn);
+        var what = el("div", "what");
+        what.appendChild(el("b", "", b.title));
+        what.appendChild(el("div", "meta", b.author || ""));
+        r.appendChild(what);
+        m.appendChild(r);
+      })(books[i]);
+    }
+  });
+}

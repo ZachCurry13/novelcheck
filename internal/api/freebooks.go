@@ -88,11 +88,16 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 	if err != nil {
 		return "", http.StatusBadGateway, errors.New("the free library couldn't send it: " + err.Error())
 	}
-	name := sanitizeFilename(strings.TrimSpace(m.Title)) + ".epub"
+	return s.addEpub(ctx, u, m.Title, data, "free, public domain")
+}
+
+// addEpub puts an EPUB in Calibre for u (named by title), checks it with Hardcover and tells NovelCheck to read Calibre again.
+func (s *Server) addEpub(ctx context.Context, u *store.User, title string, data []byte, where string) (string, int, error) {
+	name := sanitizeFilename(strings.TrimSpace(title)) + ".epub"
 	cal := s.calibreClient()
 	id, err := cal.AddBook(ctx, name, data)
 	if errors.Is(err, calibresrv.ErrDuplicate) {
-		return m.Title, http.StatusConflict, errors.New("that book is already in the library")
+		return title, http.StatusConflict, errors.New("that book is already in the library")
 	}
 	if err != nil {
 		return "", http.StatusBadGateway, errors.New("the library couldn't take it: " + err.Error())
@@ -100,8 +105,8 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 	s.Store.NoteUpload(strconv.Itoa(id), u.ID)
 	s.checkUpload(ctx, cal, id) // the title and author as Hardcover has them, where it is sure
 	s.syncSoon(nil)             // NovelCheck reads Calibre again so the book shows up
-	s.Store.NotifyRoutine("free-book", "Added “"+m.Title+"” (free, public domain) to the library for "+u.Username+".", "#/library")
-	return m.Title, http.StatusOK, nil
+	s.Store.NotifyRoutine("free-book", "Added “"+title+"” ("+where+") to the library for "+u.Username+".", "#/library")
+	return title, http.StatusOK, nil
 }
 
 // handleFree: GET /api/free?title=&author= says whether a free copy exists.
@@ -195,4 +200,26 @@ func (s *Server) handlePluginFree(w http.ResponseWriter, r *http.Request) {
 	}
 	m, ok := s.freeMatch(r.Context(), r.URL.Query().Get("title"), r.URL.Query().Get("author"))
 	kosyncJSON(w, http.StatusOK, map[string]any{"free": ok, "match": m})
+}
+
+// handlePluginFreeSearch: GET /kosync/plugin/free-search?q= lists free books for the e-reader's Free books menu (the most
+// downloaded classics when q is empty). Adding one goes through free-add by title and author.
+func (s *Server) handlePluginFreeSearch(w http.ResponseWriter, r *http.Request) {
+	u := s.kosyncUser(w, r)
+	if u == nil {
+		return
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	topic := ""
+	if q == "" {
+		topic = "Classics"
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	p, err := s.freeClient().List(ctx, q, topic, 1)
+	if err != nil {
+		kosyncJSON(w, http.StatusBadGateway, map[string]string{"message": "The free library isn't answering: try again in a minute."})
+		return
+	}
+	kosyncJSON(w, http.StatusOK, map[string]any{"books": p.Items, "can_add": mayAddFree(u)})
 }

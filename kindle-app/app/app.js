@@ -502,6 +502,10 @@ document.addEventListener("DOMContentLoaded", function () {
   };
   bindTools();
   $("wantbtn").onclick = showWant;
+  $("freefind").onsubmit = function (e) {
+    e.preventDefault();
+    showFree($("fq").value.replace(/^\s+|\s+$/g, ""));
+  };
   $("find").onsubmit = function (e) {
     e.preventDefault();
     var q = $("q").value.replace(/^\s+|\s+$/g, "");

@@ -48,7 +48,7 @@ if not okDB then
     DeviceBooks = { show = function() end, removeFinished = function() end }
 end
 
-local VERSION = "1.77.0"
+local VERSION = "1.78.0"
 -- PLUGIN_DIR, the folder this plugin runs from (config.lua from NovelCheck's download sits there), is set above.
 
 local NovelCheck = WidgetContainer:extend{
@@ -121,6 +121,7 @@ function NovelCheck:menuItems()
         { text = _("New in the library"), callback = function() self:newInLibrary() end },
         { text = _("Check a book"), callback = function() self:searchLibrary() end },
         { text = _("Want to read (Hardcover)"), callback = function() self:showWant() end },
+        { text = _("Free books"), callback = function() self:freeBooks() end },
         { text = _("Get my Nightstand books"), callback = function() self:downloadAll() end },
         { text = _("My Kindle"), callback = function() DeviceBooks.show(self) end },
         { text = _("Finish this book…"), callback = function() if self.finishBookDialog then self:finishBookDialog() end end },
@@ -590,7 +591,7 @@ function NovelCheck:downloadAll(quiet)
     end)
 end
 
-for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidynames", "search", "lookup", "updater", "devicereport", "bookshelfsrc", "highlights", "finishbook", "kindlecopy", "tidybooks", "crashlogs", "kindletasks", "steps", "locked", "homeaddr", "leftbooks", "restore", "installapp", "hub", "tab" } do
+for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidynames", "search", "lookup", "updater", "devicereport", "bookshelfsrc", "highlights", "finishbook", "kindlecopy", "tidybooks", "crashlogs", "kindletasks", "steps", "locked", "homeaddr", "freebooks", "leftbooks", "restore", "installapp", "hub", "tab" } do
     local ok, mod = loadOwn(name)
     if ok and type(mod) ~= "function" then
         ok, mod = false, "returned " .. type(mod) .. " instead of a function"
