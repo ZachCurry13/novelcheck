@@ -9,6 +9,7 @@ import { refreshUser } from "./app.js";
 import { on, deliveryOptions } from "./modules.js";
 import { renderPushCard } from "./push.js";
 import { renderSummaryPrefs } from "./summaryprefs.js";
+import { renderNoticePrefs } from "./noticeprefs.js";
 import { amazonStepsHTML, openKOReaderSetup } from "./delivery.js";
 import { profileExtrasHTML, bindProfileExtras } from "./profileextras.js";
 import { familyCardHTML, bindFamilyCard } from "./familysettings.js";
@@ -48,6 +49,7 @@ function generalHTML(u) {
       <p class="text-sm text-slate-400">Which libraries your Library opens with: tick them in the Library's Filters and tap <b>Save these as my default</b>. Which libraries show on your pages at all: the list on the Import page.</p>
       <div class="flex flex-wrap gap-2"><a href="#/library" class="btn-secondary">Open my Library</a><a href="#/import" class="btn-ghost">Libraries on my pages</a></div></div>
     <div id="push-card" class="card space-y-3 lg:col-span-2"></div>
+    <div id="notice-card" class="card space-y-3 lg:col-span-2"></div>
     <div id="summary-card" class="card space-y-3 lg:col-span-2"></div>`;
 }
 
@@ -99,6 +101,7 @@ export async function renderSettings(view, state) {
       });
       bindProfileExtras(view, u);
       renderPushCard($("#push-card", view), u);
+      renderNoticePrefs($("#notice-card", view), u);
       renderSummaryPrefs($("#summary-card", view));
     } else if (section === "account") {
       if (u.role !== "friend") {

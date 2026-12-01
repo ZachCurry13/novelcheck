@@ -102,6 +102,8 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Get("/books/{id}/highlights", s.handleBookHighlights)
 	r.Get("/me/summaries", s.handleSummaryPrefs)
 	r.Put("/me/summaries", s.handleSummaryPrefs)
+	r.Get("/me/notices", s.handleNoticePrefs)
+	r.Put("/me/notices", s.handleNoticePrefs)
 	r.Post("/books/{id}/bookmarks", s.handleBookmarks)
 	r.Delete("/books/{id}/bookmarks", s.handleBookmarks)
 	r.Get("/books/{id}/audio/{ino}", s.handleAudioStream)

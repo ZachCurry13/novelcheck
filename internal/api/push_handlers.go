@@ -146,5 +146,5 @@ func (s *Server) pushReading(u *store.User, title, note string) {
 	default:
 		return
 	}
-	s.Push.ToUser(u.ID, push.Message{Title: "📚 Ready to read", Body: body, URL: "/#/queue", Tag: "reading"})
+	s.Push.ToUser(u.ID, push.Message{Title: "📚 Ready to read", Body: body, URL: "/#/queue", Tag: "reading", Kind: "reading"})
 }

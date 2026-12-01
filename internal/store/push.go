@@ -53,6 +53,8 @@ func (s *Store) UserPushSubs(userID int64) ([]PushSub, error) {
 func (s *Store) ManagerPushSubs(level string) ([]PushSub, error) {
 	var out []PushSub
 	err := s.DB.Select(&out, `SELECT `+pushCols+` FROM push_subscriptions s JOIN users u ON u.id = s.user_id
-		WHERE u.role IN ('admin', 'editor') AND (s.scope = 'all' OR ? IN ('warning', 'error')) ORDER BY s.id`, level)
+		WHERE u.role IN ('admin', 'editor') AND (s.scope = 'all' OR ? IN ('warning', 'error'))
+		AND NOT EXISTS (SELECT 1 FROM push_mutes m WHERE m.user_id = u.id AND m.kind = CASE WHEN ? IN ('warning', 'error') THEN 'problems' ELSE 'events' END)
+		ORDER BY s.id`, level, level)
 	return out, err
 }

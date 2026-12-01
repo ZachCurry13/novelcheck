@@ -4,6 +4,14 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.65]
+
+### 🔔 Choose which phone notices you get
+- **A new "Which notices" card in Settings.** One switch for each kind of notice: new books, new audiobooks, my book is ready to read, answers to my requests (and a wished-for book arriving), Kindle app updates. Each person chooses for themselves; everything stays on until switched off.
+- **Presets:** *Everything*, *Calm* (only my books and real problems) and *Just my books*. Tap one, then fine-tune the switches.
+- **Parents** also get two switches, "Everyday events" and "Problems", in place of the old "What to send" menu on each phone. A phone that was set to "Only problems" now has "Everyday events" switched off. {admin}
+- The reading summaries keep their own card.
+
 ## [2.1.64]
 
 ### 📷 Check a book: reading a cover photo works with "thinking" AI models

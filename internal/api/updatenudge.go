@@ -77,7 +77,7 @@ func (s *Server) nudgeOnce() int {
 		_ = s.Store.SetSetting(key, target)
 		if s.Push != nil {
 			title, body := nudgeText(kind, target)
-			s.Push.ToUser(d.UserID, push.Message{Title: title, Body: body, URL: "/#/kindle", Tag: "update-" + kind})
+			s.Push.ToUser(d.UserID, push.Message{Title: title, Body: body, URL: "/#/kindle", Tag: "update-" + kind, Kind: "kindle"})
 		}
 		sent++
 	}

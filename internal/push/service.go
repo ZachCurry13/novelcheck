@@ -28,6 +28,7 @@ type Message struct {
 	Body  string `json:"body"`
 	URL   string `json:"url"` // in-app page, e.g. "/#/admin"
 	Tag   string `json:"tag,omitempty"`
+	Kind  string `json:"-"` // which switch in Settings governs it (store.NoticeKinds); "" = always sent
 }
 
 // Service turns NovelCheck's notices into phone notifications.
@@ -101,6 +102,9 @@ func (p *Service) FromNotice(level, source, message, link string) {
 
 // ToUser pushes to one person's own devices (e.g. their book is on its way).
 func (p *Service) ToUser(userID int64, m Message) {
+	if p.Store.NoticeOff(userID, m.Kind) {
+		return
+	}
 	safe.Go("push to user", func() { p.background(func() ([]store.PushSub, error) { return p.Store.UserPushSubs(userID) }, m) })
 }
 

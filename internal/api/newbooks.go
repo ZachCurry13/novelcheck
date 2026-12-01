@@ -24,10 +24,10 @@ func (s *Server) AnnounceNewBooks(now time.Time, send func(userID int64, m push.
 	ebooks, audio := s.Store.NewBookCounts(since)
 	var msgs []push.Message
 	if ebooks > 0 && ebooks <= 200 {
-		msgs = append(msgs, push.Message{Title: "📚 New in the library", Body: plural(ebooks, "new book"), URL: "/#/library", Tag: "new-books"})
+		msgs = append(msgs, push.Message{Title: "📚 New in the library", Body: plural(ebooks, "new book"), URL: "/#/library", Tag: "new-books", Kind: "new_books"})
 	}
 	if audio > 0 && audio <= 200 {
-		msgs = append(msgs, push.Message{Title: "🎧 New audiobooks", Body: plural(audio, "new audiobook"), URL: "/#/library", Tag: "new-audio"})
+		msgs = append(msgs, push.Message{Title: "🎧 New audiobooks", Body: plural(audio, "new audiobook"), URL: "/#/library", Tag: "new-audio", Kind: "new_audio"})
 	}
 	if len(msgs) == 0 {
 		return

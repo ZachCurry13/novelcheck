@@ -917,6 +917,16 @@ CREATE TABLE IF NOT EXISTS summary_sent (
     PRIMARY KEY (user_id, period)
 );
 
+-- Phone notices a person switched off (api/noticeprefs.go): one row per kind; no row = on. Devices that were set to
+-- "Only problems" before the switches existed become "everyday events" off (the second statement makes this run once).
+CREATE TABLE IF NOT EXISTS push_mutes (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind    TEXT NOT NULL,
+    PRIMARY KEY (user_id, kind)
+);
+INSERT OR IGNORE INTO push_mutes (user_id, kind) SELECT DISTINCT user_id, 'events' FROM push_subscriptions WHERE scope = 'problems';
+UPDATE push_subscriptions SET scope = 'all' WHERE scope = 'problems';
+
 -- The book page's "From Hardcover" answers (api/hcmore.go), kept so a restart or a week later is not a 13 second wait.
 CREATE TABLE IF NOT EXISTS hc_more_cache (
     hc_id INTEGER PRIMARY KEY,

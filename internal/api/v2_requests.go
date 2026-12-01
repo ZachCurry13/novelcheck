@@ -140,5 +140,5 @@ func (s *Server) tellRequester(id int64) {
 	if body == "" {
 		body = "A parent answered your ask."
 	}
-	s.Push.ToUser(q.UserID, push.Message{Title: title, Body: body, URL: "/#/home", Tag: "request-" + strconv.FormatInt(id, 10)})
+	s.Push.ToUser(q.UserID, push.Message{Title: title, Body: body, URL: "/#/home", Tag: "request-" + strconv.FormatInt(id, 10), Kind: "answers"})
 }

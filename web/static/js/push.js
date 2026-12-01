@@ -66,11 +66,6 @@ export async function renderPushCard(host, user) {
     <p class="text-sm text-slate-300">${intro}</p>
     ${why || !reg ? `<p class="rounded-lg bg-slate-800/60 p-3 text-sm text-amber-200">${why || "This browser isn't ready for notifications yet. Reload the page and try again."}</p>` : `
       <p class="text-sm">${mine ? "On for this device." : "Off for this device."}</p>
-      ${manager ? `<label class="block"><span class="label">What to send</span>
-        <select data-push="scope" class="input">
-          <option value="all">Problems and everyday events</option>
-          <option value="problems" ${here?.scope === "problems" ? "selected" : ""}>Only problems</option>
-        </select></label>` : ""}
       <div class="flex flex-wrap gap-2">
         ${mine ? `<button data-push="test" class="btn-secondary">Send a test</button>
           <button data-push="off" class="btn-ghost">Turn off on this device</button>`
@@ -79,7 +74,6 @@ export async function renderPushCard(host, user) {
     ${others.length ? `<p class="text-xs text-slate-500">Also on for ${others.length} other device${others.length === 1 ? "" : "s"}: ${esc(others.map((d) => d.device || "device").join(", "))}.</p>` : ""}`;
   if (why || !reg) return;
 
-  const scope = () => host.querySelector("[data-push=scope]")?.value || "all";
   const subscribe = async () => {
     const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(info.public_key) };
     try {
@@ -90,18 +84,13 @@ export async function renderPushCard(host, user) {
       return reg.pushManager.subscribe(opts);
     }
   };
-  host.onchange = async (e) => {
-    if (e.target.dataset.push === "scope" && mine) {
-      await attempt(() => post("/api/push/subscribe", { ...sub.toJSON(), scope: scope(), device: deviceName() }), "Saved");
-    }
-  };
   host.onclick = async (e) => {
     const act = e.target.closest("[data-push]")?.dataset.push;
     if (act === "on") {
       if ((await Notification.requestPermission()) !== "granted") return toast("Notifications weren't allowed on this device", true);
       const s = await attempt(subscribe);
       if (!s) return;
-      const ok = await attempt(() => post("/api/push/subscribe", { ...s.toJSON(), scope: scope(), device: deviceName() }), "Notifications are on for this device");
+      const ok = await attempt(() => post("/api/push/subscribe", { ...s.toJSON(), device: deviceName() }), "Notifications are on for this device");
       if (ok) renderPushCard(host, user);
     } else if (act === "off" && sub) {
       await attempt(() => post("/api/push/unsubscribe", { endpoint: sub.endpoint }));

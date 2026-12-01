@@ -133,7 +133,7 @@ func (s *Server) WishArrived(wi store.Wish) {
 	}
 	word := formatWord(wi.Format)
 	if s.Push != nil {
-		s.Push.ToUser(wi.UserID, push.Message{Title: "📚 Your " + word + " is here", Body: what, URL: "/#/library", Tag: fmt.Sprintf("wish-%d", wi.ID)})
+		s.Push.ToUser(wi.UserID, push.Message{Title: "📚 Your " + word + " is here", Body: what, URL: "/#/library", Tag: fmt.Sprintf("wish-%d", wi.ID), Kind: "answers"})
 	}
 	s.Store.Notify("info", "wishlist", fmt.Sprintf("“%s” (%s), asked for by %s, is in the library now.", what, word, wi.Username), "#/wishlist")
 }
