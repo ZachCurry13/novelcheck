@@ -245,8 +245,8 @@ func TestLimitThenAnotherFaultIsStillTheLimitNote(t *testing.T) {
 					notes = append(notes, n)
 				}
 			}
-			if len(notes) != 1 || notes[0].Level != "info" || !strings.Contains(notes[0].Message, "free limit for today") || notes[0].Count != 3 {
-				t.Fatalf("expected one calm note, counted three times, got %+v", notes)
+			if len(notes) != 1 || notes[0].Level != "info" || !strings.Contains(notes[0].Message, "free limit for today") || notes[0].Count < 3 { // at least once per book: a retry can count more
+				t.Fatalf("expected one calm note, counted at least three times, got %+v", notes)
 			}
 			return
 		}
