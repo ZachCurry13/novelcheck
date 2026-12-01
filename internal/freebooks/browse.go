@@ -131,12 +131,18 @@ func (c *Client) Cover(ctx context.Context, id int) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(res.Body, 2<<20))
 }
 
-// standIn answers a list when the search service cannot: a typed search from Open Library (first page), else the catalog file.
+// standIn answers a list when the search service cannot: Open Library (a typed search, or a subject), and the catalog file when
+// Open Library finds nothing and the catalog has already arrived.
 func (c *Client) standIn(ctx context.Context, query, topic string, page int) (Page, error) {
-	if strings.TrimSpace(query) != "" && page <= 1 {
-		if p, err := c.olList(ctx, query); err == nil {
-			return p, nil
-		}
+	p, err := c.olList(ctx, query, topic, page)
+	if err == nil && len(p.Items) > 0 {
+		return p, nil
 	}
-	return c.mirrorList(ctx, query, topic, page)
+	c.mu.Lock()
+	have := c.mirror != nil
+	c.mu.Unlock()
+	if have {
+		return c.mirrorList(ctx, query, topic, page)
+	}
+	return p, err
 }

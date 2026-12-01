@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -240,31 +239,36 @@ type olDoc struct {
 	IDs     []string `json:"id_project_gutenberg"`
 }
 
-func (c *Client) olSearch(ctx context.Context, q string) ([]olDoc, error) {
+func (c *Client) olSearch(ctx context.Context, q, sortBy string, offset int) ([]olDoc, int, error) {
 	base := c.OL
 	if base == "" {
 		base = "https://openlibrary.org"
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/search.json?fields=title,author_name,id_project_gutenberg&limit=40&q="+url.QueryEscape(q), nil)
+	addr := base + "/search.json?fields=title,author_name,id_project_gutenberg&limit=" + strconv.Itoa(pageSize) + "&offset=" + strconv.Itoa(offset) + "&q=" + url.QueryEscape(q)
+	if sortBy != "" {
+		addr += "&sort=" + sortBy
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("User-Agent", "NovelCheck")
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("open library answered %d", res.StatusCode)
+		return nil, 0, fmt.Errorf("open library answered %d", res.StatusCode)
 	}
 	var out struct {
-		Docs []olDoc `json:"docs"`
+		Docs  []olDoc `json:"docs"`
+		Found int     `json:"numFound"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&out); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return out.Docs, nil
+	return out.Docs, out.Found, nil
 }
 
 func firstID(d olDoc) int {
@@ -278,7 +282,7 @@ func firstID(d olDoc) int {
 
 // olFind is Find's answer from Open Library: a book on Project Gutenberg whose title agrees and whose author's last name matches.
 func (c *Client) olFind(ctx context.Context, title, author string) (Match, bool, error) {
-	docs, err := c.olSearch(ctx, strings.TrimSpace(title+" "+author))
+	docs, _, err := c.olSearch(ctx, strings.TrimSpace(title+" "+author), "", 0)
 	if err != nil {
 		return Match{}, false, err
 	}
@@ -299,20 +303,25 @@ func (c *Client) olFind(ctx context.Context, title, author string) (Match, bool,
 	return Match{}, false, nil
 }
 
-// olList is List's answer for a typed search from Open Library (books it lists as on Project Gutenberg).
-func (c *Client) olList(ctx context.Context, query string) (Page, error) {
-	docs, err := c.olSearch(ctx, query)
+// olList is List's answer from Open Library: a typed search, or a subject (its books that are on Project Gutenberg, English, the most
+// published first). An empty answer is an answer: nothing on Project Gutenberg matches.
+func (c *Client) olList(ctx context.Context, query, topic string, page int) (Page, error) {
+	q, sortBy := strings.TrimSpace(query), ""
+	if q == "" {
+		q, sortBy = `subject:"`+strings.ReplaceAll(strings.TrimSpace(topic), `"`, "")+`" AND id_project_gutenberg:[* TO *] AND language:eng`, "editions"
+	}
+	if page < 1 {
+		page = 1
+	}
+	docs, found, err := c.olSearch(ctx, q, sortBy, (page-1)*pageSize)
 	if err != nil {
 		return Page{}, err
 	}
-	p := Page{Items: []Item{}}
+	p := Page{Items: []Item{}, More: found > page*pageSize && sortBy != ""}
 	for _, d := range docs {
 		if id := firstID(d); id > 0 {
 			p.Items = append(p.Items, Item{ID: id, Title: d.Title, Author: strings.Join(d.Authors, " & ")})
 		}
-	}
-	if len(p.Items) == 0 {
-		return Page{}, errors.New("open library lists none of those on Project Gutenberg")
 	}
 	return p, nil
 }

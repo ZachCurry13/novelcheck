@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.63]
+
+### 📚 Free books: subjects and empty searches work while Gutenberg is down
+- **Subjects (Classics, Mystery, Fantasy…) come from Open Library** when the free-book search service does not answer, in about a second, with Project Gutenberg's books for that subject.
+- **A search with no match says "Nothing found"** instead of "The free library isn't answering".
+
 ## [2.1.62]
 
 ### ⚙️ Options for the free-book helpers

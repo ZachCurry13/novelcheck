@@ -157,3 +157,28 @@ func TestOpenLibraryStandsIn(t *testing.T) {
 		t.Fatalf("list through Open Library: %+v %v", p, err)
 	}
 }
+
+// A subject is asked of Open Library as "subject X with a Project Gutenberg number"; a search with no match is an empty list, not a failure.
+func TestOpenLibrarySubjectAndEmptySearch(t *testing.T) {
+	ol := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		if strings.Contains(q, `subject:"Mystery"`) && strings.Contains(q, "id_project_gutenberg") {
+			_, _ = w.Write([]byte(`{"numFound":100,"docs":[{"title":"A Study in Scarlet","author_name":["Arthur Conan Doyle"],"id_project_gutenberg":["244"]},{"title":"No number","author_name":["X"]}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"numFound":0,"docs":[]}`))
+	}))
+	defer ol.Close()
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "down", 503) }))
+	defer down.Close()
+	c := New()
+	c.Base, c.OL, c.Mirror = down.URL, ol.URL, down.URL
+	p, err := c.List(context.Background(), "", "Mystery", 1)
+	if err != nil || len(p.Items) != 1 || p.Items[0].ID != 244 || !p.More {
+		t.Fatalf("subject: %+v %v", p, err)
+	}
+	p, err = c.List(context.Background(), "the grinch", "", 1)
+	if err != nil || len(p.Items) != 0 {
+		t.Fatalf("an empty search should be an empty list: %+v %v", p, err)
+	}
+}
