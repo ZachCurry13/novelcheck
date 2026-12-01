@@ -45,7 +45,7 @@ func (c *Client) ReadImage(ctx context.Context, model, prompt string, image []by
 			{Type: "text", Text: prompt},
 			{Type: "image_url", ImageURL: &imageURL{URL: data}},
 		}}},
-		MaxTokens: 300,
+		MaxTokens: MaxTokens(model), // a thinking model spends its answer budget on thinking first
 	})
 }
 
