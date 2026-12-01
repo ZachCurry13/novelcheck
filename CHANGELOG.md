@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.66]
+
+### 🔧 Updates under the hood
+- **Newer building blocks:** the Claude AI library (1.75 to 1.84), the web router (5.3 to 5.5), the database engine (1.59 to 1.63), and security-related libraries (crypto, network, telemetry). The remote-access connector (cloudflared) goes from 2026.10.4 to 2026.11.2. Nothing you see changes. {admin}
+- **The security scan is clean:** no known vulnerability is left in what NovelCheck uses.
+
 ## [2.1.65]
 
 ### 🔔 Choose which phone notices you get
