@@ -26,3 +26,28 @@ func TestReadImageGivesAThinkingModelRoomToThink(t *testing.T) {
 		t.Fatalf("a thinking model got %d answer tokens", got.MaxTokens)
 	}
 }
+
+// A local thinking model is told not to think for a cover photo; a server that refuses gets asked again without it.
+func TestReadImageTurnsThinkingOffForALocalModelAndFallsBack(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Effort string `json:"reasoning_effort"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		seen = append(seen, b.Effort)
+		if b.Effort != "" {
+			http.Error(w, `{"error":"unknown field"}`, http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"title\":\"x\"}"}}]}`))
+	}))
+	defer srv.Close()
+	out, _, err := (&Client{BaseURL: srv.URL}).ReadImage(context.Background(), "qwen3.5:4b", "p", []byte("x"), "image/jpeg")
+	if err != nil || out == "" {
+		t.Fatalf("no answer after the fallback: %q %v", out, err)
+	}
+	if len(seen) != 2 || seen[0] != "none" || seen[1] != "" {
+		t.Fatalf("requests asked for %q", seen)
+	}
+}

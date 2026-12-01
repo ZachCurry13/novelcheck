@@ -4,6 +4,13 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.64]
+
+### 📷 Check a book: reading a cover photo works with "thinking" AI models
+- **A local AI model that thinks before it answers (Qwen 3 and similar) now reads a cover photo**. Before, it used up its small answer limit on thinking and returned nothing, so Check a book said it could not read the cover.
+- **Local models are told not to think for a photo**, so a cover is read in about a second instead of up to a minute. If a server refuses that setting, it is asked again without it.
+- Tried on 48 real covers: 45 titles read right (before: none with this model through the app).
+
 ## [2.1.63]
 
 ### 📚 Free books: subjects and empty searches work while Gutenberg is down

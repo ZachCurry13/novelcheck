@@ -39,14 +39,24 @@ func (c *Client) ReadImage(ctx context.Context, model, prompt string, image []by
 		return "", Usage{}, errors.New("LLM base URL and model must be configured")
 	}
 	data := "data:" + mediaType + ";base64," + base64.StdEncoding.EncodeToString(image)
-	return c.send(ctx, chatRequest{
+	req := chatRequest{
 		Model: model,
 		Messages: []any{partsMessage{Role: "user", Content: []part{
 			{Type: "text", Text: prompt},
 			{Type: "image_url", ImageURL: &imageURL{URL: data}},
 		}}},
 		MaxTokens: MaxTokens(model), // a thinking model spends its answer budget on thinking first
-	})
+	}
+	// Reading a cover needs no thinking: a local thinking model answers in about a second instead of up to a minute
+	// (and sometimes never). If the server refuses the setting, ask again without it.
+	if Reasoning(model) && IsLocal(c.BaseURL) {
+		req.ReasoningEffort = "none"
+		if out, usage, err := c.send(ctx, req); err == nil && strings.TrimSpace(out) != "" {
+			return out, usage, nil
+		}
+		req.ReasoningEffort = ""
+	}
+	return c.send(ctx, req)
 }
 
 // ReadImage asks Claude about a photo.
