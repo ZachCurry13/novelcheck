@@ -180,6 +180,9 @@ func (s *Server) lookUp(w http.ResponseWriter, r *http.Request, query, image str
 		return l, false
 	}
 	l.id = s.Store.MatchBook(l.found.Title, l.found.Author)
+	if l.id == 0 {
+		l.id = s.Store.BookByISBN(enrich.CleanISBN(l.found.ISBN)) // the same barcode under another spelling of the title
+	}
 	if s.otherAuthor(l.id, l.found.Author) { // the same title by someone else is a different book
 		l.id = 0
 	}

@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.73]
+
+### 📚 Paper books and Check a book
+- A book read from a barcode (or any lookup that returns an ISBN) is now matched to a book already stored with the same ISBN, even when the title is spelled differently, so two people scanning the same book never make two entries.
+
 ## [2.1.72]
 
 ### 📷 Scanner: fewer camera start-up failures

@@ -49,6 +49,16 @@ func (s *Store) MatchBook(title, author string) int64 {
 	return s.matchLoose(title, author)
 }
 
+// BookByISBN is the book already stored with this ISBN (0 when none). One ISBN is one edition, so it is the same book
+// whatever the title says.
+func (s *Store) BookByISBN(isbn string) int64 {
+	var id int64
+	if isbn == "" || s.DB.Get(&id, `SELECT id FROM books WHERE isbn = ? ORDER BY id LIMIT 1`, isbn) != nil {
+		return 0
+	}
+	return id
+}
+
 // ReservedCatalogName reports whether name belongs to one of NovelCheck's own
 // libraries (Calibre, Looked up, Discover), so nobody can create or take it.
 func ReservedCatalogName(name string) bool {

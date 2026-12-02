@@ -68,4 +68,12 @@ func TestShelfTakesTheSameBookOnce(t *testing.T) {
 	if id1 != id2 || !added {
 		t.Errorf("second shelf: ids %d %d, added %v", id1, id2, added)
 	}
+	// The same barcode under a different title is the same book.
+	first, _ := addLikeShelf(t, st, shelf, "Where the Crawdads Sing", "Delia Owens", "9780735219090")
+	if got := st.BookByISBN("9780735219090"); got != first {
+		t.Errorf("BookByISBN = %d, want %d", got, first)
+	}
+	if st.BookByISBN("") != 0 || st.BookByISBN("9780000000002") != 0 {
+		t.Errorf("an empty or unknown ISBN must match nothing")
+	}
 }
