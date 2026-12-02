@@ -26,13 +26,15 @@ const keyNotified = "model_updates_notified"
 type Service struct {
 	Store *store.Store
 
-	mu        sync.Mutex
-	updates   []ollama.Update
-	checkedAt time.Time
-	checkErr  string
-	benching  bool
-	library   []ollama.LibModel
-	libErr    string
+	mu                    sync.Mutex
+	updates               []ollama.Update
+	checkedAt             time.Time
+	checkErr              string
+	benching              bool
+	benchDone, benchTotal int // questions asked of all, for the progress bar
+	benchModel            string
+	library               []ollama.LibModel
+	libErr                string
 }
 
 func New(st *store.Store) *Service { return &Service{Store: st} }
@@ -127,6 +129,9 @@ type Status struct {
 	CheckedAt  string                 `json:"checked_at"`
 	CheckErr   string                 `json:"check_error"`
 	Benching   bool                   `json:"benching"`
+	BenchDone  int                    `json:"bench_done"`
+	BenchTotal int                    `json:"bench_total"`
+	BenchModel string                 `json:"bench_model"`
 	Results    map[string]store.Bench `json:"results"`
 	Library    []ollama.LibModel      `json:"library"`       // the newest models in Ollama's library
 	LibraryErr string                 `json:"library_error"` // why that list could not be read
@@ -137,7 +142,7 @@ type Status struct {
 func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := Status{Updates: s.updates, CheckErr: s.checkErr, Benching: s.benching, Results: s.Store.Benchmarks(),
+	st := Status{Updates: s.updates, CheckErr: s.checkErr, Benching: s.benching, BenchDone: s.benchDone, BenchTotal: s.benchTotal, BenchModel: s.benchModel, Results: s.Store.Benchmarks(),
 		Library: s.library, LibraryErr: s.libErr, Models: s.Store.ModelStats(30)}
 	if st.Updates == nil {
 		st.Updates = []ollama.Update{}

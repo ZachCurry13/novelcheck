@@ -2,8 +2,10 @@ package aitools
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +36,7 @@ func TestSpeedTestAndPowerCost(t *testing.T) {
 	_ = st.SetSetting(store.KeyPowerPrice, "0.20")
 
 	s := New(st)
-	if err := s.StartBench("deep"); err != nil { // Deep Scans on the main machine
+	if err := s.StartBench("deep", nil); err != nil { // Deep Scans on the main machine
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(5 * time.Second); s.Status().Benching; time.Sleep(10 * time.Millisecond) {
@@ -50,7 +52,36 @@ func TestSpeedTestAndPowerCost(t *testing.T) {
 	if spent := st.SpentUSD(); spent <= 0 || spent > 0.001 {
 		t.Fatalf("power cost %v", spent)
 	}
-	if err := s.StartBench("backup"); err == nil {
+	if err := s.StartBench("backup", nil); err == nil {
 		t.Fatal("no backup AI is set up")
+	}
+}
+
+// A model that answers every question with the right level gets full marks; one that returns junk gets none.
+func TestRunChecksCountsRightAnswers(t *testing.T) {
+	levels := map[string]int{"Charlotte's Web": 0, "The Hobbit": 0, "Pride and Prejudice": 0, "Twilight": 1, "Bared to You": 4, "Fifty Shades of Grey": 5}
+	good := func(system, user string) (string, error) {
+		for title, lvl := range levels {
+			if strings.Contains(user, title) {
+				return fmt.Sprintf(`{"spice_level": %d, "summary_verdict": "x"}`, lvl), nil
+			}
+		}
+		lvl := 0
+		if strings.Contains(user, "kissed her") {
+			lvl = 2
+		}
+		return fmt.Sprintf(`{"romance": "x", "level": %d, "note": ""}`, lvl), nil
+	}
+	steps := 0
+	c := runChecks(good, func([]byte) (string, error) { return `{"title": "Dune"}`, nil }, "", "", func() { steps++ })
+	if c.RatingRight != 6 || c.PartRight != 2 || c.PhotoRight != 1 || steps != questionCount(true) {
+		t.Fatalf("good model: %+v, %d steps", c, steps)
+	}
+	junk := func(string, string) (string, error) { return "I can't help with that", nil }
+	if c := runChecks(junk, nil, "", "", func() {}); c.RatingRight+c.PartRight != 0 || c.RatingTried != 6 || c.PhotoTried != 0 {
+		t.Fatalf("junk model: %+v", c)
+	}
+	if len(coverImage()) < 500 {
+		t.Fatal("cover image is empty")
 	}
 }

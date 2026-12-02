@@ -4,6 +4,16 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.69]
+
+### 🤖 Setting up the AI is simpler
+- **One simple card:** under Admin → AI & Scans → Machines & costs, a checklist says which model does each job, with three buttons: **Set up on my computer**, **Use an online service** (takes you to the provider settings) and **Test the models**. Your card's memory is one line with a change menu. {admin}
+- **Tested models, best first:** for each job, your installed models are listed best first, each with its time, a plain verdict ("read it right", "missed parts", "failed" with the reason in words) and **Use this**. Press Save at the bottom to keep a choice. {admin}
+- **A test with known answers:** Test the models now asks each installed model to rate six well-known books, read two short passages and read the title off a drawn cover, and checks the answers. It is a small sample: a good hint, not proof for your own books. A progress bar shows while it runs. {admin}
+- **Fixed:** the list of newest Ollama models and the "usable answers" counts that 2.1.67 and 2.1.68 were meant to show never reached the page, so they were empty. They show now. {admin}
+- The manual model menus, keep-loaded, overnight updates and the newest-models list moved under **More options**.
+- Not in this version: testing on your own rated books, and refreshing the built-in suggestion list (written September 24, 2026).
+
 ## [2.1.68]
 
 ### 🤖 A clearer AI page

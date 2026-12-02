@@ -33,6 +33,12 @@ func TestDeepMachineAndNeedsReview(t *testing.T) {
 	if out["deep_machine"] != true || out["deep_away"] != true {
 		t.Fatalf("aitools: %v", out)
 	}
+	// The AI page reads these; they were once left out and the page showed nothing.
+	for _, k := range []string{"library", "library_error", "models", "bench_done", "bench_total", "bench_model"} {
+		if _, ok := out[k]; !ok {
+			t.Errorf("aitools status has no %q", k)
+		}
+	}
 
 	// A Deep Scan or a parent's rating is sure.
 	_ = st.SaveAnalysis(id, store.Analysis{SpiceLevel: &two, Model: store.DeepModelPrefix + "qwen2.5:14b"})

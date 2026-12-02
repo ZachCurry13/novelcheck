@@ -66,6 +66,18 @@ type Bench struct {
 	TokensPerSecond float64 `json:"tok_s"`
 	At              string  `json:"at"`
 	Error           string  `json:"error,omitempty"`
+	Checks                  // the known-answer questions (zero tries for a test from before they existed)
+}
+
+// Checks counts how a model did on questions with a known right answer: rating six well-known books, Deep Scan on
+// two short passages, and reading the title off a drawn cover (only for models that can look at pictures).
+type Checks struct {
+	RatingRight int `json:"rating_right"`
+	RatingTried int `json:"rating_tried"`
+	PartRight   int `json:"part_right"`
+	PartTried   int `json:"part_tried"`
+	PhotoRight  int `json:"photo_right"`
+	PhotoTried  int `json:"photo_tried"`
 }
 
 // Benchmarks returns the speed tests by "AI|model".

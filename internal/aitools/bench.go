@@ -34,7 +34,7 @@ func sampleText() string {
 
 // StartBench times every model of one machine ("main", "backup" or "deep")
 // in the background.
-func (s *Service) StartBench(which string) error {
+func (s *Service) StartBench(which string, models []string) error {
 	var ai store.AIConfig
 	found := false
 	switch which {
@@ -54,6 +54,9 @@ func (s *Service) StartBench(which string) error {
 			}
 		}
 	}
+	if which == "main" && len(models) > 0 { // the page asks for every installed model, not just the chosen ones
+		ai.Models = models
+	}
 	if !found || len(ai.Models) == 0 {
 		return errors.New("that AI isn't set up")
 	}
@@ -62,7 +65,10 @@ func (s *Service) StartBench(which string) error {
 		s.mu.Unlock()
 		return ErrBusy
 	}
-	s.benching = true
+	s.benching, s.benchDone, s.benchTotal, s.benchModel = true, 0, 0, ""
+	for _, m := range ai.Models {
+		s.benchTotal += 2 + questionCount(sees(m))
+	}
 	s.mu.Unlock()
 	safe.Go("speed test", func() {
 		defer func() {
@@ -80,6 +86,11 @@ func (s *Service) bench(ai store.AIConfig) {
 	flags, _ := s.Store.CustomFlags()
 	text := sampleText()
 	for _, model := range ai.Models {
+		s.mu.Lock()
+		s.benchModel = model
+		base := s.benchDone
+		s.mu.Unlock()
+		per := 2 + questionCount(sees(model))
 		b := store.Bench{AI: ai.Name, Model: model, At: time.Now().UTC().Format(time.RFC3339), PartWords: len(strings.Fields(text))}
 		call := func(system, user string) (time.Duration, llm.Usage, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), llm.Timeout(ai.BaseURL, s.Store.SettingInt(store.KeyLLMTimeoutSeconds)))
@@ -94,10 +105,12 @@ func (s *Service) bench(ai store.AIConfig) {
 		}
 		took, _, err := call(llm.SystemPromptFor(s.Store.Setting(store.KeyLanguage), flags), llm.UserPrompt(sampleTitle, sampleAuthor, sampleBlurb))
 		b.RatingSeconds = took.Seconds()
+		s.stepDone()
 		if err == nil {
 			var u llm.Usage
 			took, u, err = call(llm.DeepPartSystem(flags), llm.DeepPartUser(sampleTitle, sampleAuthor, "Chapter 1", 1, 1, text))
 			b.PartSeconds = took.Seconds()
+			s.stepDone()
 			if secs := took.Seconds(); secs > 0 {
 				b.TokensPerSecond = float64(u.CompletionTokens) / secs
 			}
@@ -105,6 +118,38 @@ func (s *Service) bench(ai store.AIConfig) {
 		if err != nil {
 			b.Error = err.Error()
 		}
+		if err == nil {
+			b.Checks = s.checks(client, ai, model, flags)
+		}
 		_ = s.Store.SaveBench(b)
+		s.mu.Lock()
+		s.benchDone = base + per // a model that failed early skips its remaining questions
+		s.mu.Unlock()
 	}
+}
+
+func (s *Service) stepDone() {
+	s.mu.Lock()
+	s.benchDone++
+	s.mu.Unlock()
+}
+
+// checks asks the known-answer questions; a model that can look at pictures gets the cover too.
+func (s *Service) checks(client llm.Completer, ai store.AIConfig, model string, flags []store.CustomFlag) Checks {
+	ask := func(system, user string) (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), llm.Timeout(ai.BaseURL, s.Store.SettingInt(store.KeyLLMTimeoutSeconds)))
+		defer cancel()
+		out, _, err := client.Complete(ctx, model, system, user)
+		return out, err
+	}
+	var read func([]byte) (string, error)
+	if rd, ok := client.(llm.ImageReader); ok && sees(model) {
+		read = func(img []byte) (string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), llm.Timeout(ai.BaseURL, s.Store.SettingInt(store.KeyLLMTimeoutSeconds)))
+			defer cancel()
+			out, _, err := rd.ReadImage(ctx, model, llm.CoverPrompt, coverImage(), "image/png")
+			return out, err
+		}
+	}
+	return runChecks(ask, read, llm.SystemPromptFor(s.Store.Setting(store.KeyLanguage), flags), llm.DeepPartSystem(flags), s.stepDone)
 }

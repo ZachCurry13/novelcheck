@@ -14,10 +14,13 @@ import (
 // whether the Deep Scan machine is answering.
 
 func (s *Server) handleAIToolsStatus(w http.ResponseWriter, r *http.Request) {
-	out := map[string]any{"deep_machine": false, "deep_waiting": false, "deep_away": false}
+	out := map[string]any{"deep_machine": false, "deep_waiting": false, "deep_away": false,
+		"library": []any{}, "library_error": "", "models": []any{}, "bench_done": 0, "bench_total": 0, "bench_model": ""}
 	if s.AITools != nil {
 		st := s.AITools.Status()
 		out["updates"], out["checked_at"], out["check_error"], out["benching"], out["results"] = st.Updates, st.CheckedAt, st.CheckErr, st.Benching, st.Results
+		out["bench_done"], out["bench_total"], out["bench_model"] = st.BenchDone, st.BenchTotal, st.BenchModel
+		out["library"], out["library_error"], out["models"] = st.Library, st.LibraryErr, st.Models
 	}
 	if _, ok := s.Store.DeepAI(); ok {
 		out["deep_machine"] = true
@@ -59,16 +62,17 @@ func (s *Server) handleModelUpdated(w http.ResponseWriter, r *http.Request) {
 // handleStartBench times one machine's models ({"which": "main" | "backup" | "deep"}).
 func (s *Server) handleStartBench(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Which string `json:"which"`
+		Which  string   `json:"which"`
+		Models []string `json:"models"` // with "main": test these (every installed model) instead of the chosen ones
 	}
-	if !readJSON(w, r, &body, 1<<10) {
+	if !readJSON(w, r, &body, 8<<10) {
 		return
 	}
 	if s.AITools == nil {
 		writeErr(w, http.StatusServiceUnavailable, "not running")
 		return
 	}
-	if err := s.AITools.StartBench(body.Which); err != nil {
+	if err := s.AITools.StartBench(body.Which, body.Models); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}

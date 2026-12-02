@@ -1,112 +1,79 @@
-// Admin → AI & Scans → Machines & costs, top: one row per job (rating books, Deep Scan, reading cover photos) with the
-// model it uses, whether that model fits the graphics card, how fast it was, and how often it worked. Choosing a
-// model fills in the setting below; the Save bar keeps it. "Set this up for me" picks the best model that fits and
-// asks before downloading it.
+// Admin → AI & Scans → Machines & costs, top: what the AI is doing now, three buttons (set up on my computer, use an
+// online service, test the models), the card's memory, and the installed models best first for each job. The
+// manual menus and the other controls sit under "More options".
 import { get, post, qs } from "./api.js";
 import { esc, attempt, toast } from "./ui.js";
-import { jobsOf } from "./modeljobs.js";
 import { renderAICards, box } from "./aijobscards.js";
+import { JOBS, renderRanked } from "./aijobsrank.js";
+import { setup, setField } from "./aisetup.js";
 
 const vramKey = (u) => `nc:vram:${u}`; // the same place the Ollama finder remembers it
-const store = (fn) => { try { return fn(); } catch { return ""; } };
-const JOBS = [
-  { key: "llm_model", title: "Rating books", blank: "", grade: "rate" },
-  { key: "deep_read_model", title: "Deep Scan", blank: "Same as rating books", grade: "deep" },
-  { key: "vision_model", title: "Reading cover photos", blank: "Picked automatically", grade: "photos" },
-];
-const secs = (s) => (s >= 90 ? `${Math.round(s / 60)} min` : `${s.toFixed(s < 10 ? 1 : 0)} s`);
-
+const mem = (fn) => { try { return fn(); } catch { return ""; } };
 const ollamaBase = (s) => (s.llm_provider === "openai" && s.llm_base_url ? s.llm_base_url.replace(/\/+$/, "").replace(/\/v1$/, "") : "");
 
 async function cardMemory(base) {
-  const saved = Number(store(() => localStorage.getItem(vramKey(base))));
+  const saved = Number(mem(() => localStorage.getItem(vramKey(base))));
   if (saved > 0) return saved;
   const g = await get("/api/admin/ollama/gpu" + qs({ url: base })).catch(() => null);
   return g && ["about", "at_least", "manual"].includes(g.gpu.kind) ? Math.round(g.gpu.vram_bytes / (1 << 30)) : 0;
 }
-
-// verdict: the chip beside a job: a poor fit on the card first, then how good the model is at the job.
-function verdict(job, name, m, vram) {
-  if (!name) return ["", ""];
-  if (m?.fit === "too_big") return ["no", "Bigger than your card: mostly runs on the processor, very slow"];
-  if (m?.fit === "tight") return ["wa", `Tight: needs about ${m.need_gb} GB with working room, your card has ${vram} GB, so part runs on the processor`];
-  const j = jobsOf(name);
-  if (job.grade === "photos") return j.photos ? ["ok", "Can read cover photos"] : ["wa", "Probably can't read photos"];
-  const g = j[job.grade];
-  const fast = m?.fit === "fits" ? ", fits your card" : "";
-  return g === "good" ? ["ok", `Good fit${fast}`] : g === "ok" ? ["", `Fine${fast}`] : g === "weak" ? ["wa", "Small for this job"] : ["", "Not known"];
-}
-const CHIP = { ok: "text-emerald-300", wa: "text-amber-300", no: "text-rose-300", "": "text-slate-400" };
+const BTN = "btn-secondary py-2 text-left text-sm";
 
 export async function renderAIJobs(host, form, settings) {
   const base = ollamaBase(settings);
   if (!base) return void (host.innerHTML = box("Your models", `<p class="text-sm text-slate-400">Your AI is not a local Ollama, so there is no graphics card to size models for. Choose its models under Your AI.</p>`));
+  const val = (k) => form.querySelector(`[data-key="${k}"]`)?.value ?? settings[k] ?? "";
+  let timer = 0, fresh = false; // the status answer is kept for minutes; ask afresh while a test runs
   const paint = async () => {
+    clearTimeout(timer);
     const vram = await cardMemory(base);
     const [inst, st] = await Promise.all([
       get("/api/admin/ollama/models" + qs({ url: base, ...(vram ? { vram_gb: vram } : {}) })).catch((e) => ({ error: e.message })),
-      get("/api/admin/aitools").catch(() => ({})),
+      get("/api/admin/aitools" + (fresh ? "?fresh=1" : "")).catch(() => ({})),
     ]);
     if (!host.isConnected) return;
     if (inst.error) return void (host.innerHTML = box("Your models", `<p class="text-sm text-amber-300">Couldn't reach Ollama at ${esc(base)}: ${esc(inst.error)}. The model boxes under Your AI still work.</p>`));
-    const models = inst.models, byName = Object.fromEntries(models.map((m) => [m.name, m]));
-    const bench = Object.values(st.results || {}), runs = Object.fromEntries((st.models || []).map((r) => [r.model, r]));
-    const val = (k) => form.querySelector(`[data-key="${k}"]`)?.value ?? settings[k] ?? "";
-    const rows = JOBS.map((job) => {
-      const cur = val(job.key).split(",")[0].trim();
-      const m = byName[cur], [tone, text] = verdict(job, cur, m, vram), b = bench.find((x) => x.model === cur), r = runs[cur];
-      const opts = [...(job.blank ? [`<option value="">${esc(job.blank)}</option>`] : []), ...(cur && !m ? [`<option value="${esc(cur)}" selected>${esc(cur)} (not installed)</option>`] : []),
-        ...models.map((x) => `<option value="${esc(x.name)}" ${x.name === cur ? "selected" : ""}>${esc(x.name)} · ${(x.size / 1e9).toFixed(1)} GB</option>`)].join("");
-      return `<div class="space-y-1 rounded-lg bg-slate-800/60 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><p class="font-semibold">${job.title}</p><span class="text-xs ${CHIP[tone]}">${esc(text)}</span></div>
-        <select data-job="${job.key}" class="input w-auto max-w-full py-1 text-sm">${opts}</select>
-        <p class="text-xs text-slate-400">${b && !b.error ? `${secs(b.rating_s)} per rating. ` : "Not speed tested yet. "}${r ? `Usable answers ${r.runs - r.failed} of ${r.runs} tries this month.` : "No tries recorded yet."}</p></div>`;
-    }).join("");
-    host.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><p class="text-sm text-slate-400">${vram ? `Your card: about ${vram} GB.` : "I don't know your card's memory yet."}
-        <select data-vram class="input w-auto py-0.5 text-sm"><option value="">${vram ? "Change…" : "Choose…"}</option>${[0, 4, 6, 8, 10, 12, 16, 24].map((n) => `<option value="${n}">${n ? n + " GB" : "No graphics card"}</option>`).join("")}</select></p>
-        <button type="button" data-setup class="btn-secondary py-1 text-sm">Set this up for me</button></div>
-      <div data-setup-out class="text-sm"></div>${rows}<p class="text-xs text-slate-400">Changing a model fills in its setting; press Save at the bottom to keep it. Fit uses each model's file size plus about 1.5 GB of working room.</p>
-      <div data-cards class="space-y-3"></div>`;
+    const models = inst.models, bench = Object.values(st.results || {});
+    const current = Object.fromEntries(JOBS.map((j) => [j.key, val(j.key).split(",")[0].trim()]));
+    const shown = (j) => current[j.key] || (j.blank && current[j.blank]) || "";
+    const manual = JOBS.map((j) => `<label class="block text-sm">${j.icon} ${j.title}<select data-job="${j.key}" class="input mt-1 w-full max-w-full py-1 text-sm"><option value="">${j.key === "llm_model" ? "Choose…" : j.key === "deep_read_model" ? "Same as rating books" : "Picked automatically"}</option>
+      ${models.map((m) => `<option value="${esc(m.name)}" ${m.name === current[j.key] ? "selected" : ""}>${esc(m.name)} · ${(m.size / 1e9).toFixed(1)} GB</option>`).join("")}</select></label>`).join("");
+    const pct = st.bench_total ? Math.round((100 * st.bench_done) / st.bench_total) : 0;
+    host.innerHTML = `<div class="card space-y-1"><h3 class="text-lg font-semibold">🤖 AI</h3>
+      ${JOBS.map((j) => `<p>${shown(j) ? "✓" : "–"} ${j.icon} ${j.short}: <b>${esc(shown(j) || "not set")}</b></p>`).join("")}
+      <div class="grid gap-2 pt-2"><button type="button" data-setup class="${BTN} font-semibold">💻 Set up on my computer (free, private)</button>
+        <div class="grid grid-cols-2 gap-2"><button type="button" data-online class="${BTN}">☁️ Use an online service</button><button type="button" data-test class="${BTN}" ${st.benching ? "disabled" : ""}>⏱ Test the models</button></div></div>
+      <div data-setup-out class="text-sm"></div>
+      ${st.benching ? `<div class="rounded-lg bg-slate-800/60 p-3"><p class="text-sm font-semibold">Testing… ${st.bench_done} of ${st.bench_total}</p><div class="my-1 h-2 overflow-hidden rounded bg-slate-800"><div class="h-2 bg-indigo-500" style="width:${pct}%"></div></div>
+        <p class="text-xs text-slate-400">Trying ${esc(st.bench_model || "")}. You can leave this page.</p></div>` : ""}
+      <p class="pt-2 text-sm text-slate-400">🎮 ${vram ? `Graphics memory: ${vram} GB.` : "I don't know your card's memory yet."}</p>
+      <select data-vram class="input w-auto py-1 text-sm"><option value="">${vram ? "change…" : "Choose…"}</option>${[0, 4, 6, 8, 10, 12, 16, 24].map((n) => `<option value="${n}">${n ? n + " GB" : "No graphics card"}</option>`).join("")}</select>
+      <p class="pt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Tested models, best first</p>${renderRanked(models, bench, Object.fromEntries(JOBS.map((j) => [j.key, shown(j)])), vram)}
+      <p class="text-xs text-slate-400">"Read it right" means the answer matched on six well-known books, two short passages and one drawn cover. That is a small sample: a good hint, not proof for your own books. Fit uses each model's file size plus about 1.5 GB of working room. "Use this" fills in a setting; press Save at the bottom to keep it.</p>
+      <details class="pt-2"><summary class="cursor-pointer text-sm text-slate-400">More options</summary><div class="mt-2 space-y-3"><div class="space-y-2 rounded-lg bg-slate-800/60 p-3"><p class="font-semibold">Choose by hand</p>${manual}</div><div data-cards class="space-y-3"></div></div></details></div>`;
     renderAICards(host.querySelector("[data-cards]"), settings, st, vram);
+    fresh = !!st.benching;
+    if (st.benching) timer = setTimeout(paint, 4000);
     host.onchange = (e) => {
-      const j = e.target.closest("[data-job]");
-      if (j) {
-        const f = form.querySelector(`[data-key="${j.dataset.job}"]`);
-        if (f) { f.value = j.value; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); }
-        paint();
-      } else if (e.target.matches("[data-vram]") && e.target.value !== "") {
-        store(() => localStorage.setItem(vramKey(base), e.target.value));
-        paint();
+      if (e.target.matches("[data-job]")) { setField(form, e.target.dataset.job, e.target.value); paint(); }
+      else if (e.target.matches("[data-vram]") && e.target.value !== "") { mem(() => localStorage.setItem(vramKey(base), e.target.value)); paint(); }
+    };
+    host.onclick = async (e) => {
+      const use = e.target.closest("[data-use]");
+      if (use) { setField(form, use.dataset.use, use.dataset.name); return void paint(); }
+      if (e.target.closest("[data-setup]")) return setup(host, form, base, vram, models, paint);
+      if (e.target.closest("[data-online]")) {
+        const f = form.querySelector('[data-key="llm_provider"]');
+        f?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return toast("Choose your online provider and key under Your AI below, then press Save.");
+      }
+      if (e.target.closest("[data-test]")) {
+        const names = models.filter((m) => m.fit !== "too_big").map((m) => m.name);
+        if (!names.length) return toast("No installed model fits your card. Install one first.");
+        if (!confirm(`Test ${names.length} installed model${names.length === 1 ? "" : "s"} on a few questions with known answers? It can take several minutes, and your AI is busy meanwhile. Nothing is changed.`)) return;
+        if (await attempt(() => post("/api/admin/aitools/bench", { which: "main", models: names }), "Test started")) { fresh = true; paint(); }
       }
     };
-    host.querySelector("[data-setup]").onclick = () => setup(host, form, base, vram, models, paint);
   };
   await paint();
-}
-
-// setup picks the best model that fits, asks before downloading it, then fills in the settings.
-async function setup(host, form, base, vram, models, paint) {
-  const out = host.querySelector("[data-setup-out]");
-  if (!vram) return void (out.innerHTML = `<p class="text-amber-300">Choose your card's memory first (the menu above), so I don't pick a model that is too big.</p>`);
-  const rec = await attempt(() => get("/api/admin/ollama/gpu" + qs({ url: base, vram_gb: vram })));
-  const pick = rec?.models.find((m) => m.fit === "best" || m.fit === "best_powerful");
-  if (!pick) return void (out.innerHTML = `<p class="text-amber-300">No model on my list fits a ${vram} GB card with working room. Pick one by hand below.</p>`);
-  const have = models.some((m) => m.name === pick.name || m.name === pick.name + ":latest");
-  if (!have && !confirm(`Download ${pick.label} (${pick.size_gb} GB) onto your Ollama machine? It can take a long while. ${pick.note}.\n\nMy list of suggestions was last written ${rec.catalog_written}, so newer models may suit you better.`)) return;
-  if (!have) {
-    if (!(await attempt(() => post("/api/admin/ollama/pull", { url: base, model: pick.name })))) return;
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 2000));
-      const s = await get("/api/admin/ollama/pull").catch(() => null);
-      if (!host.isConnected) return;
-      out.textContent = s ? (s.error ? `Problem: ${s.error}` : `Downloading ${pick.name}: ${Math.round(s.percent || 0)}%`) : "";
-      if (s && !s.active) { if (s.error || !s.done) return; break; }
-    }
-  }
-  const set = (k, v) => { const f = form.querySelector(`[data-key="${k}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); } };
-  set("llm_model", pick.name);
-  if (jobsOf(pick.name).deep !== "weak") set("deep_read_model", pick.name);
-  const eyes = (await get("/api/admin/ollama/models" + qs({ url: base })).catch(() => ({ models: [] }))).models.find((m) => jobsOf(m.name).photos);
-  if (eyes) set("vision_model", eyes.name);
-  toast("Filled in. Press Save at the bottom to keep it.");
-  paint();
 }
