@@ -9,6 +9,9 @@ becomes the release notes for that version and is shown in the app under
 ### 📷 Scanner: fewer camera start-up failures
 - On some phones the scanner opened the camera, closed it and reopened it right away, which could fail with "Unable to complete previous operation due to low memory". It now skips the first open when the camera names are already known, waits a moment when it needs it, and tries once more if the camera is busy.
 
+### 🆓 Free books
+- A free-book lookup no longer waits up to 25 seconds for the search service when it is down (it waited that long once every ten minutes, about 20 seconds for one Check a book on 2 December); it now gives up after 5 seconds and uses the other catalogs.
+
 ## [2.1.71]
 
 ### 📷 The barcode scanner uses the main camera

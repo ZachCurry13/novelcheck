@@ -117,7 +117,9 @@ func (c *Client) Find(ctx context.Context, title, author string) (Match, bool) {
 	if down {
 		err = errors.New("the search service failed a moment ago")
 	} else {
-		m, ok, err = c.search(ctx, title, author)
+		sctx, scancel := context.WithTimeout(ctx, 5*time.Second) // a service that is down must not hold the page for its whole 25 s
+		m, ok, err = c.search(sctx, title, author)
+		scancel()
 	}
 	gerr := err
 	if err != nil {
