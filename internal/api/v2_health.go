@@ -66,6 +66,16 @@ func (s *Server) healthItems() []healthItem {
 	} else {
 		add("ai", "ok", "Rating", fmt.Sprintf("%d waiting.", n), "", "")
 	}
+	// a model that keeps giving answers NovelCheck can't use
+	for _, m := range s.Store.FailingModels() {
+		why := "its answers could not be read"
+		if m.LastWhy == "error" {
+			why = "it kept returning errors"
+		}
+		add("model-"+m.Model, "warn", fmt.Sprintf("%s fails often", m.Model),
+			fmt.Sprintf("In the last 3 days it gave a usable answer only %d of %d times: %s.", m.Runs-m.Failed, m.Runs, why),
+			"Choose another model under Admin → AI & Scans, or ask the backup AI to take over.", "#/admin?tab=ai")
+	}
 	// Hardcover feeds ratings, genres, covers and ISBNs
 	if s.Store.RatingsToken() == "" {
 		add("hardcover", "warn", "Hardcover isn't connected", "Hardcover ratings, genres, ISBNs and many covers are off.", "Someone connects their Hardcover account under Settings → Connections.", "#/settings")

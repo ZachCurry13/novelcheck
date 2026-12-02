@@ -25,11 +25,15 @@ func Ask(ctx context.Context, st *store.Store, ais []store.AIConfig, bookID int6
 			if usage.Total() > 0 {
 				_ = st.RecordUsageCost(bookID, model, usage.PromptTokens, usage.CompletionTokens, ai, time.Since(start))
 			}
+			why := "error"
 			if err == nil {
 				if err = parse(out); err == nil {
+					noteRun(ctx, st, model, time.Since(start), nil, "")
 					return model, nil
 				}
+				why = "unusable answer"
 			}
+			noteRun(ctx, st, model, time.Since(start), err, why)
 			if ctx.Err() != nil {
 				return "", ctx.Err()
 			}
@@ -40,4 +44,13 @@ func Ask(ctx context.Context, st *store.Store, ais []store.AIConfig, bookID int6
 		return "", errors.New("no AI is set up")
 	}
 	return "", errors.New(strings.Join(errs, "; "))
+}
+
+// noteRun records how a model did, so Admin can say which one keeps failing. A server that is down, busy or
+// given too much text says nothing about the model, so those tries are not counted.
+func noteRun(ctx context.Context, st *store.Store, model string, took time.Duration, err error, why string) {
+	if err != nil && (ctx.Err() != nil || HostDown(err) || Busy(err) || TooLong(err)) {
+		return
+	}
+	_ = st.RecordRun(model, err == nil, took, why)
 }

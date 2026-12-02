@@ -189,3 +189,8 @@ func setKeepAlive(ctx context.Context, base, model, keep string) error {
 	}
 	return nil
 }
+
+// KeepLoaded asks Ollama to hold a loaded model in memory for keep ("1h", or "-1" for until stopped).
+func KeepLoaded(ctx context.Context, base, model, keep string) error {
+	return setKeepAlive(ctx, base, model, keep)
+}

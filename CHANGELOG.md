@@ -4,6 +4,15 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.67]
+
+### 🤖 AI models: behind the scenes
+- **The app now remembers how each model did:** every real try is noted as usable or not. When a model fails half its tries over three days, the Health page says so in plain words and points to Admin → AI & Scans. {admin}
+- **Keep a model loaded longer:** a setting (`ai_keep_warm`: Ollama's own 5 minutes, 1 hour, or always) so the first request after a quiet spell is not slow. It only stretches the time for a model that was just used; it never loads one by itself. {admin}
+- **Overnight model updates, off by default:** a setting (`ai_auto_update`) that pulls newer model versions between 1:00 and 5:00 on the server's clock, keeps the old version aside, asks the new one a simple question, and puts the old one back if it fails. Speed is not compared. {admin}
+- **A list of the newest models:** read once a day from Ollama's public library, with a rough memory size for each. It only informs; nothing is downloaded from it. {admin}
+- These settings and lists have no buttons yet; the Admin page gets them next.
+
 ## [2.1.66]
 
 ### 🔧 Updates under the hood

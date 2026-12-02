@@ -31,6 +31,8 @@ type Service struct {
 	checkedAt time.Time
 	checkErr  string
 	benching  bool
+	library   []ollama.LibModel
+	libErr    string
 }
 
 func New(st *store.Store) *Service { return &Service{Store: st} }
@@ -48,18 +50,28 @@ func (s *Service) machines() []store.AIConfig {
 	return ais
 }
 
-// Loop checks for model updates once a day (the first time 15 minutes
-// after start).
+// Loop checks for model updates once a day (the first time 15 minutes after start), keeps used models warm
+// as chosen, refreshes the list of new models, and applies updates overnight when that is switched on.
 func (s *Service) Loop(ctx context.Context) {
-	wait := 15 * time.Minute
+	go s.keepWarm(ctx)
+	wait, next := 15*time.Minute, time.Time{}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
-		wait = 24 * time.Hour
-		_ = safe.Run("model update check", func() error { s.CheckUpdates(ctx); return nil })
+		wait = 30 * time.Minute
+		if time.Now().After(next) {
+			next = time.Now().Add(24 * time.Hour)
+			_ = safe.Run("model update check", func() error {
+				s.CheckUpdates(ctx)
+				s.refreshLibrary(ctx)
+				s.Store.PruneRuns()
+				return nil
+			})
+		}
+		_ = safe.Run("model auto update", func() error { s.applyUpdates(ctx, time.Now()); return nil })
 	}
 }
 
@@ -111,18 +123,22 @@ func (s *Service) announce(ups []ollama.Update) {
 
 // Status is what Admin shows.
 type Status struct {
-	Updates   []ollama.Update        `json:"updates"`
-	CheckedAt string                 `json:"checked_at"`
-	CheckErr  string                 `json:"check_error"`
-	Benching  bool                   `json:"benching"`
-	Results   map[string]store.Bench `json:"results"`
+	Updates    []ollama.Update        `json:"updates"`
+	CheckedAt  string                 `json:"checked_at"`
+	CheckErr   string                 `json:"check_error"`
+	Benching   bool                   `json:"benching"`
+	Results    map[string]store.Bench `json:"results"`
+	Library    []ollama.LibModel      `json:"library"`       // the newest models in Ollama's library
+	LibraryErr string                 `json:"library_error"` // why that list could not be read
+	Models     []store.ModelStat      `json:"models"`        // how each model did on real work, last 30 days
 }
 
 // Status returns the latest check and speed test.
 func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := Status{Updates: s.updates, CheckErr: s.checkErr, Benching: s.benching, Results: s.Store.Benchmarks()}
+	st := Status{Updates: s.updates, CheckErr: s.checkErr, Benching: s.benching, Results: s.Store.Benchmarks(),
+		Library: s.library, LibraryErr: s.libErr, Models: s.Store.ModelStats(30)}
 	if st.Updates == nil {
 		st.Updates = []ollama.Update{}
 	}
@@ -144,4 +160,16 @@ func (s *Service) Updated(server, model string) {
 	}
 	s.updates = kept
 	log.Printf("model %s updated on %s", model, server)
+}
+
+// refreshLibrary reads Ollama's list of newest models. The list only informs; nothing is downloaded from it.
+func (s *Service) refreshLibrary(ctx context.Context) {
+	list, err := ollama.Library(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil {
+		s.libErr = err.Error()
+		return
+	}
+	s.library, s.libErr = list, ""
 }

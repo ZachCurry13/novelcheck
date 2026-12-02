@@ -165,6 +165,17 @@ CREATE TABLE IF NOT EXISTS token_usage (
 );
 CREATE INDEX IF NOT EXISTS idx_token_usage_at ON token_usage(at);
 
+-- How each AI model did on real work: one row per try (ok = the answer was usable). Kept 90 days.
+CREATE TABLE IF NOT EXISTS model_runs (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    model   TEXT NOT NULL,
+    ok      INTEGER NOT NULL,
+    seconds REAL NOT NULL DEFAULT 0,
+    why     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_model_runs_at ON model_runs(at);
+
 -- Admin notifications: problems NovelCheck noticed on its own. Repeats of the
 -- same unread problem bump count instead of adding rows.
 CREATE TABLE IF NOT EXISTS notifications (

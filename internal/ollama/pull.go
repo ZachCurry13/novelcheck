@@ -139,3 +139,30 @@ func (p *Puller) pull(server, model string) error {
 	}
 	return errors.New("download ended before finishing")
 }
+
+// Pull downloads model on server and waits until it is done (used for automatic updates).
+func Pull(server, model string) error {
+	if !validModel(model) {
+		return errors.New("invalid model name")
+	}
+	return (&Puller{}).pull(server, model)
+}
+
+// Copy makes a second name for an installed model, so an old version can be put back after an update.
+func Copy(ctx context.Context, base, from, to string) error {
+	body, _ := json.Marshal(map[string]string{"source": from, "destination": to})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/copy", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := (&http.Client{Timeout: time.Minute}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("Ollama answered %s", res.Status)
+	}
+	return nil
+}
