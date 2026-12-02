@@ -14,7 +14,7 @@ export function setField(form, key, value) {
 }
 
 // setup picks the best model that fits, asks before downloading it, then fills in the settings.
-export async function setup(host, form, base, vram, models, paint) {
+export async function setup(host, form, base, vram, models, paint, keys = { rate: "llm_model", deep: "deep_read_model", photos: "vision_model" }) {
   const out = host.querySelector("[data-setup-out]");
   if (!vram) return void (out.innerHTML = `<p class="text-amber-300">Choose your card's memory first (the menu above), so I don't pick a model that is too big.</p>`);
   const rec = await attempt(() => get("/api/admin/ollama/gpu" + qs({ url: base, vram_gb: vram })));
@@ -33,10 +33,10 @@ export async function setup(host, form, base, vram, models, paint) {
     }
   }
   const set = (k, v) => setField(form, k, v);
-  set("llm_model", pick.name);
-  if (jobsOf(pick.name).deep !== "weak") set("deep_read_model", pick.name);
-  const eyes = (await get("/api/admin/ollama/models" + qs({ url: base })).catch(() => ({ models: [] }))).models.find((m) => jobsOf(m.name).photos);
-  if (eyes) set("vision_model", eyes.name);
+  if (keys.rate) set(keys.rate, pick.name);
+  if (keys.deep && jobsOf(pick.name).deep !== "weak") set(keys.deep, pick.name);
+  const eyes = keys.photos && (await get("/api/admin/ollama/models" + qs({ url: base })).catch(() => ({ models: [] }))).models.find((m) => jobsOf(m.name).photos);
+  if (eyes) set(keys.photos, eyes.name);
   toast("Filled in. Press Save at the bottom to keep it.");
   paint();
 }

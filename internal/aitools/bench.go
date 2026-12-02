@@ -54,7 +54,7 @@ func (s *Service) StartBench(which string, models []string) error {
 			}
 		}
 	}
-	if which == "main" && len(models) > 0 { // the page asks for every installed model, not just the chosen ones
+	if len(models) > 0 { // the page asks for every installed model of that machine, not just the chosen ones
 		ai.Models = models
 	}
 	if !found || len(ai.Models) == 0 {

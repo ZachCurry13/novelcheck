@@ -24,6 +24,9 @@ func quotaRest(err error) time.Duration {
 	}
 	msg := err.Error()
 	low := strings.ToLower(msg)
+	if outOfCredit(low) && !retryIn.MatchString(msg) {
+		return time.Hour // prepaid credit used up: nothing changes until someone tops it up, so look again in an hour
+	}
 	if !strings.Contains(low, "quota") && !strings.Contains(low, "per day") && !strings.Contains(low, "daily limit") {
 		return 0
 	}
@@ -37,6 +40,17 @@ func quotaRest(err error) time.Duration {
 		return time.Hour
 	}
 	return 0
+}
+
+// outOfCredit reports the wording services use when the money or credit is gone ("insufficient_quota", "exceeded your
+// current quota", "credit balance is too low"), as opposed to a daily request limit.
+func outOfCredit(low string) bool {
+	for _, k := range []string{"insufficient_quota", "exceeded your current quota", "credit balance", "insufficient credit", "billing"} {
+		if strings.Contains(low, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // DailyLimitErr is the short sentence for a model that is being left alone: not a fault, the service's own

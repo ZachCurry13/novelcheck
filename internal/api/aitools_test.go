@@ -34,7 +34,7 @@ func TestDeepMachineAndNeedsReview(t *testing.T) {
 		t.Fatalf("aitools: %v", out)
 	}
 	// The AI page reads these; they were once left out and the page showed nothing.
-	for _, k := range []string{"library", "library_error", "models", "bench_done", "bench_total", "bench_model"} {
+	for _, k := range []string{"library", "library_error", "models", "resting", "bench_done", "bench_total", "bench_model"} {
 		if _, ok := out[k]; !ok {
 			t.Errorf("aitools status has no %q", k)
 		}

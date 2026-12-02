@@ -23,6 +23,13 @@ func TestQuotaRest(t *testing.T) {
 		t.Fatalf("a daily limit with no time given rests an hour: %v", d)
 	}
 
+	for _, msg := range []string{`LLM error (429): {"error":{"code":"insufficient_quota","message":"You exceeded your current quota, please check your plan and billing details."}}`,
+		`LLM error (400): Your credit balance is too low to access the API`} {
+		if d := quotaRest(errors.New(msg)); d != time.Hour {
+			t.Fatalf("prepaid credit used up rests an hour: %v for %q", d, msg)
+		}
+	}
+
 	err := noteQuota("https://x/v1", "gemini-test", daily)
 	if !strings.Contains(err.Error(), "used up its free requests") || strings.Contains(err.Error(), "aistudio") {
 		t.Fatalf("one short sentence, not the service's whole message: %v", err)

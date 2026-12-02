@@ -135,6 +135,7 @@ type Status struct {
 	Results    map[string]store.Bench `json:"results"`
 	Library    []ollama.LibModel      `json:"library"`       // the newest models in Ollama's library
 	LibraryErr string                 `json:"library_error"` // why that list could not be read
+	Resting    map[string]string      `json:"resting"`       // models being left alone (quota or credit used up) → when they are asked again
 	Models     []store.ModelStat      `json:"models"`        // how each model did on real work, last 30 days
 }
 
@@ -144,6 +145,10 @@ func (s *Service) Status() Status {
 	defer s.mu.Unlock()
 	st := Status{Updates: s.updates, CheckErr: s.checkErr, Benching: s.benching, BenchDone: s.benchDone, BenchTotal: s.benchTotal, BenchModel: s.benchModel, Results: s.Store.Benchmarks(),
 		Library: s.library, LibraryErr: s.libErr, Models: s.Store.ModelStats(30)}
+	st.Resting = map[string]string{}
+	for m, until := range llm.Resting() {
+		st.Resting[m] = until.UTC().Format(time.RFC3339)
+	}
 	if st.Updates == nil {
 		st.Updates = []ollama.Update{}
 	}

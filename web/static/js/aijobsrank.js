@@ -51,8 +51,8 @@ export function rankJob(job, models, bench) {
   return rows.sort((a, z) => rank(a) - rank(z) || (a.b?.[job.time] || 999) - (z.b?.[job.time] || 999));
 }
 
-export function renderRanked(models, bench, current, vram) {
-  return JOBS.map((job) => {
+export function renderRanked(jobs, models, bench, current, vram) {
+  return jobs.map((job) => {
     const cur = current[job.key];
     const rows = rankJob(job, models, bench);
     const body = rows.slice(0, 4).map(({ m, b, h }) => {
@@ -60,8 +60,8 @@ export function renderRanked(models, bench, current, vram) {
       const t = b && !b.error && b[job.time] ? ` · ${secs(b[job.time])}` : "";
       return `<div class="border-t border-slate-800 py-2"><div class="flex items-baseline justify-between gap-2"><span class="font-semibold break-all">${esc(m.name)}</span><span class="whitespace-nowrap text-sm"><span class="${tone}">${word}</span>${t}</span></div>
         ${h === "failed" ? `<p class="text-sm text-amber-300">${esc(reason(b.error))}</p>` : ""}<p class="text-xs text-slate-400">${esc(fitText(m, vram))}</p>
-        ${used ? `<span class="mt-1 inline-block rounded-full bg-slate-800 px-3 py-1 text-sm">In use</span>` : `<button type="button" data-use="${job.key}" data-name="${esc(m.name)}" class="btn-ghost mt-1 py-1 text-sm">Use this</button>`}</div>`;
+        ${used ? `<span class="mt-1 inline-block rounded-full bg-slate-800 px-3 py-1 text-sm">In use</span>` : `<button type="button" data-use="${job.key}" data-list="${job.list ? 1 : ""}" data-name="${esc(m.name)}" class="btn-ghost mt-1 py-1 text-sm">Use this</button>`}</div>`;
     }).join("");
-    return `<div><p class="mt-3 text-sm text-slate-400">${job.icon} ${job.title}</p>${body || `<p class="py-2 text-sm text-slate-400">${job.grade === "photos" ? "No installed model that can read photos." : "No models installed."}</p>`}</div>`;
+    return `<div><p class="mt-2 text-sm text-slate-400">${job.icon} ${job.title}</p>${body || `<p class="py-2 text-sm text-slate-400">${job.grade === "photos" ? "No installed model that can read photos." : "No models installed."}</p>`}</div>`;
   }).join("");
 }

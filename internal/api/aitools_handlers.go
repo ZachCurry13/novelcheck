@@ -15,12 +15,12 @@ import (
 
 func (s *Server) handleAIToolsStatus(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"deep_machine": false, "deep_waiting": false, "deep_away": false,
-		"library": []any{}, "library_error": "", "models": []any{}, "bench_done": 0, "bench_total": 0, "bench_model": ""}
+		"library": []any{}, "library_error": "", "models": []any{}, "resting": map[string]string{}, "bench_done": 0, "bench_total": 0, "bench_model": ""}
 	if s.AITools != nil {
 		st := s.AITools.Status()
 		out["updates"], out["checked_at"], out["check_error"], out["benching"], out["results"] = st.Updates, st.CheckedAt, st.CheckErr, st.Benching, st.Results
 		out["bench_done"], out["bench_total"], out["bench_model"] = st.BenchDone, st.BenchTotal, st.BenchModel
-		out["library"], out["library_error"], out["models"] = st.Library, st.LibraryErr, st.Models
+		out["library"], out["library_error"], out["models"], out["resting"] = st.Library, st.LibraryErr, st.Models, st.Resting
 	}
 	if _, ok := s.Store.DeepAI(); ok {
 		out["deep_machine"] = true

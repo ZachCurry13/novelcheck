@@ -4,6 +4,15 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.70]
+
+### 🤖 The AI page shows the whole chain
+- **Three machines, in order:** under Admin → AI & Scans → Machines & costs, the page now shows the main AI (often an online service, asked first), the backup AI (often your own computer, used when the first fails or runs out) and the Deep Scan machine (your desktop, for whole books). Each has its own setup and test buttons and its own models listed best first. It uses the settings you already have; nothing needs re-entering. {admin}
+- **Test each machine on its own:** the known-answer test runs on the machine you press it on, and the fit labels use that machine's graphics memory. Testing an online service asks about 11 short questions and may use a little credit, so it asks first. {admin}
+- **Online AI out of credit:** when a service says your prepaid credit is used up, NovelCheck now leaves it alone for an hour and goes straight to the backup, then tries it again. Daily limits were already handled. The page shows "skipped until" for that machine. {admin}
+- **Use this:** puts the chosen model first and keeps the others as fallbacks, then Save. {admin}
+- Not in this version: testing on your own rated books, and a refreshed suggestion list (written September 24, 2026).
+
 ## [2.1.69]
 
 ### 🤖 Setting up the AI is simpler
