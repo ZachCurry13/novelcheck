@@ -53,7 +53,13 @@ export function renderSettingsTab(host, tab, settings, user) {
     initProviderPicker(h, form, settings, prefix);
   }
   const toolsHost = $("#aitools-host", form);
-  if (toolsHost) import("./aitoolsadmin.js").then((m) => m.renderAITools(toolsHost, $("#deep-status-host", form)));
+  if (toolsHost) {
+    const jobsHost = document.createElement("div");
+    jobsHost.className = "space-y-3";
+    toolsHost.before(jobsHost);
+    import("./aijobs.js").then((m) => m.renderAIJobs(jobsHost, form, settings));
+    import("./aitoolsadmin.js").then((m) => m.renderAITools(toolsHost, $("#deep-status-host", form)));
+  }
 
   const read = () => {
     const body = {};

@@ -39,6 +39,11 @@ func TestOllamaModelCleanup(t *testing.T) {
 	if models[1].(map[string]any)["in_use"] != true {
 		t.Fatal("the model NovelCheck uses is marked")
 	}
+	_, out = admin.do("GET", "/api/admin/ollama/models?vram_gb=10&url="+fake.URL, nil, false)
+	big, small := out["models"].([]any)[0].(map[string]any), out["models"].([]any)[1].(map[string]any)
+	if big["fit"] != "tight" || big["need_gb"].(float64) != 10.5 || small["fit"] != "fits" {
+		t.Fatalf("fit on a 10 GB card: %v", out)
+	}
 	if res, _ := admin.do("POST", "/api/admin/ollama/delete", map[string]string{"url": fake.URL, "model": "llama3.2:3b"}, true); res.StatusCode != 409 {
 		t.Fatalf("deleting the model in use: %d", res.StatusCode)
 	}

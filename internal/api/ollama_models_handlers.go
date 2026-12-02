@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,14 +41,28 @@ func (s *Server) handleOllamaModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	used := s.modelsInUse()
+	// With ?vram_gb=N each model also says how it sits on a card of that size.
+	vram, haveVRAM := -1.0, false
+	if v := r.URL.Query().Get("vram_gb"); v != "" {
+		if gb, err := strconv.ParseFloat(v, 64); err == nil && gb >= 0 && gb <= 512 {
+			vram, haveVRAM = gb, true
+		}
+	}
 	type row struct {
 		ollama.Model
-		InUse bool `json:"in_use"`
+		InUse  bool    `json:"in_use"`
+		Fit    string  `json:"fit,omitempty"`
+		NeedGB float64 `json:"need_gb,omitempty"`
 	}
 	out := make([]row, 0, len(models))
 	var total int64
 	for _, m := range models {
-		out = append(out, row{m, used[m.Name]})
+		rw := row{Model: m, InUse: used[m.Name]}
+		if haveVRAM {
+			gb := float64(m.Size) / 1e9
+			rw.Fit, rw.NeedGB = ollama.FitOf(gb, vram), float64(int(ollama.NeedGB(gb)*10+0.5))/10
+		}
+		out = append(out, rw)
 		total += m.Size
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"models": out, "total": total})

@@ -164,5 +164,5 @@ func (s *Server) handleOllamaGPU(w http.ResponseWriter, r *http.Request) {
 			msg = err.Error()
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"gpu": g, "models": ollama.Recommend(g), "message": msg})
+	writeJSON(w, http.StatusOK, map[string]any{"gpu": g, "models": ollama.Recommend(g), "message": msg, "catalog_written": ollama.CatalogWritten})
 }

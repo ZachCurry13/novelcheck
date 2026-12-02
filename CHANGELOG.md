@@ -4,6 +4,15 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.68]
+
+### 🤖 A clearer AI page
+- **One row per job:** under Admin → AI & Scans → Machines & costs, rating books, Deep Scan and reading cover photos each show the model they use, whether it fits your graphics card, how fast it was, and how often it gave a usable answer. Pick a different model from the list and press Save. {admin}
+- **Plain fit labels:** "Tight: needs about 6.2 GB with working room, your card has 6 GB, so part runs on the processor" instead of a code word. The room counts the model's file size plus about 1.5 GB. Tell NovelCheck your card's memory once (the menu on the page). {admin}
+- **Set this up for me:** picks the best model on the suggestion list that fits your card, asks before downloading it, then fills in the settings for you to save. The list was last written September 24, 2026, and the page says so. {admin}
+- **Switches from 2.1.67:** how long a model stays loaded, and overnight updates (off), now have controls, plus a list of the newest Ollama models that should fit your card (sizes are rough guesses). {admin}
+- Not in this version: comparing two models on your own books.
+
 ## [2.1.67]
 
 ### 🤖 AI models: behind the scenes
