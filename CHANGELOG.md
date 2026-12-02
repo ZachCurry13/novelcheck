@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.71]
+
+### 📷 The barcode scanner uses the main camera
+- **Main camera first:** the scanner used to take whichever back camera the browser gave it, which on some phones is the ultra-wide. It now looks at the phone's cameras, skips the front one, puts any that say "ultra" or "wide" last, and opens the main back camera.
+- **Wrong camera? Switch camera:** a button under the picture (in Check a book and on a paper shelf) moves to the next back camera, and the phone remembers the choice. The browser doesn't always say which camera is which, so if the first pick is wrong, this fixes it once.
+
 ## [2.1.70]
 
 ### 🤖 The AI page shows the whole chain

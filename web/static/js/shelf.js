@@ -8,7 +8,7 @@ import { $, esc, attempt, toast, classChip } from "./ui.js";
 import { coverImg } from "./covers.js";
 import { openBook } from "./bookdialog.js";
 import { loadContent, contentIcons } from "./content.js";
-import { scanContinuous, liveBlocker, cameraError } from "./barcode.js";
+import { scanContinuous, liveBlocker, cameraError, switchButton } from "./barcode.js";
 import { shrinkPhoto, barcodeInPhoto } from "./photo.js";
 import { pickBook } from "./bookchoices.js";
 
@@ -167,6 +167,7 @@ export async function renderShelf(view, state) {
       msg.textContent = `Looking up ${isbn}…`;
       queue({ query: isbn }, isbn).then(() => (msg.textContent = "Ready for the next book."));
     });
+    switchButton(cam, $("#camera", view));
     try {
       await cam.ready;
     } catch (err) {

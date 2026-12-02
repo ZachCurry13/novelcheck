@@ -44,26 +44,49 @@ export function cameraError(err) {
   }
 }
 
-// startCamera shows the back camera in video and calls onCode with every
-// ISBN it reads. cam.ready settles once the camera runs (or fails);
-// cam.stop() turns it off, even before it has started.
+const KEY = "nc:camera"; // the camera chosen on this phone
+const saved = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
+const remember = (id) => { try { localStorage.setItem(KEY, id); } catch { /* private mode: it just asks again next time */ } };
+const WIDE = /ultra|wide|0\.5/i;
+const back = { video: { facingMode: "environment" } };
+
+// backCameras lists the phone's back cameras with the main one first. Browsers often hand over the ultra-wide one for
+// "the back camera"; it comes last here, and the person can still pick it with Switch camera.
+async function backCameras() {
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+  const rear = all.filter((d) => !/front|user|selfie/i.test(d.label));
+  const pool = rear.length ? rear : all;
+  return [...pool.filter((d) => !WIDE.test(d.label)), ...pool.filter((d) => WIDE.test(d.label))];
+}
+
+// startCamera shows the main back camera in video and calls onCode with every ISBN it reads. cam.ready settles once
+// the camera runs (or fails); cam.stop() turns it off, even before it has started; cam.devices lists the back cameras
+// and cam.switch() moves to the next one (remembered for next time).
 function startCamera(video, onCode) {
-  const cam = { stopped: false, release: null, stop() {
+  const cam = { stopped: false, release: null, gen: 0, devices: [], index: 0, stop() {
     this.stopped = true;
     this.release?.();
+  }, async switch() {
+    if (cam.devices.length < 2 || cam.stopped) return;
+    cam.index = (cam.index + 1) % cam.devices.length;
+    remember(cam.devices[cam.index].deviceId);
+    cam.release?.();
+    await run(forDevice(cam.devices[cam.index]));
   } };
-  const back = { video: { facingMode: "environment" } };
-  cam.ready = (async () => {
+  const forDevice = (d) => ({ video: { deviceId: { exact: d.deviceId } } });
+  const run = async (constraints) => {
+    const gen = ++cam.gen;
+    const live = () => !cam.stopped && gen === cam.gen;
     const native = "BarcodeDetector" in window && (await window.BarcodeDetector.getSupportedFormats?.())?.includes("ean_13");
     if (native) {
-      const stream = await navigator.mediaDevices.getUserMedia(back);
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
       cam.release = () => stream.getTracks().forEach((t) => t.stop());
-      if (cam.stopped) return cam.release();
+      if (!live()) return cam.release();
       video.srcObject = stream;
       await video.play();
       const detector = new window.BarcodeDetector({ formats: ["ean_13"] });
       const tick = async () => {
-        if (cam.stopped) return;
+        if (!live()) return;
         const codes = await detector.detect(video).catch(() => []);
         const hit = codes.map((c) => c.rawValue).find(isISBN);
         if (hit) onCode(hit);
@@ -75,14 +98,44 @@ function startCamera(video, onCode) {
       const hints = new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]]]);
       const reader = new ZXing.BrowserMultiFormatReader(hints);
       cam.release = () => reader.reset();
-      if (cam.stopped) return cam.release();
-      await reader.decodeFromConstraints(back, video, (res) => {
+      if (!live()) return cam.release();
+      await reader.decodeFromConstraints(constraints, video, (res) => {
         const text = res?.getText();
-        if (isISBN(text) && !cam.stopped) onCode(text);
+        if (isISBN(text) && live()) onCode(text);
       });
+    }
+  };
+  cam.ready = (async () => {
+    // Camera names only show once the camera was allowed, so open it once, read the names, and close it again.
+    const probe = await navigator.mediaDevices.getUserMedia(back);
+    probe.getTracks().forEach((t) => t.stop());
+    cam.devices = await backCameras().catch(() => []);
+    const i = cam.devices.findIndex((d) => d.deviceId && d.deviceId === saved());
+    cam.index = Math.max(i, 0);
+    const want = cam.devices[cam.index];
+    if (cam.stopped) return;
+    try {
+      await run(want?.deviceId ? forDevice(want) : back);
+    } catch (err) {
+      if (err?.name !== "OverconstrainedError" || !want) throw err;
+      await run(back); // that camera is gone: the browser's own choice
     }
   })();
   return cam;
+}
+
+// switchButton adds "Switch camera" to box once the camera runs and there is more than one back camera.
+export async function switchButton(cam, box) {
+  await cam.ready.catch(() => null);
+  if (cam.devices.length < 2 || cam.stopped) return;
+  box.querySelector("[data-switch]")?.remove();
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.switch = "1";
+  b.className = "btn-ghost w-full py-1 text-sm";
+  b.textContent = "Wrong camera? Switch camera";
+  b.onclick = () => cam.switch().catch(() => {});
+  box.append(b);
 }
 
 // scanLive shows the camera in dlg and resolves with an ISBN-13, or "" when
@@ -108,6 +161,7 @@ export async function scanLive(dlg) {
   dlg.showModal();
   const msg = dlg.querySelector("[data-msg]");
   cam = startCamera(dlg.querySelector("video"), finish);
+  switchButton(cam, dlg.firstElementChild);
   try {
     await cam.ready;
   } catch (err) {
