@@ -22,7 +22,7 @@ func previousName(model string) string {
 	return model + "-novelcheck-previous"
 }
 
-// applyUpdates pulls the pending model updates when the owner switched that on and it is the small hours. Each
+// applyUpdates pulls the pending model updates when that is switched on and it is the small hours. Each
 // model's old version is kept under another name; if the new one then can't answer a simple question, the old
 // one is put back. Only usable answers are checked; speed is not compared.
 func (s *Service) applyUpdates(ctx context.Context, now time.Time) {
