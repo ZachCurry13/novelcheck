@@ -10,6 +10,12 @@ Go (chi, sqlx, pure-Go SQLite) + vanilla JS PWA, self-hosted. Read `HANDOFF.md` 
 - Keep source files small (about 200 lines); docs (CHANGELOG, README, spec item) and the `web/static/sw.js` cache version change with every user-facing change.
 - Test and check on a branch (`go vet`, `go test ./...`; six known Windows-only test failures: calibre x3, db x1, tunnel x2), then ask before merging and releasing.
 
+## AI features
+- Thinking models (Qwen 3.x on Ollama) can spend the whole answer thinking and return nothing for a photo: ask them for no thinking (`reasoning_effort: "none"` on Ollama's OpenAI-style address) and ask again without it if the server refuses.
+- Small models misread numbers and unfamiliar names without saying so: a person reviews what the AI read before it is saved, and a wrong reading must not look sure. Measure on real inputs (the hand-run `cmd/photoeval` check) before claiming a model reads them well.
+- A hosted AI's "busy" or 503 answer is the provider's, not a bug: don't change code for it.
+- Setup that picks models automatically asks before large downloads; the full manual settings stay available.
+
 ## Maintenance, security and modular update protocol
 Run it when asked (or on a schedule the owner has set up). It never releases by itself.
 
