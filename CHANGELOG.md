@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.72]
+
+### 📷 Scanner: fewer camera start-up failures
+- On some phones the scanner opened the camera, closed it and reopened it right away, which could fail with "Unable to complete previous operation due to low memory". It now skips the first open when the camera names are already known, waits a moment when it needs it, and tries once more if the camera is busy.
+
 ## [2.1.71]
 
 ### 📷 The barcode scanner uses the main camera

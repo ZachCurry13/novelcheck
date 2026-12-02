@@ -105,19 +105,36 @@ function startCamera(video, onCode) {
       });
     }
   };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const named = async () => {
+    const list = await backCameras().catch(() => []);
+    return list.some((d) => d.deviceId) && (await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === "videoinput" && d.label) ? list : null;
+  };
   cam.ready = (async () => {
-    // Camera names only show once the camera was allowed, so open it once, read the names, and close it again.
-    const probe = await navigator.mediaDevices.getUserMedia(back);
-    probe.getTracks().forEach((t) => t.stop());
-    cam.devices = await backCameras().catch(() => []);
+    // Camera names only show once the camera was allowed. If they are not known yet, open the camera once to learn them,
+    // close it, and give the phone a moment before opening the right one (opening it twice at once can run out of memory).
+    let list = await named();
+    if (!list) {
+      const probe = await navigator.mediaDevices.getUserMedia(back);
+      probe.getTracks().forEach((t) => t.stop());
+      await sleep(600);
+      list = await backCameras().catch(() => []);
+    }
+    cam.devices = list;
     const i = cam.devices.findIndex((d) => d.deviceId && d.deviceId === saved());
     cam.index = Math.max(i, 0);
     const want = cam.devices[cam.index];
     if (cam.stopped) return;
+    const open = () => run(want?.deviceId ? forDevice(want) : back);
     try {
-      await run(want?.deviceId ? forDevice(want) : back);
+      await open().catch(async (err) => {
+        if (err?.name === "NotAllowedError" || err?.name === "SecurityError") throw err;
+        cam.release?.();
+        await sleep(800); // a busy or low-memory camera often works a moment later
+        await open();
+      });
     } catch (err) {
-      if (err?.name !== "OverconstrainedError" || !want) throw err;
+      if (!want || err?.name === "NotAllowedError" || err?.name === "SecurityError") throw err;
       await run(back); // that camera is gone: the browser's own choice
     }
   })();
