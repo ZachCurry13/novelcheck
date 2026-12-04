@@ -120,7 +120,7 @@ export async function mountCleanup(host, close) {
     if (r?.running) say("Still reading (a big library takes a few minutes). It carries on by itself; the numbers here update when you come back.");
   };
   const failures = (j) => {
-    if (j.failed) say(`${plural(j.failed, "book")} failed. Open Settings → Developer → "Last format job" in the bug report for the reasons (or the Formats… window).`);
+    if (j.failed) say(`${plural(j.failed, "book")} failed. Open Admin → Integrations → Bug link, and read "Last format job" in the bug report for the reasons (or the Formats… window).`);
   };
   // What each step does with the ticked ids it was given.
   const steps = {
