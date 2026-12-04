@@ -67,7 +67,17 @@ func (w *Worker) coverAttempts() []store.AIConfig {
 			}
 		}
 	}
-	return append(out, visionOrder(ais)...)
+	rest := visionOrder(ais)
+	if w.Store.Setting(store.KeyPhotoOnline) == "true" { // the owner chose speed: online AIs first (a local model can take 30 s), the local ones after
+		var online []store.AIConfig
+		for _, ai := range rest {
+			if !llm.IsLocal(ai.BaseURL) {
+				online = append(online, ai)
+			}
+		}
+		return append(online, append(out, rest...)...) // a model already tried is skipped, so the repeats cost nothing
+	}
+	return append(out, rest...)
 }
 
 // looksVisual says whether a local model's name is one of the families that take pictures.

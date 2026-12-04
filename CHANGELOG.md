@@ -6,6 +6,9 @@ becomes the release notes for that version and is shown in the app under
 
 ## [2.1.73]
 
+### 📷 Faster cover photos (a switch, off until you turn it on)
+- **Admin → AI & Scans → Your AI → "Read cover photos with the online AI first":** a cover photo is read by your online AI first (about 3 seconds) and by the local model only if that fails. Today the local model goes first, which can take 15 to 30 seconds on a slow computer. With the switch on, **the cover picture is sent to the online service**; off keeps photos local, private and free.
+
 ### 🐞 Bug link where you can find it
 - **Admin → Integrations** has a **Bug link** card at the top: copy the link, extend it by 7 days, make a new one or turn it off. (It is the same link as the one under Toggles → Diagnostics and bug reports.) Messages that pointed to "Settings → Developer" now name the right place.
 

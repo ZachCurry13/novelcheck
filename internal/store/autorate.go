@@ -8,6 +8,7 @@ const (
 	KeyAutoRateHours = "auto_rate_hours"      // "" = any time, or "23-7": only from 23:00 until 07:00
 	KeyAutoRateTZ    = "auto_rate_tz"         // time zone for those hours (the admin's browser's)
 	KeyVisionModel   = "vision_model"         // a model on the main local AI that can read photos (Check a book)
+	KeyPhotoOnline   = "photo_online_first"   // "true": a cover photo is read by the online AI first, then the local one (default: local first)
 	KeyLocalContext  = "local_context_tokens" // a local AI's context window, for Deep Scan's part size
 )
 
@@ -17,6 +18,7 @@ func init() {
 	Defaults[KeyAutoRateTZ] = ""
 	Defaults[KeyLocalContext] = "4096"
 	Defaults[KeyVisionModel] = ""
+	Defaults[KeyPhotoOnline] = ""
 }
 
 // rateOrder puts books people want first (in someone's Nightstand or on a

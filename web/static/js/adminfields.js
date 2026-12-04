@@ -8,6 +8,7 @@ export const SECTIONS = [
     ["llm_api_key", "API key", "Leave blank for local Ollama", "password"],
     ["llm_model", "Model that rates books", "gpt-4o-mini · claude-haiku-4-5 · gemini-3.5-flash-lite · sonar · llama3.2"],
     ["vision_model", "Photo-reading model (cover photos in Check a book)", "e.g. gemma3:4b · blank = picked by itself"],
+    ["photo_online_first", "Read cover photos with the online AI first (about 3 s; the cover picture goes to the online service; the local model is the backup)", "", "bool"],
     ["llm_fallback_model", "Fallback model(s)", "Only used when the main model fails. Several? Separate with commas, in order", "text", "", "adv"],
     ["llm_json_mode", "JSON response mode", "true / false", "bool", "", "adv"],
     ["llm_timeout_seconds", "AI time limit per book (seconds)", "0 = automatic: 10 minutes for Ollama, 2 for cloud", "number", "", "adv"],
