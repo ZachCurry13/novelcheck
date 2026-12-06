@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -145,9 +147,19 @@ func (s *Server) kosyncBook(userID int64, document string) int64 {
 
 // rememberFingerprint notes the fingerprint of a file NovelCheck sends to
 // an e-reader, so KOReader's progress finds its book at once.
-func (s *Server) rememberFingerprint(bookID int64, path string) {
+func (s *Server) rememberFingerprint(bookID int64, path string, names ...string) {
 	if sum, err := kosync.PartialMD5(path); err == nil {
 		s.Store.SetDocBook(sum, bookID)
+	}
+	// Readers set to match books by file name (CrossPoint's default, KOReader's "filename" option) send the MD5 of the
+	// file's name instead. Remember the names this book was handed out under.
+	// shortcut: two books with the same title and format get the same name; the newest download wins, which is the
+	// book this reader just took. Fine for a family library; key by user if it ever mixes them up.
+	for _, n := range names {
+		if n = strings.TrimSpace(n); n != "" {
+			sum := md5.Sum([]byte(n))
+			s.Store.SetDocBook(hex.EncodeToString(sum[:]), bookID)
+		}
 	}
 }
 

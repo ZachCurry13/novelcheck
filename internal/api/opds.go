@@ -181,9 +181,10 @@ func (s *Server) serveBook(w http.ResponseWriter, r *http.Request, u *store.User
 	if mime := bookTypes[format]; mime != "" {
 		w.Header().Set("Content-Type", mime)
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName(b.Title, format)+`"`)
+	name := fileName(b.Title, format)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	if r.Method == http.MethodGet {
-		go s.rememberFingerprint(id, best.Path) // KOReader's progress sync names the book by it
+		go s.rememberFingerprint(id, best.Path, name, chi.URLParam(r, "name")) // KOReader's progress sync names the book by these
 	}
 	http.ServeContent(w, r, filepath.Base(best.Path), st.ModTime(), f)
 }

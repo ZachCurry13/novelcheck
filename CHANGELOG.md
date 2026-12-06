@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.74]
+
+### 📖 Reading progress from readers that match books by file name
+- Readers such as CrossPoint on the Xteink name a book by its file name when they sync your place (their default setting). NovelCheck now remembers the names it gave each downloaded book, so that progress moves the book along your Nightstand, and on to Hardcover if you send progress there. Before, only KOReader's own way of naming books was recognized.
+
 ## [2.1.73]
 
 ### 📷 Faster cover photos (a switch, off until you turn it on)
