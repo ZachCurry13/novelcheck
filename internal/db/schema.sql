@@ -1125,3 +1125,15 @@ CREATE TABLE IF NOT EXISTS reading_goals (
     tz            TEXT NOT NULL DEFAULT '',
     last_reminded TEXT NOT NULL DEFAULT ''
 );
+-- Series news: when each series was last looked up at Hardcover, and which "next book" notices went to whom.
+CREATE TABLE IF NOT EXISTS series_checked (
+    name       TEXT PRIMARY KEY COLLATE NOCASE,
+    checked_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS series_alerts (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    series  TEXT NOT NULL COLLATE NOCASE,
+    title   TEXT NOT NULL COLLATE NOCASE,
+    at      INTEGER NOT NULL,
+    PRIMARY KEY (user_id, series, title)
+);
