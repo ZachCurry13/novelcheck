@@ -1,0 +1,6 @@
+/* Reading challenge boards (js/challengeboard.js): layout only; colors come from the theme through the page's classes. */
+.ch-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.ch-sq{aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;font-size:10.5px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere;position:relative;cursor:pointer}
+.ch-sq.done{font-weight:700}
+.ch-sq.done::after{content:"✓";position:absolute;top:2px;right:4px;font-size:11px}
+@media (min-width:640px){.ch-sq{font-size:12px}}

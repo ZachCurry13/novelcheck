@@ -121,8 +121,8 @@ func (s *Server) handleSquare(w http.ResponseWriter, r *http.Request) {
 			why = ruleLabel(sq.Rule)
 		case picked[id] != "":
 			why = picked[id]
-		case checkable || sq.Rule == "theme":
-			continue // finished, but not a fit as far as NovelCheck can tell: the "pick another" list has it
+		case checkable:
+			continue // finished, but not a fit as far as NovelCheck can tell (a story square lists them all: you know what you read)
 		}
 		finished = append(finished, squareBook{ID: b.ID, Title: b.Title, Author: b.Author, Why: why})
 	}
