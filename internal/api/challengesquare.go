@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/auth"
 	"github.com/zachcurry13/novelcheck/internal/challenge"
 	"github.com/zachcurry13/novelcheck/internal/covers"
+	"github.com/zachcurry13/novelcheck/internal/facts"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -140,6 +142,17 @@ func (s *Server) handleSquare(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
+		if sq.Rule == "theme" { // books NovelCheck read that are really about it
+			for _, k := range facts.Match(sq.Prompt) {
+				for _, id := range s.Store.ThemeBooks(k, facts.Some, squareSuggest) {
+					if b, err := s.Store.BookByID(id, u); err == nil && !done[id] && picked[id] == "" && len(library) < squareSuggest {
+						share := s.Store.ThemeShares(id)[k]
+						library = append(library, squareBook{ID: b.ID, Title: b.Title, Author: b.Author, Why: fmt.Sprintf("%s: part of %d%% of the book", facts.Label(k), int(share*100))})
+						picked[id] = "read"
+					}
+				}
+			}
+		}
 		for _, p := range picks {
 			if b, err := s.Store.BookByID(p.ID, u); err == nil && !done[p.ID] {
 				library = append(library, squareBook{ID: b.ID, Title: b.Title, Author: b.Author, Why: p.Reason})

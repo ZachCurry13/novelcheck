@@ -76,6 +76,7 @@ func Fill(ctx context.Context, st *store.Store, theme string, exclude []int64, o
 	if err != nil {
 		return nil, err
 	}
+	books = withFacts(st, theme, books, exclude, want)
 	if onlyRead {
 		read := st.DeepReadIDs()
 		kept := books[:0]
@@ -93,7 +94,7 @@ func Fill(ctx context.Context, st *store.Store, theme string, exclude []int64, o
 	var list strings.Builder
 	for _, b := range books {
 		byID[b.ID] = b
-		list.WriteString(describe(b))
+		list.WriteString(strings.TrimSuffix(describe(b), "\n") + factsNote(st, b.ID) + "\n")
 	}
 	var raw struct {
 		Picks []struct {

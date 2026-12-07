@@ -1152,3 +1152,36 @@ CREATE TABLE IF NOT EXISTS device_wrong (
     book_id INTEGER NOT NULL,
     PRIMARY KEY (user_id, key, book_id)
 );
+-- The smart library: what NovelCheck learned reading a book once (package facts), kept so nothing is read again.
+-- book_facts.words and grade are measured without AI; done_at 0 means the parts aren't all read yet.
+CREATE TABLE IF NOT EXISTS book_facts (
+    book_id   INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    words     INTEGER NOT NULL DEFAULT 0,
+    grade     REAL NOT NULL DEFAULT 0,
+    parts     INTEGER NOT NULL DEFAULT 0,
+    done_at   INTEGER NOT NULL DEFAULT 0,
+    model     TEXT NOT NULL DEFAULT '',
+    error     TEXT NOT NULL DEFAULT '',
+    questions TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS book_parts (
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    idx     INTEGER NOT NULL,
+    words   INTEGER NOT NULL,
+    from_pct REAL NOT NULL,
+    to_pct   REAL NOT NULL,
+    label   TEXT NOT NULL DEFAULT '',
+    recap   TEXT NOT NULL DEFAULT '',
+    people  TEXT NOT NULL DEFAULT '[]',
+    themes  TEXT NOT NULL DEFAULT '',   -- "christmas,winter"
+    heavy   TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (book_id, idx)
+);
+-- How much of each read book each theme is part of (worked out from book_parts when the book is finished).
+CREATE TABLE IF NOT EXISTS book_themes (
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    theme   TEXT NOT NULL,
+    share   REAL NOT NULL,
+    PRIMARY KEY (book_id, theme)
+);
+CREATE INDEX IF NOT EXISTS idx_book_themes ON book_themes(theme, share);

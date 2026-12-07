@@ -169,6 +169,7 @@ func main() {
 		go srv.HotLoop(ctx)           // the pages people use are kept worked out in memory
 		go srv.GoalReminderLoop(ctx)  // the evening nudge for a daily reading goal not yet met
 		go srv.SeriesNewsLoop(ctx)    // the next book of a series someone is reading, when the library lacks it
+		go srv.SmartReadLoop(ctx)     // reads books once for the smart library (when an admin turns it on)
 		go srv.AutopilotLoop(ctx)     // the sure Hardcover fixes written into Calibre, when an admin turned Autopilot on
 		go srv.IdentifyLoop(ctx)      // unsure books named from their own first pages; unsure duplicates settled
 		go srv.CoverLoop(ctx)         // a real cover for books Calibre has none for, once a day

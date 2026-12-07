@@ -101,7 +101,7 @@ func (s *Store) SetSquareMeaning(id int64, pos int, meaning string) error {
 // DeepReadIDs are the books NovelCheck read in full (a finished Deep Scan).
 func (s *Store) DeepReadIDs() map[int64]bool {
 	var ids []int64
-	_ = s.DB.Select(&ids, `SELECT DISTINCT book_id FROM deep_reads WHERE status = 'done'`)
+	_ = s.DB.Select(&ids, `SELECT book_id FROM deep_reads WHERE status = 'done' UNION SELECT book_id FROM book_facts WHERE done_at > 0`)
 	out := make(map[int64]bool, len(ids))
 	for _, id := range ids {
 		out[id] = true
