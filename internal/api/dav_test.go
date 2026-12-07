@@ -128,6 +128,14 @@ func TestKOReaderStatisticsFolder(t *testing.T) {
 		t.Fatalf("koreader books: %v", books)
 	}
 
+	// The page turns become sittings for the reading log, linked to the library book.
+	var sittings, linked int
+	_ = st.DB.Get(&sittings, `SELECT COUNT(*) FROM reading_sessions WHERE source = 'koreader'`)
+	_ = st.DB.Get(&linked, `SELECT COUNT(*) FROM reading_sessions WHERE source = 'koreader' AND title = 'Dune' AND book_id IS NOT NULL`)
+	if sittings != 2 || linked != 1 {
+		t.Fatalf("reading log sittings: %d, Dune linked: %d", sittings, linked)
+	}
+
 	// The page turns arrive by the hour for the Reading stats page.
 	_, statsOut := admin.do("GET", "/api/me/reading-stats", nil, false)
 	statHours, _ := statsOut["hours"].([]any)

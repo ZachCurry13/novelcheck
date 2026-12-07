@@ -1037,3 +1037,33 @@ CREATE TABLE IF NOT EXISTS book_identity (
     isbn    TEXT NOT NULL DEFAULT '', -- the ISBN printed on its copyright page (or in its package), when valid
     at      INTEGER NOT NULL DEFAULT 0
 );
+-- Reading sessions for the reading log: measured ones (KOReader's page turns, NovelCheck's reader) with real
+-- minutes and pages. KOReader's rows are replaced whenever its statistics file arrives; the reader's are keyed by
+-- the id the browser gave the session.
+CREATE TABLE IF NOT EXISTS reading_sessions (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source     TEXT NOT NULL,                -- 'koreader' or 'app'
+    sid        TEXT NOT NULL,                -- the session's own key within its source
+    book_id    INTEGER REFERENCES books(id) ON DELETE SET NULL,
+    title      TEXT NOT NULL DEFAULT '',
+    authors    TEXT NOT NULL DEFAULT '',
+    device     TEXT NOT NULL DEFAULT '',
+    started_at INTEGER NOT NULL,             -- Unix seconds
+    ended_at   INTEGER NOT NULL,
+    seconds    INTEGER NOT NULL DEFAULT 0,   -- time actually reading
+    pages      INTEGER NOT NULL DEFAULT 0,   -- pages turned (the reader's own pages)
+    from_pct   REAL NOT NULL DEFAULT 0,      -- 0..1
+    to_pct     REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, source, sid)
+);
+CREATE INDEX IF NOT EXISTS idx_reading_sessions_time ON reading_sessions(user_id, ended_at);
+-- Every place a reader synced (KOReader-style progress sync), so reading on a device that sends only its place
+-- (an Xteink, the Kindle app) can be shown as an estimated session.
+CREATE TABLE IF NOT EXISTS reading_marks (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    device  TEXT NOT NULL DEFAULT '',
+    pct     REAL NOT NULL,
+    at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reading_marks ON reading_marks(user_id, book_id, at);

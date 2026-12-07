@@ -109,6 +109,7 @@ func (s *Server) handleKosyncPut(w http.ResponseWriter, r *http.Request) {
 	}
 	if book > 0 && p.Percentage > 0 {
 		_, _ = s.Store.SyncReading(u.ID, book, p.Percentage >= store.FinishedAt)
+		s.Store.AddReadingMark(u.ID, store.ReadingMark{BookID: book, Device: p.Device, Pct: min(p.Percentage, 1), At: p.Timestamp}) // the reading log's estimates
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"document": p.Document, "timestamp": p.Timestamp})
 }

@@ -97,6 +97,8 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Get("/books/{id}/download", s.handleDownload)
 	r.Get("/books/{id}/position", s.handleReaderPosition)
 	r.Put("/books/{id}/position", s.handleReaderPosition)
+	r.Get("/me/reading-log", s.handleReadingLog)
+	r.Post("/me/reading-sessions", s.handleAppSession)
 	r.Get("/books/{id}/bookmarks", s.handleBookmarks)
 	r.Get("/books/{id}/hardcover", s.handleHCMore)
 	r.Get("/books/{id}/highlights", s.handleBookHighlights)

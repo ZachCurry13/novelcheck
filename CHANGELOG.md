@@ -6,6 +6,11 @@ becomes the release notes for that version and is shown in the app under
 
 ## [2.1.74]
 
+### 📒 Reading log
+- **Stats → Reading log** shows one day at a time, like a trip log: each sitting with a book, when it started, how long, the pages, how far the book moved, and on which device, with the day's totals and your time per page.
+- **Measured** sittings come from KOReader's page turns (from the statistics it already sends; no plugin update needed) and from NovelCheck's own reader, which now times your reading.
+- **Estimated** sittings come from readers that only sync where you are (an Xteink, the Kindle app): the time is worked out from your pace in that book, and left out when there is no pace yet. NovelCheck now keeps each synced place for this, so estimates start from this version on. Estimated time is never sent to Hardcover.
+
 ### 📖 Reading progress from readers that match books by file name
 - Readers such as CrossPoint on the Xteink name a book by its file name when they sync your place (their default setting). NovelCheck now remembers the names it gave each downloaded book, so that progress moves the book along your Nightstand, and on to Hardcover if you send progress there. Before, only KOReader's own way of naming books was recognized.
 

@@ -189,6 +189,7 @@ func (s *Server) importKOStats(userID int64) {
 		log.Printf("koreader statistics for user %d: %v", userID, err)
 	}
 	s.resolveUnmatched(userID)
+	s.saveKOSessions(userID, path)
 	if hours, err := kosync.ReadHours(path); err != nil {
 		log.Printf("koreader reading hours for user %d: %v", userID, err)
 	} else {

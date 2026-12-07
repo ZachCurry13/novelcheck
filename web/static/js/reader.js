@@ -10,6 +10,7 @@ import { readerSettings, applySettings, openContents, openSettings, closePanel }
 import { bindBars } from "./readerbars.js";
 import { startRecording, note as record } from "./debugrec.js";
 import { savePosition, pendingPosition, flushPositions } from "./offline.js";
+import { sessionTurn } from "./readsession.js";
 
 startRecording(); // the reader's errors reach the bug report like the app's
 
@@ -124,6 +125,7 @@ function onRelocate({ detail }) {
   paintStatus();
   moved(detail);
   save(detail.cfi, status.fraction, readerXPointer(detail));
+  sessionTurn(Number(id), status.fraction); // the reading log
 }
 
 async function start() {
