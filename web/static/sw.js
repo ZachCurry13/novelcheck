@@ -1,7 +1,7 @@
 // NovelCheck service worker: caches the app shell for offline launch and
 // home-screen installs. API responses are not cached, except the few a reader
 // needs offline (MINE, below), which are cleared on sign-out and profile switch.
-const CACHE = "novelcheck-shell-v290";
+const CACHE = "novelcheck-shell-v291";
 const MINE = "novelcheck-mine";
 const SHELL = [
   "/",
@@ -231,6 +231,7 @@ const SHELL = [
   "/js/devlink.js",
   "/js/readinglog.js",
   "/js/readsession.js",
+  "/js/gifts.js",
   "/js/buglinkcard.js",
   "/js/devsettings.js",
   "/js/dialogback.js",

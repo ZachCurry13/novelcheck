@@ -40,7 +40,7 @@ export async function renderWishlist(view, state) {
     };
     view.innerHTML = `
       ${discoverTabsHTML("wishlist", state.user)}
-      <h1 class="mb-1 page-title">Wishlist</h1>
+      <div class="mb-1 flex items-baseline justify-between gap-2"><h1 class="page-title">Wishlist</h1>${state.user.role === "friend" ? "" : `<a href="#/gifts" class="btn-ghost px-3 py-1 text-sm">🎁 Gift lists ›</a>`}</div>
       <p class="mb-4 text-sm text-slate-400">${data.manager
         ? "Books the family would like to get. <b>Approve & Track</b> the ones you'll buy; they're marked as got by themselves once they show up in your library."
         : "Books you'd like to get. A parent decides; you'll see here when they're on the way."}

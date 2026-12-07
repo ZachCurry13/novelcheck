@@ -1067,3 +1067,16 @@ CREATE TABLE IF NOT EXISTS reading_marks (
     at      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_reading_marks ON reading_marks(user_id, book_id, at);
+-- Gift lists: books a family member would like as a present. Others can mark "I'll buy this"; the person the gift is
+-- for never sees who (or whether anyone) is buying.
+CREATE TABLE IF NOT EXISTS gift_ideas (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    for_user   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id    INTEGER REFERENCES books(id) ON DELETE SET NULL,
+    title      TEXT NOT NULL,
+    author     TEXT NOT NULL DEFAULT '',
+    note       TEXT NOT NULL DEFAULT '',
+    buyer      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gift_ideas_for ON gift_ideas(for_user);
