@@ -1,24 +1,33 @@
-// A book's page: the highlights and notes you made in it on your e-reader (the KOReader plugin and the Kindle app send
-// them; api/plugin_highlights.go) and the words looked up in Amazon's reader (the Kindle app). Folded away, since a quote can give the story away; nothing shows when there are none.
+// All highlights: every passage marked and note written in KOReader, across books, newest first, with a search box.
 import { get } from "./api.js";
 import { esc } from "./ui.js";
-import { copyText } from "./copy.js";
 
-export async function renderHighlights(host, b) {
-  if (!host) return;
-  const r = await get(`/api/books/${b.id}/highlights`).catch(() => null);
-  const list = r?.highlights || [], words = r?.words || [];
-  if ((!list.length && !words.length) || !host.isConnected) return;
-  host.innerHTML = (list.length ? `<details class="rounded-lg bg-slate-800/60 p-3 text-sm"><summary class="cursor-pointer font-semibold text-slate-200">My highlights <span class="font-normal text-slate-400">(${list.length})</span></summary>
-    <ul class="mt-3 space-y-3">${list.map((h) => `<li class="border-l-2 border-slate-600 pl-3">
-      ${h.text ? `<p class="text-slate-200">“${esc(h.text)}”</p>` : ""}
-      ${h.note ? `<p class="mt-1 text-slate-300"><span class="text-slate-400">Note:</span> ${esc(h.note)}</p>` : ""}
-      <p class="mt-1 text-xs text-slate-500">${[h.chapter, h.page ? `page ${h.page}` : "", h.taken_at ? h.taken_at.slice(0, 10) : ""].filter(Boolean).map(esc).join(" · ")}</p></li>`).join("")}</ul>
-    <button type="button" data-copy-hl class="btn-secondary mt-3 py-1 text-sm">Copy all</button>
-    <p class="mt-2 text-xs text-slate-500">Sent from your e-reader. To remove one, delete it on the e-reader.</p></details>` : "")
-    + (words.length ? `<details class="mt-2 rounded-lg bg-slate-800/60 p-3 text-sm"><summary class="cursor-pointer font-semibold text-slate-200">Words I looked up <span class="font-normal text-slate-400">(${words.length})</span></summary>
-    <ul class="mt-3 space-y-2">${words.map((w) => `<li><b class="text-slate-200">${esc(w.word)}</b>${w.usage ? `<span class="text-slate-400">: “${esc(w.usage)}”</span>` : ""}</li>`).join("")}</ul>
-    <p class="mt-2 text-xs text-slate-500">From the Kindle's dictionary lookups (the Kindle app sends them).</p></details>` : "");
-  const copy = host.querySelector("[data-copy-hl]");
-  if (copy) copy.onclick = () => copyText(list.map((h) => [h.text && `“${h.text}”`, h.note && `Note: ${h.note}`].filter(Boolean).join("\n")).join("\n\n"));
+function listHTML(items) {
+  if (!items.length) return `<p class="text-sm text-slate-400">No highlights found. Highlights made in KOReader arrive with the NovelCheck plugin's sync.</p>`;
+  let last = 0;
+  return items.map((h) => {
+    const head = h.book_id !== last ? `<h2 class="mt-4 font-semibold"><a href="#/library?book=${h.book_id}">${esc(h.title)}</a> <span class="text-sm font-normal text-slate-400">${esc(h.author)}</span></h2>` : "";
+    last = h.book_id;
+    return `${head}<blockquote class="card mt-2 space-y-1 p-3">${h.text ? `<p>${esc(h.text)}</p>` : ""}
+      ${h.note ? `<p class="text-sm text-slate-400">Note: ${esc(h.note)}</p>` : ""}
+      <p class="text-xs text-slate-400">${[h.chapter, h.page && `page ${h.page}`, h.taken_at && h.taken_at.slice(0, 10)].filter(Boolean).map(esc).join(" · ")}</p></blockquote>`;
+  }).join("");
+}
+
+export async function renderHighlights(view) {
+  view.innerHTML = `<h1 class="mb-1 page-title">Highlights</h1>
+    <input id="hl-q" class="input mb-2" placeholder="Search highlights, notes, titles…" aria-label="Search highlights">
+    <div id="hl-list"><p class="text-slate-400">Loading…</p></div>`;
+  const box = view.querySelector("#hl-list");
+  let timer = 0;
+  const load = async (q = "") => {
+    const d = await get(`/api/me/highlights?q=${encodeURIComponent(q)}`).catch(() => null);
+    if (!view.isConnected) return;
+    box.innerHTML = d ? listHTML(d.highlights) : `<p class="text-slate-400">Couldn't load your highlights just now.</p>`;
+  };
+  view.querySelector("#hl-q").addEventListener("input", (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => load(e.target.value.trim()), 300);
+  });
+  await load();
 }

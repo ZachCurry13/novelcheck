@@ -8,6 +8,7 @@ import { renderReadingLog } from "./readinglog.js";
 import { renderGifts } from "./gifts.js";
 import { renderChallenges } from "./challenges.js";
 import { renderChallengeBoard } from "./challengeboard.js";
+import { renderHighlights } from "./highlights.js";
 import { renderCheck } from "./check.js";
 import { renderQueue } from "./queue.js";
 import { renderImport } from "./scanner.js";
@@ -76,6 +77,7 @@ const routes = {
   gifts: renderGifts,
   challenges: renderChallenges,
   challenge: renderChallengeBoard,
+  highlights: renderHighlights,
   kindle: renderKindle,
   home: renderHome,
   health: renderHealth,
@@ -93,7 +95,7 @@ const friendRoutes = new Set(["library", "discover", "events", "queue", "check",
 const ROUTE_AREA = { system: "system", usage: "system", deletions: "calibre", deepscan: "deep", health: "system" };
 const moduleRoutes = { queue: "queue", import: "import", shelf: "import" }; // pages an admin can turn off
 // Pages without a menu item of their own light up the one they belong to.
-const NAV_OF = { challenges: "stats", challenge: "stats", gifts: "discover", readinglog: "stats", health: "home", accuracy: "home", wrapped: "stats", series: "collections", wishlist: "discover", free: "discover", events: "discover", import: "settings", shelf: "settings", deepscan: "admin", usage: "admin", system: "admin",
+const NAV_OF = { highlights: "stats", challenges: "stats", challenge: "stats", gifts: "discover", readinglog: "stats", health: "home", accuracy: "home", wrapped: "stats", series: "collections", wishlist: "discover", free: "discover", events: "discover", import: "settings", shelf: "settings", deepscan: "admin", usage: "admin", system: "admin",
   duplicates: "admin", deletions: "admin" };
 
 function showOnly(id) {

@@ -126,3 +126,12 @@ func (s *Server) handleReadingLog(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt < out[j].StartedAt })
 	writeJSON(w, http.StatusOK, map[string]any{"sessions": out})
 }
+
+// handleAllHighlights: GET /api/me/highlights?q= every highlight and note the person made, newest first.
+func (s *Server) handleAllHighlights(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query().Get("q")
+	if len(q) > 100 {
+		q = q[:100]
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"highlights": s.Store.AllHighlights(auth.UserFrom(r).ID, q, 500)})
+}

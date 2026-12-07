@@ -30,7 +30,7 @@ const PERIODS = { week: "Week", month: "Month", year: "Year", all: "All time" };
 export async function renderStats(view, state, source = {}) {
   const other = Boolean(source.url);
   const back = () => (source.back ? `<a href="${esc(source.back)}" class="btn-ghost mb-2 inline-flex px-3 py-1">‹ Readers</a>` : "");
-  const heading = () => `<div class="mb-2 flex items-baseline justify-between gap-2"><h1 class="text-[1.375rem] leading-7">Reading stats</h1>${other ? "" : `<span class="flex gap-1"><a href="#/challenges" class="btn-ghost px-3 py-1 text-sm">Challenges ›</a><a href="#/readinglog" class="btn-ghost px-3 py-1 text-sm">Reading log ›</a></span>`}</div>`;
+  const heading = () => `<div class="mb-2 flex items-baseline justify-between gap-2"><h1 class="text-[1.375rem] leading-7">Reading stats</h1>${other ? "" : `<span class="flex flex-wrap justify-end gap-1"><a href="#/highlights" class="btn-ghost px-3 py-1 text-sm">Highlights ›</a><a href="#/challenges" class="btn-ghost px-3 py-1 text-sm">Challenges ›</a><a href="#/readinglog" class="btn-ghost px-3 py-1 text-sm">Reading log ›</a></span>`}</div>`;
   view.innerHTML = `${heading()}<p class="text-slate-400">Loading…</p>`;
   const data = await get(source.url || "/api/me/reading-stats").catch(() => null);
   if (!data) {
