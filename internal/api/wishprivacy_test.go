@@ -252,3 +252,30 @@ func TestFreeOptions(t *testing.T) {
 		t.Fatalf("books per half hour 0 was accepted: %d", res.StatusCode)
 	}
 }
+
+// A free book the Calibre library already has isn't offered (adding it would only say it's already there); one the
+// family has only as an audiobook still is.
+func TestFreeBrowseLeavesOutOwnedBooks(t *testing.T) {
+	gut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[{"id":84,"title":"Frankenstein","authors":[{"name":"Shelley, Mary"}],"formats":{"application/epub+zip":"u"}},
+			{"id":345,"title":"Dracula","authors":[{"name":"Stoker, Bram"}],"formats":{"application/epub+zip":"u"}},
+			{"id":1342,"title":"Pride and Prejudice","authors":[{"name":"Austen, Jane"}],"formats":{"application/epub+zip":"u"}}]}`))
+	}))
+	defer gut.Close()
+	srv, st := setupWith(t, func(s *api.Server) { s.Free.Base = gut.URL; s.Free.CoverBase = gut.URL })
+	admin := login(t, srv, "admin", "adminpass1")
+	cal, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	frank, _ := st.UpsertBook("Frankenstein", "Mary Shelley", "", "")
+	_ = st.AddCopy(cal, frank, "/c/frankenstein.epub", "epub", "1")
+	abs, _ := st.EnsureCatalog("Audiobookshelf", "custom")
+	drac, _ := st.UpsertBook("Dracula", "Bram Stoker", "", "")
+	_ = st.AddCopy(abs, drac, "abs:li_1", "audio", "li_1")
+	_, d := admin.do("GET", "/api/free/browse?topic=Classics", nil, false)
+	var titles []string
+	for _, it := range d["items"].([]any) {
+		titles = append(titles, it.(map[string]any)["title"].(string))
+	}
+	if strings.Join(titles, ",") != "Dracula,Pride and Prejudice" {
+		t.Fatalf("Frankenstein is in Calibre already: %v", titles)
+	}
+}

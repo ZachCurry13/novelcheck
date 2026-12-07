@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.77]
+
+### 🆓 Free books leave out what you have
+- **Discover → Free books** no longer shows a free book the library already has as an e-book (tapping it only said it was already there). A book you have only as an audiobook or on paper is still offered.
+
 ## [2.1.76]
 
 ### 📱 Kindle page: "Wrong book?"

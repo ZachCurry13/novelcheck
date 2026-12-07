@@ -136,7 +136,29 @@ func (s *Server) handleFreeBrowse(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadGateway, "the free library isn't answering: try again in a minute")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": p.Items, "more": p.More, "can_add": mayAddFree(auth.UserFrom(r))})
+	items := p.Items[:0]
+	for _, it := range p.Items {
+		if !s.inCalibre(it.Title, it.Author) { // already in the library: nothing to add, so not offered
+			items = append(items, it)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "more": p.More, "can_add": mayAddFree(auth.UserFrom(r))})
+}
+
+// inCalibre says whether the Calibre library already has this book (an audiobook or paper copy alone doesn't count:
+// the free e-book can still be added).
+func (s *Server) inCalibre(title, author string) bool {
+	id := s.Store.MatchBook(title, author)
+	if id == 0 {
+		return false
+	}
+	copies, _ := s.Store.BookCopies(id)
+	for _, c := range copies {
+		if c.Source == "calibre" {
+			return true
+		}
+	}
+	return false
 }
 
 // handleFreeCover: GET /api/free/cover/{id} is the cover of a free book (Gutenberg's own picture, passed on; kept a week by the browser).
