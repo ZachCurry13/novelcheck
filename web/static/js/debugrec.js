@@ -102,6 +102,7 @@ export function startRecording() {
   window.addEventListener("hashchange", () => note("page", location.hash));
   window.addEventListener("error", (e) => {
     if (e.target && e.target !== window) { // a script, style or picture that could not be loaded (not a thrown error)
+      if (/\/api\/books\/\d+\/cover/.test(e.target.getAttribute?.("src") || "")) return; // a book with no cover: covers.js shows a stand-in, nothing broke
       note("error", `could not load ${(e.target.src || e.target.href || e.target.tagName || "").toString().split("/").slice(-2).join("/")}`);
       return;
     }

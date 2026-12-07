@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.76]
+
+### 🐞 Fewer false bug reports
+- A book without a cover picture no longer counts as an error in the app's bug recorder (the app already shows a plain stand-in), so it doesn't send bug reports by itself for it.
+
 ## [2.1.75]
 
 ### 🎁 Gift lists
