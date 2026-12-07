@@ -1137,3 +1137,8 @@ CREATE TABLE IF NOT EXISTS series_alerts (
     at      INTEGER NOT NULL,
     PRIMARY KEY (user_id, series, title)
 );
+-- When a wish was last found ready to borrow at a Libby library (so the notice isn't repeated for two weeks).
+CREATE TABLE IF NOT EXISTS libby_wish_alerts (
+    wish_id INTEGER PRIMARY KEY REFERENCES wishlist(id) ON DELETE CASCADE,
+    at      INTEGER NOT NULL
+);

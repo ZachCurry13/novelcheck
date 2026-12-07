@@ -69,6 +69,9 @@ func (s *Server) LibbyScanLoop(ctx context.Context) {
 		wait = 6 * time.Hour
 		for _, id := range s.Store.UsersWithLibby() {
 			s.scanLibbyAudio(ctx, id, libbyScanBatch, 500*time.Millisecond)
+			if s.Push != nil {
+				s.libbyWishes(ctx, id, time.Now(), s.Libby.CheckMedia, s.Push.ToUser)
+			}
 		}
 	}
 }
