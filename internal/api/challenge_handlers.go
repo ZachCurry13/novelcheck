@@ -42,13 +42,14 @@ func (s *Server) handleChallenges(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCreateChallenge(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Name    string   `json:"name"`
-		Kind    string   `json:"kind"`
-		Goal    int      `json:"goal"`
-		Unit    string   `json:"unit"`
-		Starts  string   `json:"starts"`
-		Ends    string   `json:"ends"`
-		Squares []string `json:"squares"`
+		Name     string   `json:"name"`
+		Kind     string   `json:"kind"`
+		Goal     int      `json:"goal"`
+		Unit     string   `json:"unit"`
+		Starts   string   `json:"starts"`
+		Ends     string   `json:"ends"`
+		Squares  []string `json:"squares"`
+		Verified *bool    `json:"verified"` // story squares take only books NovelCheck read (the default)
 	}
 	if !readJSON(w, r, &b, 32<<10) {
 		return
@@ -60,7 +61,7 @@ func (s *Server) handleCreateChallenge(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "give the challenge a name and its first and last day")
 		return
 	}
-	c := store.Challenge{Name: b.Name, Kind: b.Kind, Goal: b.Goal, Unit: b.Unit, Starts: b.Starts, Ends: b.Ends}
+	c := store.Challenge{Name: b.Name, Kind: b.Kind, Goal: b.Goal, Unit: b.Unit, Starts: b.Starts, Ends: b.Ends, Verified: b.Verified == nil || *b.Verified}
 	var squares []store.ChallengeSquare
 	switch b.Kind {
 	case "goal":
@@ -88,6 +89,7 @@ func (s *Server) handleCreateChallenge(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
+	go s.writeMeanings(id, squares) // what each square means, in one sentence (the maker can change it)
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
 }
 
@@ -134,24 +136,30 @@ func (s *Server) handleDeleteChallenge(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleSquareRule: PUT /api/challenges/{id}/squares/{pos} {"rule"}.
+// handleSquareRule: PUT /api/challenges/{id}/squares/{pos} {"rule"} or {"meaning"}.
 func (s *Server) handleSquareRule(w http.ResponseWriter, r *http.Request) {
 	c, mine, ok := s.challengeFor(w, r)
 	if !ok {
 		return
 	}
 	var b struct {
-		Rule string `json:"rule"`
+		Rule    string  `json:"rule"`
+		Meaning *string `json:"meaning"`
 	}
-	if !readJSON(w, r, &b, 1<<10) {
+	if !readJSON(w, r, &b, 2<<10) {
 		return
 	}
 	pos, err := strconv.Atoi(chi.URLParam(r, "pos"))
-	if !mine || err != nil || !challenge.Known(b.Rule) {
+	if !mine || err != nil || (b.Meaning == nil && !challenge.Known(b.Rule)) || (b.Meaning != nil && len(*b.Meaning) > 300) {
 		writeErr(w, http.StatusBadRequest, "pick one of the ways to match books (only the maker or a parent can change it)")
 		return
 	}
-	if err := s.Store.SetSquare(c.ID, pos, b.Rule, nil); err != nil {
+	if b.Meaning != nil {
+		err = s.Store.SetSquareMeaning(c.ID, pos, *b.Meaning)
+	} else {
+		err = s.Store.SetSquare(c.ID, pos, b.Rule, nil)
+	}
+	if err != nil {
 		writeErr(w, http.StatusNotFound, "no such square")
 		return
 	}

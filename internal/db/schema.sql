@@ -1089,6 +1089,7 @@ CREATE TABLE IF NOT EXISTS challenges (
     kind       TEXT NOT NULL DEFAULT 'board' CHECK (kind IN ('board', 'goal')),
     goal       INTEGER NOT NULL DEFAULT 0,
     unit       TEXT NOT NULL DEFAULT 'books' CHECK (unit IN ('books', 'hours')),
+    verified   INTEGER NOT NULL DEFAULT 1,   -- 1: story squares take only books NovelCheck read, with a passage as proof
     starts     TEXT NOT NULL,                -- YYYY-MM-DD
     ends       TEXT NOT NULL,                -- YYYY-MM-DD, the last day
     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -1099,6 +1100,7 @@ CREATE TABLE IF NOT EXISTS challenge_squares (
     pos          INTEGER NOT NULL,
     prompt       TEXT NOT NULL,
     rule         TEXT NOT NULL DEFAULT 'pick',
+    meaning      TEXT NOT NULL DEFAULT '',   -- what counts, in one plain sentence (the AI's, or the maker's)
     picks        TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (challenge_id, pos)
 );

@@ -97,7 +97,10 @@ export function within(m, from, to = Infinity) {
   // months counts as finished only in the month it ended.
   const finishedList = finishes(m).filter((d) => d.ms >= from && d.ms < to);
   const elsewhere = finishedList.filter((d) => m.books[d.book]?.elsewhere);
-  return { sec, pages, books, finished: finishedList.length, finishedList, elsewhere, days: byDay(rows).size, rows };
+  // Books finished outside KOReader (Hardcover, an imported list, the Kindle's own reader) have no timed pages: their
+  // page count counts instead, so a month read on a plain Kindle doesn't say 0 pages.
+  const pagesElsewhere = elsewhere.reduce((a, d) => a + (m.books[d.book]?.pages || 0), 0);
+  return { sec, pages, pagesElsewhere, books, finished: finishedList.length, finishedList, elsewhere, days: byDay(rows).size, rows };
 }
 
 export function byHourOfDay(rows) {

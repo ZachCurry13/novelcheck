@@ -90,7 +90,7 @@ func (s *Service) MakeIdeas(ctx context.Context) error {
 		if name == "" || strings.TrimSpace(idea.Theme) == "" {
 			continue
 		}
-		picks, err := Fill(ctx, s.Store, idea.Theme, nil)
+		picks, err := Fill(ctx, s.Store, idea.Theme, nil, false)
 		if err != nil {
 			return err
 		}

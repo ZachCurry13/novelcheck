@@ -86,6 +86,7 @@ type collectionBody struct {
 	Season      string           `json:"season"` // built for a seasonal shelf
 	IDs         []int64          `json:"ids"`    // books to put in it
 	Reasons     map[int64]string `json:"reasons"`
+	OnlyRead    bool             `json:"only_read"` // the AI fills it only with books NovelCheck read in full
 }
 
 // valid checks a collection's name and icon.
@@ -120,7 +121,7 @@ func (s *Server) handleCreateCollection(w http.ResponseWriter, r *http.Request) 
 		kind = "ai"
 	}
 	id, err := s.Store.CreateCollection(store.NewCollection{Name: body.Name, Icon: body.Icon, Description: body.Description,
-		Kind: kind, Theme: strings.TrimSpace(body.Theme), Season: body.Season, By: auth.UserFrom(r).Username})
+		Kind: kind, Theme: strings.TrimSpace(body.Theme), Season: body.Season, OnlyRead: body.OnlyRead, By: auth.UserFrom(r).Username})
 	if err == nil {
 		_, err = s.Store.AddToCollection(id, body.IDs, body.Reasons)
 	}
@@ -212,6 +213,7 @@ func (s *Server) handleStartFill(w http.ResponseWriter, r *http.Request) {
 		Theme        string `json:"theme"`
 		CollectionID int64  `json:"collection_id"`
 		Season       string `json:"season"` // building a seasonal shelf
+		OnlyRead     bool   `json:"only_read"`
 	}
 	if !readJSON(w, r, &body, 8<<10) {
 		return
@@ -225,7 +227,7 @@ func (s *Server) handleStartFill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	exclude := s.fillExclude(body.CollectionID, body.Season)
-	writeJSON(w, http.StatusAccepted, map[string]string{"job": s.Collections.Start(body.Theme, exclude)})
+	writeJSON(w, http.StatusAccepted, map[string]string{"job": s.Collections.Start(body.Theme, exclude, body.OnlyRead)})
 }
 
 func (s *Server) handleFillJob(w http.ResponseWriter, r *http.Request) {

@@ -13,6 +13,7 @@ type Challenge struct {
 	Kind      string            `db:"kind" json:"kind"`
 	Goal      int               `db:"goal" json:"goal"`
 	Unit      string            `db:"unit" json:"unit"`
+	Verified  bool              `db:"verified" json:"verified"`
 	Starts    string            `db:"starts" json:"starts"`
 	Ends      string            `db:"ends" json:"ends"`
 	CreatedBy *int64            `db:"created_by" json:"created_by"`
@@ -21,10 +22,11 @@ type Challenge struct {
 
 // ChallengeSquare is one square of a board.
 type ChallengeSquare struct {
-	Pos    int    `db:"pos" json:"pos"`
-	Prompt string `db:"prompt" json:"prompt"`
-	Rule   string `db:"rule" json:"rule"`
-	Picks  string `db:"picks" json:"-"` // the AI's finds, JSON
+	Pos     int    `db:"pos" json:"pos"`
+	Prompt  string `db:"prompt" json:"prompt"`
+	Rule    string `db:"rule" json:"rule"`
+	Meaning string `db:"meaning" json:"meaning"`
+	Picks   string `db:"picks" json:"-"` // the AI's finds, JSON
 }
 
 // ErrChallenge means the challenge or square isn't there.
@@ -37,14 +39,14 @@ func (s *Store) CreateChallenge(c Challenge, squares []ChallengeSquare, by int64
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO challenges (name, kind, goal, unit, starts, ends, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(c.Name), c.Kind, c.Goal, c.Unit, c.Starts, c.Ends, by, time.Now().Unix())
+	res, err := tx.Exec(`INSERT INTO challenges (name, kind, goal, unit, verified, starts, ends, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		strings.TrimSpace(c.Name), c.Kind, c.Goal, c.Unit, c.Verified, c.Starts, c.Ends, by, time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
 	id, _ := res.LastInsertId()
 	for i, q := range squares {
-		if _, err := tx.Exec(`INSERT INTO challenge_squares (challenge_id, pos, prompt, rule) VALUES (?, ?, ?, ?)`, id, i, q.Prompt, q.Rule); err != nil {
+		if _, err := tx.Exec(`INSERT INTO challenge_squares (challenge_id, pos, prompt, rule, meaning) VALUES (?, ?, ?, ?, ?)`, id, i, q.Prompt, q.Rule, q.Meaning); err != nil {
 			return 0, err
 		}
 	}
@@ -54,17 +56,17 @@ func (s *Store) CreateChallenge(c Challenge, squares []ChallengeSquare, by int64
 // Challenges lists every challenge, newest first (without squares).
 func (s *Store) Challenges() ([]Challenge, error) {
 	out := []Challenge{}
-	err := s.DB.Select(&out, `SELECT id, name, kind, goal, unit, starts, ends, created_by FROM challenges ORDER BY ends DESC, id DESC`)
+	err := s.DB.Select(&out, `SELECT id, name, kind, goal, unit, verified, starts, ends, created_by FROM challenges ORDER BY ends DESC, id DESC`)
 	return out, err
 }
 
 // ChallengeByID is one challenge with its squares.
 func (s *Store) ChallengeByID(id int64) (*Challenge, error) {
 	var c Challenge
-	if err := s.DB.Get(&c, `SELECT id, name, kind, goal, unit, starts, ends, created_by FROM challenges WHERE id = ?`, id); err != nil {
+	if err := s.DB.Get(&c, `SELECT id, name, kind, goal, unit, verified, starts, ends, created_by FROM challenges WHERE id = ?`, id); err != nil {
 		return nil, ErrChallenge
 	}
-	err := s.DB.Select(&c.Squares, `SELECT pos, prompt, rule, picks FROM challenge_squares WHERE challenge_id = ? ORDER BY pos`, id)
+	err := s.DB.Select(&c.Squares, `SELECT pos, prompt, rule, meaning, picks FROM challenge_squares WHERE challenge_id = ? ORDER BY pos`, id)
 	return &c, err
 }
 
@@ -88,6 +90,23 @@ func (s *Store) SetSquare(id int64, pos int, rule string, picks *string) error {
 		return ErrChallenge
 	}
 	return nil
+}
+
+// SetSquareMeaning changes what a square means (what counts for it).
+func (s *Store) SetSquareMeaning(id int64, pos int, meaning string) error {
+	_, err := s.DB.Exec(`UPDATE challenge_squares SET meaning = ? WHERE challenge_id = ? AND pos = ?`, strings.TrimSpace(meaning), id, pos)
+	return err
+}
+
+// DeepReadIDs are the books NovelCheck read in full (a finished Deep Scan).
+func (s *Store) DeepReadIDs() map[int64]bool {
+	var ids []int64
+	_ = s.DB.Select(&ids, `SELECT DISTINCT book_id FROM deep_reads WHERE status = 'done'`)
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
 }
 
 // MarkSquare puts a book in one of someone's squares (bookID 0 empties it).

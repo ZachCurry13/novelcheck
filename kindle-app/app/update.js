@@ -71,22 +71,25 @@ function update(v, btn) {
   // from GitHub: the release's own address, no sign-in; from the server: the account's sign-in
   var from = v.from === "github" ? "-o " + src + "/$f.new " + sh(v.base + v.prefix) + "\"$f\""
     : "-H " + sh("x-auth-user: " + NC.user) + " -H " + sh("x-auth-key: " + NC.key) + " -o " + src + "/$f.new " + sh(NC.server + "/kosync/plugin/kindle-app/") + "\"$f\"";
-  var cmd = "rm -f " + out + "; ok=1; for f in " + list + "; do curl -sfL " + from + " || ok=0; done; " +
+  // a download that fails names its file in the answer, so the log can say what went wrong
+  var cmd = "rm -f " + out + "; ok=1; for f in " + list + "; do curl -sfL --max-time 60 " + from + " || { ok=0; echo \"nofile $f\" >> " + out + "; }; done; " +
     "if [ $ok = 1 ]; then for f in " + list + "; do mv " + src + "/$f.new " + src + "/$f; cp " + src + "/$f " + dst + "/$f; done; " +
     "sed -i 's/\"version\":\"[^\"]*\"/\"version\":\"" + v.version + "\"/' " + src + "/config.js " + dst + "/config.js; echo ok > " + out +
-    "; else rm -f " + src + "/*.new; echo failed > " + out + "; fi; echo END >> " + out;
+    "; else rm -f " + src + "/*.new; echo failed >> " + out + "; fi; echo END >> " + out;
   if (!run(cmd)) return note("Updating needs KindleForge's helper. Open KindleForge once, then try again.");
   btn.disabled = true;
   btn.textContent = "Updating…";
-  waitFor(out, 120, function (text) {
-    if (text && text.indexOf("ok") >= 0) {
+  waitFor(out, 300, function (text) { // a slow Kindle Wi-Fi can take minutes for all the files
+    if (text && /(^|\n)ok\s*$/.test(text)) { // "ok" on its own line (a failed file's name can contain "ok")
       note("Updated. Restarting…");
       return setTimeout(function () { window.location.reload(); }, 1000);
     }
     btn.disabled = false;
     btn.textContent = "Update to " + v.version;
     note("The update failed. Check Wi-Fi and try again.");
-    logLine("update to " + v.version + " failed");
+    var why = !text ? "no answer in 5 minutes (slow Wi-Fi, or KindleForge's helper isn't running: open KindleForge once, then try again)"
+      : (text.match(/nofile [^\n]+/g) || []).join(", ").replace(/nofile /g, "couldn't download ") || "the files couldn't be put in place";
+    logLine("update to " + v.version + " failed: " + why);
     sendLog("an update failed");
   });
 }

@@ -96,17 +96,17 @@ func setup(t *testing.T) *store.Store {
 
 func TestFillPicksMatchingBooks(t *testing.T) {
 	st := setup(t)
-	picks, err := Fill(context.Background(), st, "dragon stories", nil)
+	picks, err := Fill(context.Background(), st, "dragon stories", nil, false)
 	if err != nil || len(picks) != 5 || picks[0].Reason != "a dragon story" {
 		t.Fatalf("picks %+v: %v", picks, err)
 	}
 	// Find more skips books already in the collection.
-	more, err := Fill(context.Background(), st, "dragon stories", []int64{picks[0].Book.ID, picks[1].Book.ID})
+	more, err := Fill(context.Background(), st, "dragon stories", []int64{picks[0].Book.ID, picks[1].Book.ID}, false)
 	if err != nil || len(more) != 3 {
 		t.Fatalf("more %+v: %v", more, err)
 	}
 	s := New(st)
-	id := s.Start("dragon stories", nil)
+	id := s.Start("dragon stories", nil, false)
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if j := s.Job(id); j != nil && j.Status == "done" && len(j.Picks) == 5 {
 			break
@@ -115,7 +115,7 @@ func TestFillPicksMatchingBooks(t *testing.T) {
 			t.Fatalf("job: %+v", s.Job(id))
 		}
 	}
-	if _, err := Fill(context.Background(), st, " ", nil); err == nil {
+	if _, err := Fill(context.Background(), st, " ", nil, false); err == nil {
 		t.Fatal("an empty theme")
 	}
 }

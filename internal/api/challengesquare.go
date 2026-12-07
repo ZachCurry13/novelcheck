@@ -36,10 +36,11 @@ type squarePick struct {
 }
 
 // challengeBook is what a rule needs to know about a book.
-func (s *Server) challengeBook(b *store.Book, authors map[string]int, finished bool, colorBudget *int) challenge.Book {
+func (s *Server) challengeBook(b *store.Book, authors map[string]int, finished, verified bool, colorBudget *int) challenge.Book {
 	cb := challenge.Book{Title: b.Title, Author: b.Author, Series: b.Series, Genres: b.Genres, Pages: s.Store.BookPrintPages(b.ID)}
 	for _, kv := range strings.Split(b.Content, ",") {
-		if key, _, _ := strings.Cut(strings.TrimSpace(kv), ":"); key != "" {
+		key, src, _ := strings.Cut(strings.TrimSpace(kv), ":")
+		if key != "" && (!verified || src == "deep" || src == "parent") { // verified: only what reading the book found
 			cb.Content = append(cb.Content, key)
 		}
 	}
@@ -117,7 +118,7 @@ func (s *Server) handleSquare(w http.ResponseWriter, r *http.Request) {
 		done[id] = true
 		why := ""
 		switch {
-		case checkable && challenge.Fits(sq.Rule, s.challengeBook(b, authors, true, &budget)):
+		case checkable && challenge.Fits(sq.Rule, s.challengeBook(b, authors, true, c.Verified, &budget)):
 			why = ruleLabel(sq.Rule)
 		case picked[id] != "":
 			why = picked[id]
@@ -131,7 +132,7 @@ func (s *Server) handleSquare(w http.ResponseWriter, r *http.Request) {
 		books, _, _ := s.Store.ListBooks(store.BookFilter{Limit: squareLibraryScan, Sort: "recent"}, u)
 		for i := range books {
 			b := &books[i]
-			if !done[b.ID] && challenge.Fits(sq.Rule, s.challengeBook(b, authors, false, &budget)) {
+			if !done[b.ID] && challenge.Fits(sq.Rule, s.challengeBook(b, authors, false, c.Verified, &budget)) {
 				library = append(library, squareBook{ID: b.ID, Title: b.Title, Author: b.Author, Why: ruleLabel(sq.Rule)})
 				if len(library) == squareSuggest {
 					break
@@ -146,7 +147,7 @@ func (s *Server) handleSquare(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"square": sq, "rule_label": ruleLabel(sq.Rule), "finished": finished,
-		"library": library, "may_change": mine, "may_search": u.CanManage() && sq.Rule == "theme"})
+		"library": library, "may_change": mine, "may_search": u.CanManage() && sq.Rule == "theme", "verified": c.Verified})
 }
 
 // handleSquarePicks: PUT /api/challenges/{id}/squares/{pos}/picks {"picks": [{"id", "reason"}]}, what the AI found

@@ -96,13 +96,13 @@ func (s *Service) StartCheck(theme string, books []store.Book) (string, error) {
 }
 
 // Start begins filling theme (skipping exclude) and returns the job id.
-func (s *Service) Start(theme string, exclude []int64) string {
+func (s *Service) Start(theme string, exclude []int64, onlyRead bool) string {
 	job := &Job{Kind: "fill"}
 	id := s.newJob(job)
 	safe.Go("AI collection", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
-		picks, err := Fill(ctx, s.Store, theme, exclude)
+		picks, err := Fill(ctx, s.Store, theme, exclude, onlyRead)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if err != nil {

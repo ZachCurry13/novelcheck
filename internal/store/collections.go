@@ -26,13 +26,14 @@ type Collection struct {
 	Kind        string  `db:"kind" json:"kind"` // manual | ai | idea
 	Theme       string  `db:"theme" json:"theme"`
 	Season      string  `db:"season" json:"season"`
+	OnlyRead    bool    `db:"only_read" json:"only_read"` // the AI fills it only with books NovelCheck read in full
 	CreatedBy   string  `db:"created_by" json:"created_by"`
 	CreatedAt   string  `db:"created_at" json:"created_at"`
 	Books       int     `db:"books" json:"books"` // books the viewer may see
 	Covers      []int64 `db:"-" json:"covers"`    // up to 3 of them, for the card
 }
 
-const collectionCols = `c.id, c.name, c.icon, c.description, c.kind, c.theme, c.season, c.created_by, c.created_at`
+const collectionCols = `c.id, c.name, c.icon, c.description, c.kind, c.theme, c.season, c.only_read, c.created_by, c.created_at`
 
 // collectionScope limits the collections a viewer may see: kids limited to
 // collections see only theirs, and ideas are for parents.
@@ -94,6 +95,7 @@ func (s *Store) CollectionByID(id int64, viewer *User) (*Collection, error) {
 // NewCollection is what's needed to make one.
 type NewCollection struct {
 	Name, Icon, Description, Kind, Theme, Season, By string
+	OnlyRead                                         bool
 }
 
 // CreateCollection saves a new collection and returns its id.
@@ -104,8 +106,8 @@ func (s *Store) CreateCollection(n NewCollection) (int64, error) {
 	if n.Kind == "" {
 		n.Kind = "manual"
 	}
-	res, err := s.DB.Exec(`INSERT INTO collections (name, icon, description, kind, theme, season, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(n.Name), n.Icon, strings.TrimSpace(n.Description), n.Kind, n.Theme, n.Season, n.By)
+	res, err := s.DB.Exec(`INSERT INTO collections (name, icon, description, kind, theme, season, only_read, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		strings.TrimSpace(n.Name), n.Icon, strings.TrimSpace(n.Description), n.Kind, n.Theme, n.Season, n.OnlyRead, n.By)
 	if err != nil {
 		return 0, err
 	}

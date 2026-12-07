@@ -15,27 +15,46 @@ async function squarePanel(box, c, pos, refresh) {
   if (!d) return (box.innerHTML = `<p class="text-slate-400">Couldn't load this square.</p>`);
   const rules = c.rules.map((r) => `<option value="${esc(r.Key)}" ${r.Key === d.square.rule ? "selected" : ""}>${esc(r.Label)}</option>`).join("");
   const use = (b) => `<button type="button" data-use="${b.id}" class="btn-primary py-1 text-sm">Use</button>`;
-  box.innerHTML = `<div class="card space-y-2 p-3"><b class="text-lg">${esc(d.square.prompt)}</b>
+  const meaning = d.square.meaning ? `<p class="text-sm">${esc(d.square.meaning)}</p>` : `<p class="text-sm text-slate-400">What counts is being written by the AI; it shows here soon.</p>`;
+  box.innerHTML = `<div class="card space-y-2 p-3"><b class="text-lg">${esc(d.square.prompt)}</b>${meaning}
+    ${d.may_change ? `<details><summary class="cursor-pointer text-xs text-slate-400">Change what counts</summary><textarea data-meaning rows="2" maxlength="300" class="input mt-1">${esc(d.square.meaning || "")}</textarea><button type="button" data-save-meaning class="btn-secondary mt-1 py-1 text-sm">Save</button></details>` : ""}
     ${d.may_change ? `<label class="block text-sm text-slate-400">How books are matched<select data-rule class="input mt-1">${rules}</select></label>`
       : `<p class="text-sm text-slate-400">Matched by: ${esc(d.rule_label)}</p>`}
     <h3 class="font-semibold">${d.square.rule === "pick" || d.square.rule === "theme" ? "Books you finished" : "Books you finished that fit"}</h3>
     ${d.finished.length ? `<ul>${d.finished.map((b) => bookRow(b, use(b))).join("")}</ul>` : `<p class="text-sm text-slate-400">${d.square.rule === "pick" ? "None finished in the challenge's days yet." : "None yet, as far as NovelCheck can tell."}</p>`}
     <h3 class="font-semibold">In the library</h3>
     ${d.library.length ? `<ul>${d.library.map((b) => bookRow(b, "")).join("")}</ul>` : `<p class="text-sm text-slate-400">${d.square.rule === "pick" ? "This one is yours to choose: pick any book you finished." : d.square.rule === "theme" ? "The AI hasn't searched for this square yet." : "No match among the newest library books."}</p>`}
-    ${d.may_search ? `<button type="button" data-search class="btn-secondary">🔎 Let the AI look for books</button>` : ""}
+    ${d.may_search ? `<button type="button" data-search class="btn-secondary">🔎 ${d.verified ? "Search the books NovelCheck read" : "Let the AI look for books"}</button>` : ""}
+    ${d.verified && d.square.rule === "theme" ? `<p class="text-xs text-slate-400">Only books NovelCheck read in full count here, each with a passage from the book as proof. The AI can still misjudge a passage: read the proof.</p>` : ""}
     <button type="button" data-clear class="btn-ghost">Empty this square</button></div>`;
   box.onclick = async (e) => {
     const t = e.target;
     if (t.dataset.use) {
       await attempt(() => put(`/api/challenges/${c.id}/marks/${pos}`, { book_id: Number(t.dataset.use) }), "Square filled");
       refresh();
+    } else if (t.matches("[data-save-meaning]")) {
+      await attempt(() => put(`/api/challenges/${c.id}/squares/${pos}`, { meaning: box.querySelector("[data-meaning]").value }), "Saved");
+      squarePanel(box, c, pos, refresh);
     } else if (t.matches("[data-clear]")) {
       await attempt(() => put(`/api/challenges/${c.id}/marks/${pos}`, { book_id: 0 }), "Emptied");
       refresh();
     } else if (t.matches("[data-search]")) {
       t.disabled = true;
       t.textContent = "Looking… (a local AI can take a few minutes)";
-      const job = await attempt(() => post("/api/collections/ai", { theme: d.square.prompt }));
+      if (d.verified) { // search the text of the books NovelCheck read; a book counts only with a real passage as proof
+        const job = await attempt(() => post(`/api/challenges/${c.id}/squares/${pos}/verify`));
+        let r = null;
+        for (let i = 0; job?.job && i < 1200; i++) {
+          await new Promise((ok) => setTimeout(ok, 3000));
+          r = await get(`/api/challenges/verify/${job.job}`).catch(() => null);
+          if (!r || r.status !== "running") break;
+          t.textContent = `Reading… ${r.done} of ${r.total} books, ${r.found} found`;
+        }
+        if (r?.status === "done") toast(`Found ${r.found} book${r.found === 1 ? "" : "s"} with proof`);
+        else toast(r?.error || "The search didn't finish", true);
+        return squarePanel(box, c, pos, refresh);
+      }
+      const job = await attempt(() => post("/api/collections/ai", { theme: `${d.square.prompt}. ${d.square.meaning || ""}` }));
       let r = null;
       for (let i = 0; job?.job && i < 200; i++) {
         await new Promise((ok) => setTimeout(ok, 3000));
@@ -80,7 +99,7 @@ export async function renderChallengeBoard(view) {
       view.innerHTML = `${head}<p class="mb-3 text-sm text-slate-400">Your board: ${marks.size} of ${c.squares.length} squares · tap a square</p>
         <div class="ch-grid mb-3">${c.squares.map((s) => {
           const m = marks.get(s.pos);
-          return `<button type="button" data-sq="${s.pos}" class="ch-sq rounded-md ${m ? "done bg-indigo-400 text-slate-950" : "bg-slate-800"}${s.pos === open ? " ring-2 ring-indigo-400" : ""}" title="${esc(s.prompt)}">${esc(m ? m.title : s.prompt)}</button>`;
+          return `<button type="button" data-sq="${s.pos}" aria-label="${esc(s.prompt)}${s.meaning ? ": " + esc(s.meaning) : ""}" class="ch-sq rounded-md ${m ? "done bg-indigo-400 text-slate-950" : "bg-slate-800"}${s.pos === open ? " ring-2 ring-indigo-400" : ""}" title="${esc(s.prompt)}">${esc(m ? m.title : s.prompt)}</button>`;
         }).join("")}</div><div id="ch-panel"></div>${remove}`;
       const panel = view.querySelector("#ch-panel");
       view.querySelector(".ch-grid").onclick = (e) => {

@@ -31,6 +31,7 @@ const formHTML = () => {
     <div data-board class="space-y-2"><label class="block text-sm">Squares, one per line<textarea name="squares" rows="8" class="input mt-1" placeholder="A book with a map&#10;A book that is part of a series&#10;A book with a pink cover"></textarea></label>
       <label class="btn-secondary inline-flex cursor-pointer">📷 Read squares from a photo<input type="file" accept="image/*" class="hidden" data-photo></label>
       <p class="text-xs text-slate-400">The photo is read by your own AI on the NovelCheck computer and isn't kept. Check the squares it found before you save.</p></div>
+    <label data-board-only class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" checked class="mt-1"> <span>Story squares take only books NovelCheck has read in full, each with a passage from the book as proof (fewer books, but sure ones). Squares like "part of a series" use what NovelCheck knows either way.</span></label>
     <div data-goal class="hidden grid grid-cols-2 gap-2"><label class="block text-sm">Goal<input name="goal" type="number" min="1" class="input mt-1" value="30"></label>
       <label class="block text-sm">Of<select name="unit" class="input mt-1"><option value="books">books</option><option value="hours">hours</option></select></label></div>
     <button class="btn-primary">Start it</button></form>`;
@@ -51,6 +52,7 @@ export async function renderChallenges(view) {
   form.kind.addEventListener("change", () => {
     form.querySelector("[data-board]").classList.toggle("hidden", form.kind.value !== "board");
     form.querySelector("[data-goal]").classList.toggle("hidden", form.kind.value !== "goal");
+    form.querySelector("[data-board-only]").classList.toggle("hidden", form.kind.value !== "board");
   });
   form.querySelector("[data-photo]").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -67,7 +69,7 @@ export async function renderChallenges(view) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = { name: form.name.value, kind: form.kind.value, starts: form.starts.value, ends: form.ends.value,
-      squares: form.squares.value.split("\n"), goal: Number(form.goal.value), unit: form.unit.value };
+      squares: form.squares.value.split("\n"), goal: Number(form.goal.value), unit: form.unit.value, verified: form.verified.checked };
     const r = await attempt(() => post("/api/challenges", body), "Challenge started");
     if (r?.id) location.hash = `#/challenge?id=${r.id}`;
   });

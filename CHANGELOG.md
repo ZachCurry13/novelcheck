@@ -8,12 +8,18 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🎁 Gift lists
 - **Wishlist → 🎁 Gift lists:** each of you keeps a list of books you'd like as presents. On someone else's list, tap **I'll buy this** so nobody buys it twice; the person it's for never sees who is buying, or whether anyone is.
+- Gifts respect the spice level each person chose: a book on someone's list that's above it is marked for the buyer, and **Ideas from their wishlist** lists only wishes within it (unrated ones are left out).
 
 ### 🏆 Reading challenges
 - **Stats → Challenges:** start a **board** of squares ("a book with a map", "a book with a pink cover") that each of you fills with books, or a **family goal** (a number of books or hours together by a day).
 - Type the squares, or **read them from a photo** of a board: your own AI on the NovelCheck computer reads the photo (it isn't sent anywhere or kept).
 - Each square matches books its own way, which you can change: series, 500+ pages, one-word title, an author you love or new to you, genre, what Deep Scan found inside the book (a battle, death), the **cover's colors** (worked out from the cover picture), the AI's search of what books are about (a parent starts it; what it finds is saved on the square for everyone), or "I pick".
 - Tap a square for the books you finished that fit it and library books that would.
+
+### ✅ Squares say what they mean, and count only books NovelCheck read
+- Each square of a new board gets one plain sentence saying what counts ("A toxic character: someone who manipulates or hurts the people close to them"), written by the AI; whoever made the board can change it.
+- New boards are set, by default, to take only books NovelCheck has read in full for their story squares: a parent presses **Search the books NovelCheck read**, NovelCheck searches those books' own text, the AI judges what it finds, and a book counts only with a passage from it as proof (shown on the square). Squares like "part of a series" or "500+ pages" use what NovelCheck knows, as before; "a battle" or "death" count only what Deep Scan found reading the book. The search uses only the AI on your own computers. The AI can still misjudge a passage, so read the proof.
+- **Collections:** "Find books" has the same choice, **Only books NovelCheck has read in full**.
 
 ### 📚 Collections see inside the books
 - When the AI fills or checks a collection, it now also sees what Deep Scan found reading each book (and what a parent marked), kept apart from guesses made from the description, so a shelf like "battles" or "grief" matches what is really in the books.
@@ -23,6 +29,10 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🎧 Audiobooks in the reading log
 - Listening sessions from Audiobookshelf show in **Stats → Reading log** next to your reading, for people who linked their own Audiobookshelf account.
+
+### 🐞 From the family's bug reports
+- **Stats said 0 pages** for someone who reads on a plain Kindle: books finished outside KOReader (Hardcover, an imported list) now add their page count, and when no count is known the tile says so instead of 0.
+- **Kindle app 1.32.0:** an update that fails now says why in the app's log (which file didn't download, or no answer), it waits up to 5 minutes instead of 2 on a slow Wi-Fi, and a failed download whose name contains "ok" is no longer taken for success. A Kindle whose app keeps failing to update can get this version by hand once: on that person's account, **Settings → Kindle & KOReader**, download the app again and put it on the Kindle as the first time.
 
 ### ✨ More
 - **Highlights:** Stats → Highlights lists every passage and note from KOReader across your books, newest first, with a search.

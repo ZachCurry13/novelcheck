@@ -47,7 +47,7 @@ type plan struct {
 var ErrBudget = errors.New("the hourly AI limit is reached; try again in a little while")
 
 // Fill asks the AI for the family's books that fit theme, skipping exclude.
-func Fill(ctx context.Context, st *store.Store, theme string, exclude []int64) ([]Pick, error) {
+func Fill(ctx context.Context, st *store.Store, theme string, exclude []int64, onlyRead bool) ([]Pick, error) {
 	theme = strings.TrimSpace(theme)
 	if theme == "" {
 		return nil, errors.New("describe the collection first")
@@ -68,9 +68,23 @@ func Fill(ctx context.Context, st *store.Store, theme string, exclude []int64) (
 			subjects = append(subjects, g)
 		}
 	}
-	books, err := st.ThemeCandidates(p.Words, subjects, p.Kind, exclude, maxCandidates)
+	want := maxCandidates
+	if onlyRead {
+		want *= 4 // most of the library isn't read in full: look wider, then keep the read ones
+	}
+	books, err := st.ThemeCandidates(p.Words, subjects, p.Kind, exclude, want)
 	if err != nil {
 		return nil, err
+	}
+	if onlyRead {
+		read := st.DeepReadIDs()
+		kept := books[:0]
+		for _, b := range books {
+			if read[b.ID] && len(kept) < maxCandidates {
+				kept = append(kept, b)
+			}
+		}
+		books = kept
 	}
 	if len(books) == 0 {
 		return []Pick{}, nil

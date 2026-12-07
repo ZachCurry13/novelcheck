@@ -22,7 +22,8 @@ export function reportHTML(m, s) {
       <p class="mt-1 text-sm text-slate-400">Pick another period, or read a little and sync your Kindle.</p></div>`;
   }
   const books = sum.books.map((x) => ({ ...m.books[x.book], idx: x.book, sec: x.sec, pagesRead: x.pages }));
-  const all = [bigNum("📖", n(books.length), "Books read"), bigNum("📄", n(sum.pages), "Pages turned"), bigNum("⏱️", fmtDur(sum.sec), "Reading time"),
+  const all = [bigNum("📖", n(books.length), "Books read"), (sum.pages + sum.pagesElsewhere ? bigNum("📄", n(sum.pages + sum.pagesElsewhere), sum.pagesElsewhere ? "Pages read" : "Pages turned")
+    : bigNum("📄", "–", sum.finished ? "Pages (only KOReader counts them)" : "Pages turned")), bigNum("⏱️", fmtDur(sum.sec), "Reading time"),
     bigNum("✍️", n(sum.authors), "Authors"), bigNum("📅", n(sum.days), plural(sum.days, "day", "days") + " reading"), bigNum("🏁", n(sum.finished), "Finished")];
   const parts = [`<div class="card grid grid-cols-2 gap-4 sm:grid-cols-3">${all.join("")}</div>`];
 

@@ -59,6 +59,7 @@ export function openAICollection(opts = {}, onDone) {
       <textarea name="theme" rows="2" required maxlength="500" class="input" placeholder="e.g. Dragon adventures for ages 8-10, not too scary">${esc(opts.theme || into?.theme || "")}</textarea>
       ${into ? "" : `<div class="flex gap-2">${iconSelect(opts.icon || "✨")}
         <input name="name" maxlength="80" class="input min-w-0 flex-1" placeholder="Name, e.g. Dragon adventures" value="${esc(opts.name || "")}"></div>`}
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="only_read" ${into?.only_read ? "checked" : ""}> Only books NovelCheck has read in full (fewer, but judged on what's inside them)</label>
       <p class="text-xs text-slate-400">The AI looks through your libraries, picks the books that are clearly about this, and checks each pick a second time
         (about 17,000 tokens; free with a local AI). Nothing is saved until you press Save.</p>
       <button class="btn-primary w-full">Find books</button>
@@ -76,7 +77,7 @@ export function openAICollection(opts = {}, onDone) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const theme = form.theme.value.trim();
-    const start = await attempt(() => post("/api/collections/ai", { theme, collection_id: into?.id || 0, season: opts.season || "" }));
+    const start = await attempt(() => post("/api/collections/ai", { theme, collection_id: into?.id || 0, season: opts.season || "", only_read: form.only_read.checked }));
     if (!start) return;
     form.querySelector("button").disabled = true;
     const t0 = Date.now();
@@ -112,7 +113,7 @@ export function openAICollection(opts = {}, onDone) {
     const theme = form.theme.value.trim();
     const r = into
       ? await attempt(() => post(`/api/collections/${into.id}/books`, { ids, reasons }))
-      : await attempt(() => post("/api/collections", { name: form.name.value.trim() || theme.slice(0, 60), icon: form.icon.value, theme, season: opts.season || "", ids, reasons }));
+      : await attempt(() => post("/api/collections", { name: form.name.value.trim() || theme.slice(0, 60), icon: form.icon.value, theme, season: opts.season || "", only_read: form.only_read.checked, ids, reasons }));
     if (!r) return;
     toast(into ? `Added ${r.added} book${r.added === 1 ? "" : "s"}` : `Saved with ${ids.length} book${ids.length === 1 ? "" : "s"}`);
     d.close();

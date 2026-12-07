@@ -3,6 +3,8 @@ package api_test
 import (
 	"net/http"
 	"testing"
+
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // Gift lists: the person a gift is for never sees that someone is buying it; others see it is taken, and only the
@@ -49,5 +51,39 @@ func TestGiftLists(t *testing.T) {
 	}
 	if res, _ := sam.do("DELETE", "/api/gifts/"+id, nil, true); res.StatusCode != http.StatusNoContent {
 		t.Fatalf("sam removes it: %d", res.StatusCode)
+	}
+}
+
+// A gift above the spice level the person chose is flagged for the buyer (not for them), and the ideas from their
+// wishlist stay within it.
+func TestGiftSpiceLimit(t *testing.T) {
+	srv, st := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	admin.do("POST", "/api/admin/users", map[string]string{"username": "sam", "password": "sampass123", "role": "editor"}, true)
+	sam := login(t, srv, "sam", "sampass123")
+	u, _ := st.UserByName("sam")
+	_, _ = st.DB.Exec(`UPDATE users SET max_spice = 2 WHERE id = ?`, u.ID)
+	one, four := 1, 4
+	hot, _ := st.UpsertBook("Hot Book", "A", "", "")
+	_ = st.SaveAnalysis(hot, store.Analysis{SpiceLevel: &four, Model: "m"})
+	mild, _ := st.UpsertBook("Mild Book", "B", "", "")
+	_ = st.SaveAnalysis(mild, store.Analysis{SpiceLevel: &one, Model: "m"})
+	unrated, _ := st.UpsertBook("Unknown Book", "C", "", "")
+	sam.do("POST", "/api/gifts", map[string]any{"title": "Hot Book", "author": "A"}, true)
+	for _, b := range []int64{hot, mild, unrated} {
+		_, _ = st.DB.Exec(`INSERT INTO wishlist (book_id, user_id, username, status) VALUES (?, ?, 'sam', 'wanted')`, b, u.ID)
+	}
+	_, out := admin.do("GET", "/api/gifts", nil, false)
+	if g := out["gifts"].([]any)[0].(map[string]any); g["above_limit"] != true {
+		t.Fatalf("the buyer sees it's above her level: %v", g)
+	}
+	_, out = sam.do("GET", "/api/gifts", nil, false)
+	if g := out["gifts"].([]any)[0].(map[string]any); g["above_limit"] != false {
+		t.Fatalf("not on her own list: %v", g)
+	}
+	_, ideas := admin.do("GET", "/api/gifts/ideas?for="+itoa(u.ID), nil, false)
+	list := ideas["ideas"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["title"] != "Mild Book" {
+		t.Fatalf("only wishes within her level (not the one already listed, not unrated): %v", ideas)
 	}
 }

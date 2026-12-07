@@ -16,8 +16,10 @@ type GiftIdea struct {
 	Author   string `db:"author" json:"author"`
 	Note     string `db:"note" json:"note"`
 	Buyer    *int64 `db:"buyer" json:"-"`
-	Bought   bool   `db:"-" json:"bought"`    // someone is buying it (never shown to the person it is for)
-	BuyingIt bool   `db:"-" json:"buying_it"` // the viewer is the one buying it
+	Bought   bool   `db:"-" json:"bought"`      // someone is buying it (never shown to the person it is for)
+	BuyingIt bool   `db:"-" json:"buying_it"`   // the viewer is the one buying it
+	Spice    *int   `db:"-" json:"spice"`       // the book's peppers, when NovelCheck rated it
+	Above    bool   `db:"-" json:"above_limit"` // above the spice level the person it's for chose (never shown to them)
 }
 
 // ErrGift means the gift idea isn't there or isn't this person's to change.
