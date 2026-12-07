@@ -4,6 +4,33 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.75]
+
+### 🎁 Gift lists
+- **Wishlist → 🎁 Gift lists:** each of you keeps a list of books you'd like as presents. On someone else's list, tap **I'll buy this** so nobody buys it twice; the person it's for never sees who is buying, or whether anyone is.
+
+### 🏆 Reading challenges
+- **Stats → Challenges:** start a **board** of squares ("a book with a map", "a book with a pink cover") that each of you fills with books, or a **family goal** (a number of books or hours together by a day).
+- Type the squares, or **read them from a photo** of a board: your own AI on the NovelCheck computer reads the photo (it isn't sent anywhere or kept).
+- Each square matches books its own way, which you can change: series, 500+ pages, one-word title, an author you love or new to you, genre, what Deep Scan found inside the book (a battle, death), the **cover's colors** (worked out from the cover picture), the AI's search of what books are about (a parent starts it; what it finds is saved on the square for everyone), or "I pick".
+- Tap a square for the books you finished that fit it and library books that would.
+
+### 📚 Collections see inside the books
+- When the AI fills or checks a collection, it now also sees what Deep Scan found reading each book (and what a parent marked), kept apart from guesses made from the description, so a shelf like "battles" or "grief" matches what is really in the books.
+
+### 📖 Daily reading goal
+- **Home:** set minutes a day; see today's progress, your streak and the last 7 days; and get an optional evening reminder on your phones if the goal isn't met yet. Listening to audiobooks can count.
+
+### 🎧 Audiobooks in the reading log
+- Listening sessions from Audiobookshelf show in **Stats → Reading log** next to your reading, for people who linked their own Audiobookshelf account.
+
+### ✨ More
+- **Highlights:** Stats → Highlights lists every passage and note from KOReader across your books, newest first, with a search.
+- **Weekly summary:** Monday's notice now names the books you finished and the days you met your goal; parents also get each kid's week.
+- **Series news:** when the next book of a series you read isn't in the library, you hear about it once, with a link to the series.
+- **Library alerts:** a wish that's ready to borrow right now at your Libby library brings a notice (at most every two weeks per wish). Libby's public search can't see holds, so it can't tell you a hold came in.
+- **Read next:** books you finished within a week count more for suggestions, and say so ("Like Red Rising, which you finished in 4 days"); books far spicier than you usually finish move down.
+
 ## [2.1.74]
 
 ### 📒 Reading log
