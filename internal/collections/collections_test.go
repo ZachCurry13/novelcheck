@@ -167,3 +167,14 @@ func TestWeeklyIdeas(t *testing.T) {
 		t.Fatal("turned off")
 	}
 }
+
+// What Deep Scan found in a book reaches the AI that fills and checks shelves, kept apart from the description's guesses.
+func TestContentNote(t *testing.T) {
+	got := contentNote("war:deep,death_grief:parent,alcohol:ai,myflag:deep,")
+	if got != " | found reading the book: War / battles, Death / grief | likely, from its description: Alcohol use" {
+		t.Fatalf("note: %q", got)
+	}
+	if contentNote("") != "" {
+		t.Fatal("nothing known, nothing said")
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/zachcurry13/novelcheck/internal/content"
 	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
@@ -41,8 +42,37 @@ func checkLine(b store.Book) string {
 	if r := []rune(about); len(r) > 300 {
 		about = string(r[:300]) + "…"
 	}
-	return fmt.Sprintf("%d | %s | %s | %s | %s | %s\n", b.ID, b.Title, b.Author, b.Series,
-		strings.Trim(b.Genres, ","), strings.ReplaceAll(about, "\n", " "))
+	return fmt.Sprintf("%d | %s | %s | %s | %s | %s%s\n", b.ID, b.Title, b.Author, b.Series,
+		strings.Trim(b.Genres, ","), strings.ReplaceAll(about, "\n", " "), contentNote(b.Content))
+}
+
+// contentNote is what NovelCheck knows is in the book (its content items), most sure first: what Deep Scan found
+// reading the whole text, then what a parent marked, then what the AI judged from the description. It lets a theme
+// like "a book with a battle" or "death and grief" be matched on what is inside the book, not only on its blurb.
+func contentNote(raw string) string {
+	var read, other []string
+	for _, kv := range strings.Split(raw, ",") {
+		key, src, _ := strings.Cut(strings.TrimSpace(kv), ":")
+		if key == "" {
+			continue
+		}
+		label := content.Label(key)
+		switch {
+		case label == "": // a family's own flag: its name means nothing to the AI
+		case src == "deep" || src == "parent":
+			read = append(read, label)
+		default:
+			other = append(other, label)
+		}
+	}
+	note := ""
+	if len(read) > 0 {
+		note += " | found reading the book: " + strings.Join(read[:min(len(read), 10)], ", ")
+	}
+	if len(other) > 0 {
+		note += " | likely, from its description: " + strings.Join(other[:min(len(other), 6)], ", ")
+	}
+	return note
 }
 
 // Verify gives the second look to books, checkBatch at a time; progress (if
@@ -64,7 +94,7 @@ func Verify(ctx context.Context, st *store.Store, theme string, books []store.Bo
 				Reason string `json:"reason"`
 			} `json:"answers"`
 		}
-		user := "Shelf check. Theme: " + theme + "\n\nBooks (id | title | author | series | genres | about):\n" + list.String()
+		user := "Shelf check. Theme: " + theme + "\n\nBooks (id | title | author | series | genres | about | what is in it, when known):\n" + list.String()
 		if _, err := llm.Ask(ctx, st, ais, 0, system, user, func(s string) error { return decode(s, &raw) }); err != nil {
 			return out, fmt.Errorf("the AI couldn't check the books: %w", err)
 		}

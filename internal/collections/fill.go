@@ -88,7 +88,7 @@ func Fill(ctx context.Context, st *store.Store, theme string, exclude []int64) (
 			Reason string `json:"reason"`
 		} `json:"picks"`
 	}
-	user := fmt.Sprintf("Theme: %s\n\nBooks (id | title | author | series | genres | peppers | about):\n%s", theme, list.String())
+	user := fmt.Sprintf("Theme: %s\n\nBooks (id | title | author | series | genres | peppers | about | what is in it, when known):\n%s", theme, list.String())
 	if _, err := llm.Ask(ctx, st, ais, 0, pickSystem(st.Setting(store.KeyLanguage)), user, func(out string) error {
 		return decode(out, &raw)
 	}); err != nil {
@@ -170,8 +170,8 @@ func describe(b store.Book) string {
 	if series != "" && b.SeriesIndex > 0 {
 		series += fmt.Sprintf(" #%g", b.SeriesIndex)
 	}
-	return fmt.Sprintf("%d | %s | %s | %s | %s | %s | %s\n", b.ID, b.Title, b.Author, series,
-		strings.Trim(b.Genres, ","), peppers, strings.ReplaceAll(about, "\n", " "))
+	return fmt.Sprintf("%d | %s | %s | %s | %s | %s | %s%s\n", b.ID, b.Title, b.Author, series,
+		strings.Trim(b.Genres, ","), peppers, strings.ReplaceAll(about, "\n", " "), contentNote(b.Content))
 }
 
 // decode reads the JSON object in an AI answer.
