@@ -236,8 +236,6 @@ const SHELL = [
   "/js/gifts.js",
   "/js/challenges.js",
   "/js/challengeboard.js",
-  "/js/highlights.js",
-  "/js/goalcard.js",
   "/js/buglinkcard.js",
   "/js/devsettings.js",
   "/js/dialogback.js",
