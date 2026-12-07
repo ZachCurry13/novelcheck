@@ -1080,3 +1080,38 @@ CREATE TABLE IF NOT EXISTS gift_ideas (
     created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_gift_ideas_for ON gift_ideas(for_user);
+-- Reading challenges: a board of squares ("a book with a map") each person fills with books, or a family goal
+-- (a number of books or hours by a date). Squares keep the rule that matches books and, for the AI's searches,
+-- the books it found (JSON).
+CREATE TABLE IF NOT EXISTS challenges (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'board' CHECK (kind IN ('board', 'goal')),
+    goal       INTEGER NOT NULL DEFAULT 0,
+    unit       TEXT NOT NULL DEFAULT 'books' CHECK (unit IN ('books', 'hours')),
+    starts     TEXT NOT NULL,                -- YYYY-MM-DD
+    ends       TEXT NOT NULL,                -- YYYY-MM-DD, the last day
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS challenge_squares (
+    challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+    pos          INTEGER NOT NULL,
+    prompt       TEXT NOT NULL,
+    rule         TEXT NOT NULL DEFAULT 'pick',
+    picks        TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (challenge_id, pos)
+);
+CREATE TABLE IF NOT EXISTS challenge_marks (
+    challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    pos          INTEGER NOT NULL,
+    book_id      INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    at           INTEGER NOT NULL,
+    PRIMARY KEY (challenge_id, user_id, pos)
+);
+-- A cover's main colors (package challenge), worked out once per book.
+CREATE TABLE IF NOT EXISTS book_colors (
+    book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    colors  TEXT NOT NULL DEFAULT ''
+);
