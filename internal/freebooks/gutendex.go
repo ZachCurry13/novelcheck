@@ -17,10 +17,11 @@ import (
 )
 
 const (
-	defaultBase = "https://gutendex.com"
-	maxBytes    = 60 << 20 // an e-book from Gutenberg is a few MB; more than this is not one
-	cacheFor    = 6 * time.Hour
-	backoff     = 10 * time.Minute // after the service fails to answer
+	defaultBase   = "https://gutendex.com"
+	maxBytes      = 60 << 20 // an e-book from Gutenberg is a few MB; more than this is not one
+	cacheFor      = 6 * time.Hour
+	backoff       = 10 * time.Minute // after the service fails to answer
+	downloadLimit = 90 * time.Second // for fetching one book
 )
 
 // Match is one free book.
@@ -206,6 +207,9 @@ func (c *Client) search(ctx context.Context, title, author string) (Match, bool,
 // Fetch downloads the book's EPUB (from where the search said, or else from a Project Gutenberg mirror), refusing anything that is
 // not an EPUB (a zip) or is too big.
 func (c *Client) Fetch(ctx context.Context, m Match) ([]byte, error) {
+	// Under the 100 seconds a tunnel such as Cloudflare's waits for an answer, both tries together.
+	ctx, cancel := context.WithTimeout(ctx, downloadLimit)
+	defer cancel()
 	data, err := c.fetchOne(ctx, m.EPUB)
 	if err != nil && m.ID > 0 && m.EPUB != c.epubURL(m.ID) {
 		if d2, err2 := c.fetchOne(ctx, c.epubURL(m.ID)); err2 == nil {
@@ -221,7 +225,9 @@ func (c *Client) fetchOne(ctx context.Context, addr string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "NovelCheck")
-	res, err := c.HTTP.Do(req)
+	slow := *c.HTTP // a book from a slow mirror takes longer than a search may: only ctx limits the download
+	slow.Timeout = 0
+	res, err := slow.Do(req)
 	if err != nil {
 		return nil, err
 	}

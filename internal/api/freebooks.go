@@ -89,6 +89,10 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 	defer cancel()
 	data, err := s.fetchFree(fctx, h)
 	if err != nil {
+		var slow interface{ Timeout() bool }
+		if errors.As(err, &slow) && slow.Timeout() {
+			return "", http.StatusBadGateway, errors.New("the free library is too slow right now and the book didn't arrive: try again later")
+		}
 		return "", http.StatusBadGateway, errors.New("the free library couldn't send it: " + err.Error())
 	}
 	return s.addEpub(ctx, u, h.Title, data, h.From)

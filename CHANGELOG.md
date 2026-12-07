@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.78]
+
+### 🆓 Slow free-book downloads
+- Adding a free book gave up after 25 seconds even though the public Project Gutenberg mirror is often slower than that. A download now gets up to 90 seconds, and if the book still doesn't arrive the message says the free library is too slow instead of showing a technical error. When the mirror can't be reached at all, trying later is still the only way.
+
 ## [2.1.77]
 
 ### 🆓 Free books leave out what you have
