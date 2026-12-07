@@ -102,7 +102,11 @@ func (s *Server) Router() http.Handler {
 	// KOReader's OPDS catalog: the private token in the address stands in for signing in.
 	r.Get("/opds", s.handleOPDSFeed) // short address: Basic login with name + sync code
 	r.Get("/opds/book/{id}/{name}", s.handleOPDSBook)
+	r.Get("/opds/search.xml", s.handleOPDSSearchDesc)
+	r.Get("/opds/search", s.handleOPDSSearch)
 	r.Get("/opds/{token}", s.handleOPDSFeed)
+	r.Get("/opds/{token}/search.xml", s.handleOPDSSearchDesc)
+	r.Get("/opds/{token}/search", s.handleOPDSSearch)
 	r.Get("/opds/{token}/book/{id}/{name}", s.handleOPDSBook)
 	// KOReader progress sync: signed in with the NovelCheck name and a sync code.
 	r.Route("/kosync", s.kosyncRoutes)

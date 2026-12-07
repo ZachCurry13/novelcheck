@@ -4,7 +4,6 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/xml"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -98,44 +97,22 @@ func (s *Server) handleOPDSFeed(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	self := s.baseURL(r) + "/opds"
-	if token := chi.URLParam(r, "token"); token != "" {
-		self += "/" + token
-	}
+	self := s.opdsSelf(r)
 	now := time.Now().UTC().Format(time.RFC3339)
 	feed := opdsFeed{ID: "urn:novelcheck:up-next:" + u.Username, Title: "NovelCheck: Nightstand for " + u.Username,
 		Updated: now, Author: "NovelCheck",
-		Links: []opdsLink{{"self", self, opdsType}, {"start", self, opdsType}}}
+		Links: []opdsLink{{"self", self, opdsType}, {"start", self, opdsType}, {"search", self + "/search.xml", "application/opensearchdescription+xml"}}}
 	items, _ := s.Store.ListQueue(u.ID, false)
 	for _, it := range items {
 		b, err := s.Store.BookByID(it.BookID, u) // kids' rules still apply
 		if err != nil {
 			continue
 		}
-		copies, _ := s.Store.BookCopies(b.ID)
-		best, ok := delivery.BestFile(copies, false)
-		if !ok || !s.insideCalibre(best.Path) {
-			continue
+		if e, ok := s.opdsBookEntry(b, self, now); ok {
+			feed.Entries = append(feed.Entries, e)
 		}
-		format := strings.ToLower(best.Format)
-		mime := bookTypes[format]
-		if mime == "" {
-			mime = "application/octet-stream"
-		}
-		summary := b.SummaryVerdict
-		if b.SpiceLevel != nil {
-			summary = fmt.Sprintf("Spice level %d. %s", *b.SpiceLevel, summary)
-		}
-		href := fmt.Sprintf("%s/book/%d/%s", self, b.ID, fileName(b.Title, format))
-		feed.Entries = append(feed.Entries, opdsEntry{Title: b.Title, ID: fmt.Sprintf("urn:novelcheck:book:%d", b.ID),
-			Updated: now, Author: b.Author, Summary: summary,
-			Links: []opdsLink{{"http://opds-spec.org/acquisition", href, mime}}})
 	}
-	w.Header().Set("Content-Type", opdsType+";charset=utf-8")
-	_, _ = w.Write([]byte(xml.Header))
-	enc := xml.NewEncoder(w)
-	enc.Indent("", "  ")
-	_ = enc.Encode(feed)
+	writeOPDS(w, feed)
 }
 
 // handleOPDSBook sends the book file to the e-reader.

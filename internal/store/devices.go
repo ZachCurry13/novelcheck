@@ -79,6 +79,11 @@ func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook)
 		}
 	}
 	s.FinishOnDevice(userID, done)
+	for i, b := range books { // the Kindle app says how far each book is and when Amazon's reader last opened it: the reading log's estimates
+		if ids[i] > 0 && !ignored[i] && b.Percent > 0 && b.OpenedAt > 0 {
+			s.AddReadingMark(userID, ReadingMark{BookID: ids[i], Device: device, Pct: min(b.Percent, 1), At: b.OpenedAt})
+		}
+	}
 	return matched, nil
 }
 

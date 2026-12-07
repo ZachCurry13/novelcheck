@@ -7,6 +7,8 @@ const now = () => Math.floor(Date.now() / 1000);
 let s = null; // the sitting
 let last = 0; // when the current page was turned to
 let dirty = false;
+let here = ""; // the place last counted
+let lastMs = 0; // a new chapter makes the reader report two places in one burst: count one page for it
 
 function send() {
   if (!s || !dirty || s.seconds < 1) return;
@@ -24,10 +26,11 @@ function tick(t) {
   dirty = true;
 }
 
-// sessionTurn is called on every page turn with the book and how far in it is (0..1).
-export function sessionTurn(bookId, fraction) {
+// sessionTurn is called on every page turn with the book, how far in it is (0..1) and the place's own key.
+export function sessionTurn(bookId, fraction, place = "") {
   const t = now();
-  if (document.hidden) return;
+  if (document.hidden || (place && place === here)) return;
+  here = place;
   if (s && (s.book_id !== bookId || t - last > GAP)) {
     send();
     s = null;
@@ -36,10 +39,12 @@ export function sessionTurn(bookId, fraction) {
     const sid = globalThis.crypto?.randomUUID?.() || `${t}-${Math.random().toString(36).slice(2)}`;
     s = { sid, book_id: bookId, started_at: t, ended_at: t, seconds: 0, pages: 0, from_pct: fraction, to_pct: fraction, device: "NovelCheck" };
     last = t;
+    lastMs = Date.now();
     return;
   }
   tick(t);
-  s.pages += 1;
+  if (Date.now() - lastMs > 400) s.pages += 1;
+  lastMs = Date.now();
   s.to_pct = fraction;
   s.from_pct = Math.min(s.from_pct, fraction);
 }

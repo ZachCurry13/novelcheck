@@ -125,7 +125,7 @@ function onRelocate({ detail }) {
   paintStatus();
   moved(detail);
   save(detail.cfi, status.fraction, readerXPointer(detail));
-  sessionTurn(Number(id), status.fraction); // the reading log
+  sessionTurn(id, status.fraction, detail.cfi); // the reading log
 }
 
 async function start() {
