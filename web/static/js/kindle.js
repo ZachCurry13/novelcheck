@@ -1,6 +1,6 @@
 // Kindle page (main menu): one Kindle at a time (the KOReader plugin's and the Kindle app's reports together),
 // its books with cover, spice level and progress, the ones that left it, and what you can ask it to do.
-import { get } from "./api.js";
+import { get, post } from "./api.js";
 import { esc, attempt } from "./ui.js";
 import { ago } from "./progress.js";
 import { renderLeftBooks } from "./leftbooks.js";
@@ -34,6 +34,7 @@ function rowHTML(b) {
     <span class="min-w-0 flex-1"><b class="block truncate">${b.id ? `<a href="#/library?book=${b.id}" class="hover:underline">${name}</a>` : name}</b>
       <span class="block truncate text-xs text-slate-400">${esc(b.author || "Unknown author")}</span>
       ${chip} <span class="chip-none">${b.format === "cloud" ? "Amazon cloud" : "Downloaded"}</span>
+      ${b.id && b.filename ? `<button type="button" class="btn-ghost px-2 py-0 text-xs" data-wrong="${b.id}" data-device="${esc(b.device)}" data-file="${esc(b.filename)}" data-md5="${esc(b.md5 || "")}">Wrong book?</button>` : ""}
       ${pct > 0 && b.format !== "cloud" ? `<span class="mt-1 block h-1 rounded bg-slate-800"><span class="block h-1 rounded bg-indigo-500" data-w="${pct}"></span></span>` : ""}</span></li>`;
 }
 
@@ -99,6 +100,18 @@ export async function renderKindle(view) {
     body.querySelectorAll("[data-w]").forEach((e) => (e.style.width = e.dataset.w + "%")); // inline style="" is refused by the page policy
     body.querySelector("#k-pick")?.addEventListener("change", (e) => { current = e.target.value; sessionStorage.setItem("nc-kindle", current); paint(); });
     body.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; paint(); }));
+    body.querySelectorAll("[data-wrong]").forEach((b) => { // "Wrong book?" (your own Kindle): a second tap unlinks it for good
+      if (user) return b.remove(); // someone else's Kindle: their choice, from their account
+      b.addEventListener("click", async () => {
+        if (!b.dataset.sure) {
+          b.dataset.sure = "1";
+          b.textContent = "Tap again: it isn't this book";
+          return;
+        }
+        const d = b.dataset;
+        if (await attempt(() => post("/api/me/kindle-match", { kind: "device", device: d.device, filename: d.file, md5: d.md5, wrong: Number(d.wrong) }), "Unlinked. It stays unmatched until you pick the right book.")) paint();
+      });
+    });
     if (!user) renderLeftBooks(body.querySelector("#k-left")); // the books that left are shown for your own Kindle
     const plugin = ds.find((d) => !isApp(d));
     renderKindleTasks(body.querySelector("#k-tasks"), (plugin || ds[0]).name, user);

@@ -93,6 +93,25 @@ func (s *Server) writeUnmatched(b *strings.Builder) {
 	if len(rows) == 0 {
 		b.WriteString("(none)\n")
 	}
+	// Matches made by a guess can be wrong (a Kindle book opening another library book): how each was found.
+	var guessed []struct {
+		User, Device, Title, Lib, How string
+		ID                            int64
+	}
+	_ = s.Store.DB.Select(&guessed, `SELECT u.username AS user, d.device, d.title, COALESCE(k.title, '') AS lib, d.matched_by AS how, d.book_id AS id
+		FROM device_books d JOIN users u ON u.id = d.user_id LEFT JOIN books k ON k.id = d.book_id
+		WHERE d.book_id IS NOT NULL AND d.matched_by IN ('', 'fingerprint', 'file name', 'title only') AND lower(d.title) != lower(COALESCE(k.title, ''))
+		ORDER BY d.reported_at DESC LIMIT 40`)
+	b.WriteString("\n== E-reader books matched to a library book with another title (person / device: on the device → library #id, how) ==\n")
+	for _, g := range guessed {
+		if g.How == "" {
+			g.How = "not recorded before 2.1.76"
+		}
+		fmt.Fprintf(b, "%s / %s: %s → #%d %s (%s)\n", g.User, g.Device, g.Title, g.ID, g.Lib, g.How)
+	}
+	if len(guessed) == 0 {
+		b.WriteString("(none)\n")
+	}
 }
 
 // writeAppSeen lists when each person's Kindle app last asked NovelCheck for an update (it does that every time it

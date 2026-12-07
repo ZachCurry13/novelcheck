@@ -46,7 +46,9 @@ func (w *Worker) Enricher() *enrich.Client {
 	if w.NewEnricher != nil {
 		return w.NewEnricher()
 	}
-	return enrich.New(w.Store.Setting(store.KeyGoogleBooksAPIKey))
+	c := enrich.New(w.Store.Setting(store.KeyGoogleBooksAPIKey))
+	c.English = strings.HasPrefix(w.Store.Setting(store.KeyLanguage), "English") || w.Store.Setting(store.KeyLanguage) == ""
+	return c
 }
 
 func New(st *store.Store) *Worker {

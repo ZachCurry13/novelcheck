@@ -47,7 +47,8 @@ func (s *Server) handleKindleMatch(w http.ResponseWriter, r *http.Request) {
 		store.MatchRef
 		BookID  int64 `json:"book_id"`
 		Ignored bool  `json:"ignored"`
-		Add     bool  `json:"add"` // "Add to NovelCheck": make a book from this entry
+		Add     bool  `json:"add"`   // "Add to NovelCheck": make a book from this entry
+		Wrong   int64 `json:"wrong"` // "Wrong book?": it isn't this library book (kept unmatched until a new choice)
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad request")
@@ -59,6 +60,14 @@ func (s *Server) handleKindleMatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Kind == "device" && strings.TrimSpace(body.Filename) == "" || body.Kind == "koreader" && strings.TrimSpace(body.Title) == "" {
 		writeErr(w, http.StatusBadRequest, "which book?")
+		return
+	}
+	if body.Wrong > 0 && body.Kind == "device" {
+		if err := s.Store.UnlinkDevice(u.ID, body.MatchRef, body.Wrong); err != nil {
+			writeStoreErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
 	if body.Add && body.BookID == 0 && !body.Ignored {

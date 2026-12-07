@@ -21,6 +21,7 @@ type Client struct {
 	GoogleAPIKey   string
 	OpenLibraryURL string
 	GoogleBooksURL string
+	English        bool // prefer a description in English (the family's language setting is English)
 }
 
 func New(googleKey string) *Client {
@@ -35,12 +36,33 @@ func New(googleKey string) *Client {
 // Blurb returns the best available summary: Open Library first, then Google
 // Books, then the existing (e.g. Calibre) description. source names where it
 // came from.
+// With English on, a description that isn't English is only taken when no English one is found.
 func (c *Client) Blurb(ctx context.Context, title, author, isbn, existing string) (blurb, source string) {
-	if b, err := c.openLibrary(ctx, title, author, isbn); err == nil && len(b) >= MinBlurbLen {
-		return b, "openlibrary"
+	var fallback, fallbackSource string
+	try := func(b, src string) bool {
+		if len(b) < MinBlurbLen {
+			return false
+		}
+		if !c.English || LooksEnglish(b) {
+			blurb, source = b, src
+			return true
+		}
+		if fallback == "" {
+			fallback, fallbackSource = b, src
+		}
+		return false
 	}
-	if b, err := c.googleBooks(ctx, title, author, isbn); err == nil && len(b) >= MinBlurbLen {
-		return b, "googlebooks"
+	if b, err := c.openLibrary(ctx, title, author, isbn); err == nil && try(b, "openlibrary") {
+		return
+	}
+	if b, err := c.googleBooks(ctx, title, author, isbn); err == nil && try(b, "googlebooks") {
+		return
+	}
+	if existing != "" && (!c.English || LooksEnglish(existing) || fallback == "") {
+		return existing, "local"
+	}
+	if fallback != "" {
+		return fallback, fallbackSource
 	}
 	return existing, "local"
 }

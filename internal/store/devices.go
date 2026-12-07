@@ -46,8 +46,9 @@ func (s *Store) SaveDeviceInfo(userID int64, device, version string) {
 func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook) (int, error) {
 	ids := make([]int64, len(books))
 	ignored := make([]bool, len(books))
+	how := make([]string, len(books))
 	for i, b := range books {
-		ids[i], ignored[i] = s.findForDevice(userID, b)
+		ids[i], ignored[i], how[i] = s.matchDevice(userID, b)
 	}
 	tx, err := s.DB.Beginx()
 	if err != nil {
@@ -64,8 +65,8 @@ func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook)
 			bookID = ids[i]
 			matched++
 		}
-		if _, err := tx.Exec(`INSERT OR REPLACE INTO device_books (user_id, device, md5, filename, title, author, format, size, book_id, ignored, reported_at, percent, opened_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, userID, device, b.MD5, b.Filename, b.Title, b.Author, b.Format, b.Size, bookID, ignored[i], now, b.Percent, b.OpenedAt); err != nil {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO device_books (user_id, device, md5, filename, title, author, format, size, book_id, ignored, reported_at, percent, opened_at, matched_by)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, userID, device, b.MD5, b.Filename, b.Title, b.Author, b.Format, b.Size, bookID, ignored[i], now, b.Percent, b.OpenedAt, how[i]); err != nil {
 			return 0, err
 		}
 	}

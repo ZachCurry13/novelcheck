@@ -44,6 +44,10 @@ type KindleBook struct {
 	Old     bool    `db:"-" json:"old_rules"`   // rated under older rules
 	Rules   int     `db:"rules_version" json:"-"`
 	Model   string  `db:"analysis_model" json:"-"`
+	Device  string  `db:"device" json:"device"` // which report it came from, with the file, for "Wrong book?"
+	File    string  `db:"filename" json:"filename"`
+	MD5     string  `db:"md5" json:"md5"`
+	How     string  `db:"matched_by" json:"matched_by"` // how it was matched (store.matchDevice)
 }
 
 // KindleLibrary lists what a Kindle last reported, newest opened first, then by title.
@@ -51,7 +55,8 @@ func (s *Store) KindleLibrary(userID int64, device string) []KindleBook {
 	out := []KindleBook{}
 	_ = s.DB.Select(&out, `SELECT COALESCE(d.book_id, 0) AS book_id, COALESCE(NULLIF(b.title, ''), d.title) AS title,
 		COALESCE(NULLIF(b.author, ''), d.author) AS author, d.format, d.percent, b.spice_level, COALESCE(b.status, '') AS status,
-		COALESCE(b.rules_version, 0) AS rules_version, COALESCE(b.analysis_model, '') AS analysis_model, COALESCE(b.hc_rating, 0) AS stars
+		COALESCE(b.rules_version, 0) AS rules_version, COALESCE(b.analysis_model, '') AS analysis_model, COALESCE(b.hc_rating, 0) AS stars,
+		d.device, d.filename, d.md5, d.matched_by
 		FROM device_books d LEFT JOIN books b ON b.id = d.book_id WHERE d.user_id = ? AND d.device = ? AND d.ignored = 0
 		ORDER BY d.opened_at DESC, d.title COLLATE NOCASE LIMIT 3000`, userID, device)
 	for i := range out {

@@ -1144,3 +1144,11 @@ CREATE TABLE IF NOT EXISTS libby_wish_alerts (
     wish_id INTEGER PRIMARY KEY REFERENCES wishlist(id) ON DELETE CASCADE,
     at      INTEGER NOT NULL
 );
+-- "Wrong book?" on the Kindle page: this e-reader book (by its fingerprint, else its file name) is not that library
+-- book. The matcher skips that book for it and may still find the right one.
+CREATE TABLE IF NOT EXISTS device_wrong (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,
+    book_id INTEGER NOT NULL,
+    PRIMARY KEY (user_id, key, book_id)
+);

@@ -6,6 +6,13 @@ becomes the release notes for that version and is shown in the app under
 
 ## [2.1.76]
 
+### 📱 Kindle page: "Wrong book?"
+- A book on the **Kindle** page that opens a different library book has a **Wrong book?** button (tap twice). It's unlinked, never linked to that book again, and an Amazon ID or file fingerprint that led to it is forgotten; NovelCheck can still find the right book later.
+- The bug link lists e-reader books linked to a library book with another title, and how each was matched (by its fingerprint or Amazon ID, the file name, or the title only), so a wrong match can be traced.
+
+### 🇺🇸 English descriptions first
+- When the language setting is English, a book's description is taken in English when one exists; a description in another language (from a foreign edition) is only used when nothing English is found. Descriptions already saved stay until the book's description is looked up again.
+
 ### 📄 Pages for books finished elsewhere
 - **Stats → the finished-books list** said "0 pages in those books" for a book finished on a plain Kindle and logged on Hardcover or an imported list without a page count. Such a book now takes the printed page count NovelCheck knows for it, and when no count is known the tile shows "–" instead of 0.
 
