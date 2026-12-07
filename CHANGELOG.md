@@ -15,7 +15,7 @@ becomes the release notes for that version and is shown in the app under
 - Time to finish and reading level work right away for any EPUB, without the AI reading.
 
 ### 🆓 More free books
-- Free books' catalog settings offer one tap **Unglue.it** (books their authors released for free) and **Wolne Lektury** (Polish classics); a catalog with only a list of books (no search) can now be searched in that list, and catalog downloads get up to 90 seconds. Standard Ebooks stays a link to its site (it hands out its files to people in a browser, and its feeds are for members).
+- Free books' catalog settings offer one tap **Unglue.it** (books their authors released for free); a catalog with only a list of books (no search) can now be searched in that list, and catalog downloads get up to 90 seconds. Standard Ebooks stays a link to its site (it hands out its files to people in a browser, and its feeds are for members).
 
 ## [2.1.78]
 

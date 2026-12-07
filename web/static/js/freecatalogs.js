@@ -8,7 +8,6 @@ const BLANK = { name: "", url: "", user: "", pass: "", auto: true, off: false, p
 // Free, legal catalogs that work with NovelCheck, to add with one tap (checked 7 December 2026).
 const SUGGESTED = [
   { name: "Unglue.it", url: "https://unglue.it/api/opds/epub/?order_by=popular", about: "books their authors released for free (the popular ones)" },
-  { name: "Wolne Lektury", url: "https://wolnelektury.pl/opds/", about: "classics in Polish" },
 ];
 
 export async function catalogEditor(host, onChange) {
