@@ -69,6 +69,7 @@ func (s *Service) For(u *store.User, catalogID int64) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	Quick(signals, s.Store.FinishDays(u.ID))
 	picks := Rank(pool, signals, s.Store.FamilyReads(u.ID), shortlist)
 	res := Result{Items: []Item{}, Outside: []llm.SuggestOutside{}, Mode: modeName(mode)}
 	liked := false

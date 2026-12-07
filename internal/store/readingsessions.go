@@ -111,3 +111,20 @@ func (s *Store) BookPages(userID, bookID int64) int {
 	_ = s.DB.Get(&n, `SELECT COALESCE(MAX(pages), 0) FROM koreader_books WHERE user_id = ? AND book_id = ?`, userID, bookID)
 	return n
 }
+
+// FinishDays is, for each book someone finished, how many days passed from the first to the last measured sitting
+// with it (KOReader's statistics and NovelCheck's reader; books without sittings are left out).
+func (s *Store) FinishDays(userID int64) map[int64]int {
+	var rows []struct {
+		Book int64 `db:"book_id"`
+		Span int64 `db:"span"`
+	}
+	_ = s.DB.Select(&rows, `SELECT r.book_id, MAX(r.ended_at) - MIN(r.started_at) AS span FROM reading_sessions r
+		JOIN queue_items q ON q.book_id = r.book_id AND q.user_id = r.user_id AND q.status = 'finished'
+		WHERE r.user_id = ? AND r.book_id IS NOT NULL AND r.source IN ('koreader', 'app') GROUP BY r.book_id`, userID)
+	out := make(map[int64]int, len(rows))
+	for _, r := range rows {
+		out[r.Book] = int(r.Span/86400) + 1
+	}
+	return out
+}

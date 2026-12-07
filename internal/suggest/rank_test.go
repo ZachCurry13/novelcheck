@@ -130,3 +130,31 @@ func TestSample(t *testing.T) {
 		t.Fatalf("a small library shows everything: %d", len(all))
 	}
 }
+
+// A book finished in a few days pulls its look-alikes up and says so; a book far spicier than the reader usually
+// finishes drops.
+func TestQuickFinishesAndUsualSpice(t *testing.T) {
+	sig := func(id int64, title, desc string, spice int) store.SuggestSignal {
+		return store.SuggestSignal{SuggestBook: store.SuggestBook{ID: id, Title: title, Description: desc, Spice: spice}, Weight: 3, Status: "finished"}
+	}
+	signals := []store.SuggestSignal{
+		sig(1, "Red Rising", "rebellion mars colony warrior caste uprising", 1),
+		sig(2, "Slow Tea", "gardening tea leaves quiet porch afternoon", 1),
+		sig(3, "A", "x", 0), sig(4, "B", "y", 1), sig(5, "C", "z", 1),
+	}
+	Quick(signals, map[int64]int{1: 4, 2: 40})
+	if signals[0].Weight != 4.5 || signals[0].Days != 4 || signals[1].Weight != 3 {
+		t.Fatalf("quick finishes weigh more: %+v %+v", signals[0], signals[1])
+	}
+	pool := []store.SuggestBook{
+		{ID: 10, Title: "Mars Revolt", Description: "rebellion on a mars colony, a warrior caste uprising", Spice: 1},
+		{ID: 11, Title: "Mars Heat", Description: "rebellion on a mars colony, a warrior caste uprising", Spice: 4},
+	}
+	picks := Rank(pool, signals, nil, 5)
+	if len(picks) == 0 || picks[0].Book.ID != 10 || picks[0].Reason != "Like Red Rising, which you finished in 4 days" {
+		t.Fatalf("picks: %+v", picks)
+	}
+	if len(picks) > 1 && picks[1].Score >= picks[0].Score*0.7 {
+		t.Fatalf("the far spicier twin drops: %+v", picks)
+	}
+}

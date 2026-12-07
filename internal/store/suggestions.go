@@ -44,6 +44,7 @@ type SuggestSignal struct {
 	Weight float64 `db:"weight"`
 	Status string  `db:"status"` // queued, reading, finished, up, down, read (a 👎 "already read it")
 	Reason string  `db:"reason"` // why a 👎 (see DownReasons)
+	Days   int     `db:"-"`      // a finished book: the days it took, when measured (0 = unknown)
 }
 
 // DownReasons are the optional answers to "Why not?" after a 👎.

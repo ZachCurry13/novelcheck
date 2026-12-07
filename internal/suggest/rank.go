@@ -7,6 +7,7 @@ package suggest
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -46,6 +47,7 @@ func Rank(pool []store.SuggestBook, signals []store.SuggestSignal, family map[in
 		liked = liked || s.Weight > 0
 	}
 
+	usual := usualSpice(signals)
 	var picks []Pick
 	for i, b := range pool {
 		v := c.vector(docs[i])
@@ -63,6 +65,9 @@ func Rank(pool []store.SuggestBook, signals []store.SuggestSignal, family map[in
 			total += w
 			if w > best {
 				best, reason = w, why
+				if s.Days > 0 && s.Days <= quickDays && strings.HasPrefix(why, "Like ") {
+					reason = fmt.Sprintf("%s, which you finished in %s", why, plural(s.Days, "day"))
+				}
 			}
 		}
 		if f := family[b.ID]; f > 0 {
@@ -71,6 +76,9 @@ func Rank(pool []store.SuggestBook, signals []store.SuggestSignal, family map[in
 			} else if total > 0 {
 				total += 0.3 * float64(f)
 			}
+		}
+		if usual >= 0 && b.Spice > usual+1 && b.Spice >= 2 {
+			total *= 0.6 // well above the pepper level this reader usually finishes
 		}
 		if total < minScore {
 			continue
