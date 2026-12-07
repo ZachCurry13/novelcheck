@@ -43,7 +43,7 @@ function sessionHTML(s) {
     <span class="min-w-0 flex-1">
       <span class="flex items-baseline justify-between gap-2"><b class="text-lg">${esc(len)}</b><span class="text-sm text-slate-400">${clock(s.started_at)}</span></span>
       <span class="block truncate font-semibold">${esc(s.title || "A book")}</span>
-      <span class="block truncate text-sm text-slate-400">${esc(s.authors || "")}${pages}</span>
+      <span class="block truncate text-sm text-slate-400">${esc(s.authors || "")}${pages}${s.source === "audio" ? " · 🎧 listened" : ""}</span>
       <span class="mt-2 block h-2 overflow-hidden rounded-full bg-slate-800"><span class="block h-2 bg-indigo-400" data-left="${(s.from_pct * 100).toFixed(1)}" data-pct="${Math.max(moved * 100, 0.8).toFixed(1)}"></span></span>
       <span class="mt-1 flex justify-between text-xs text-slate-400"><span>${pct(s.from_pct)} → ${pct(s.to_pct)}</span><span>${pace}</span></span>
       <span class="mt-2 flex flex-wrap gap-2 text-xs"><span class="chip-none">${esc(s.device || "")}</span>${s.estimated ? `<span class="chip-none text-sky-300">Estimated</span>` : `<span class="chip-none text-emerald-300">Measured</span>`}</span>

@@ -99,6 +99,8 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Put("/books/{id}/position", s.handleReaderPosition)
 	r.Get("/me/reading-log", s.handleReadingLog)
 	r.Get("/me/highlights", s.handleAllHighlights)
+	r.Get("/me/goal", s.handleGoal)
+	r.Put("/me/goal", s.handleGoal)
 	r.Get("/challenges", s.handleChallenges)
 	r.Post("/challenges", s.handleCreateChallenge)
 	r.Post("/challenges/read-photo", s.handleBoardPhoto)

@@ -123,6 +123,7 @@ func (s *Server) handleReadingLog(w http.ResponseWriter, r *http.Request) {
 			out = append(out, e)
 		}
 	}
+	out = append(out, s.listenedBetween(r.Context(), u, from, to)...)
 	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt < out[j].StartedAt })
 	writeJSON(w, http.StatusOK, map[string]any{"sessions": out})
 }

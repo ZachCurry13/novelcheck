@@ -1115,3 +1115,13 @@ CREATE TABLE IF NOT EXISTS book_colors (
     book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
     colors  TEXT NOT NULL DEFAULT ''
 );
+-- A person's daily reading goal: minutes a day, an optional reminder time ("20:30", in their own time zone), whether
+-- listening counts, and the day the last reminder went out.
+CREATE TABLE IF NOT EXISTS reading_goals (
+    user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    minutes       INTEGER NOT NULL DEFAULT 20,
+    remind_at     TEXT NOT NULL DEFAULT '',
+    listening     INTEGER NOT NULL DEFAULT 1,
+    tz            TEXT NOT NULL DEFAULT '',
+    last_reminded TEXT NOT NULL DEFAULT ''
+);

@@ -1,5 +1,6 @@
 // Home (the start screen, 2.0): what is next for this person, new books, their asks and the answers, and for parents the asks waiting
 // for an answer; for admins also how healthy NovelCheck is and the inbox of things that need a decision.
+import { mountGoalCard } from "./goalcard.js";
 import { get, post, put } from "./api.js";
 import { esc, attempt, toast } from "./ui.js";
 
@@ -133,6 +134,7 @@ export async function renderHome(view) {
     const add = d.may_upload ? `<section class="card text-sm">Add books by dragging them onto the box at the top of the <a href="#/library" class="underline">Library</a>.</section>` : "";
     const host = view.querySelector("#home");
     host.innerHTML = [runningHTML(d.running), setupHTML(d.setup), healthHTML(d.health), autopilotHTML(d.autopilot), accuracyHTML(d.accuracy), askedHTML(d.requests || []), inboxHTML(d.inbox || []), quickHTML(d), next, fresh, mineHTML(d.my_requests), askFormHTML, lost, add].join("") || "";
+    mountGoalCard(host); // the daily goal, fetched apart (friends' accounts have none)
     if (d.autopilot) watchRunning(view, host, null, true); // only admins have the autopilot card, and the running list; Home itself is kept ready, so this is asked apart
     const want = new URLSearchParams(location.hash.split("?")[1] || "").get("ask"); // from "Ask a parent" in the Library
     if (want) host.querySelector("#ask").title.value = want;
