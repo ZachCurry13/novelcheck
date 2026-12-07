@@ -11,6 +11,7 @@ import { bindBars } from "./readerbars.js";
 import { startRecording, note as record } from "./debugrec.js";
 import { savePosition, pendingPosition, flushPositions } from "./offline.js";
 import { sessionTurn } from "./readsession.js";
+import { headsUp } from "./headsup.js";
 
 startRecording(); // the reader's errors reach the bug report like the app's
 
@@ -21,6 +22,7 @@ const api = (path, opts = {}) => fetch(path, { credentials: "same-origin", ...op
 let view;
 let moved = () => {}; // the bottom bar's slider and labels, once the book is open
 let saveTimer;
+let warnAhead = () => {}; // heads-up before a heavy part
 let lastSaved = "";
 const status = { chapter: "", fraction: 0, left: null };
 
@@ -126,6 +128,7 @@ function onRelocate({ detail }) {
   moved(detail);
   save(detail.cfi, status.fraction, readerXPointer(detail));
   sessionTurn(id, status.fraction, detail.cfi); // the reading log
+  warnAhead(status.fraction);
 }
 
 async function start() {
@@ -154,6 +157,7 @@ async function start() {
   $("#reader-book").append(view);
   view.addEventListener("load", onLoad);
   view.addEventListener("relocate", onRelocate);
+  headsUp(id, (text) => note(text)).then((f) => (warnAhead = f));
   try {
     await view.open(file);
   } catch (err) {

@@ -4,6 +4,19 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.79]
+
+### 🧠 A smarter library: books read once, remembered
+- **Collections → 🔎 Find that book → "Read books for the smart library"** (admins, off until you turn it on): NovelCheck reads your Calibre EPUBs one at a time in the background, only with the AI on your own computers, Nightstand books first. For each part of a book it keeps a short recap, the characters, which themes are really part of it, and where the heavy scenes are. A book is read once; a long novel can take half an hour or more, so a whole library takes weeks.
+- **What a book is "about" is measured:** a theme (Christmas, winter, a school, enemies to lovers…) counts only when it is part of at least 25% of the book (10 to 25% is "some"; tropes need 12%). One Christmas page doesn't make a Christmas book.
+- **Collections and challenge squares use it:** for a book that has been read, that decides, not a word in its description.
+- **On a book's page:** how long it will take you at your pace, reading level, what it's about, **Catch me up** and **Who's who** only as far as you've read, **Previously** for the book before in the series, where the heavy parts are (with an optional warning in NovelCheck's reader), and **Questions to talk about**.
+- **Find that book:** search what happens in read books ("a girl finds a door in a tree"), or browse by holiday, season, setting, theme or trope.
+- Time to finish and reading level work right away for any EPUB, without the AI reading.
+
+### 🆓 More free books
+- Free books' catalog settings offer one tap **Unglue.it** (books their authors released for free) and **Wolne Lektury** (Polish classics); a catalog with only a list of books (no search) can now be searched in that list, and catalog downloads get up to 90 seconds. Standard Ebooks stays a link to its site (it hands out its files to people in a browser, and its feeds are for members).
+
 ## [2.1.78]
 
 ### 🆓 Slow free-book downloads
