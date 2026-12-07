@@ -48,7 +48,7 @@ export function listReport(m, s) {
   const authors = count(books.filter((x) => x.author), (x) => x.author);
   const withPages = books.filter((x) => x.pages > 0);
   const parts = [`<div class="card grid grid-cols-2 gap-4 sm:grid-cols-3">${[
-    bigNum("🏁", n(books.length), "Books finished"), bigNum("📄", n(pages), "Pages in those books"), bigNum("✍️", n(authors.length), "Authors"),
+    bigNum("🏁", n(books.length), "Books finished"), (pages ? bigNum("📄", n(pages), "Pages in those books") : bigNum("📄", "–", "Pages (not known for these books)")), bigNum("✍️", n(authors.length), "Authors"),
     rated.length ? bigNum("⭐", avg.toFixed(1), `Average of your ${plural(rated.length, "rating")}`) : "",
     withPages.length ? bigNum("📏", n(Math.round(pages / withPages.length)), "Pages in an average book") : "",
     bigNum("🔁", n(books.reduce((t, x) => t + Math.max(0, (x.reads || 1) - 1), 0)), "Re-reads"),

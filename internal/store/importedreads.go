@@ -26,7 +26,8 @@ func (s *Store) SaveImportedRead(userID, bookID int64, r ImportedRead) error {
 // ImportedFinished lists the books the person's lists say they finished on a known day, newest first.
 func (s *Store) ImportedFinished(userID int64) []ImportedRead {
 	out := []ImportedRead{}
-	_ = s.DB.Select(&out, `SELECT b.title, b.author AS authors, r.book_id, r.finished AS finished_at, r.pages, r.rating, r.format, r.reads
+	_ = s.DB.Select(&out, `SELECT b.title, b.author AS authors, r.book_id, r.finished AS finished_at,
+		CASE WHEN r.pages > 0 THEN r.pages ELSE b.hc_pages END AS pages, r.rating, r.format, r.reads
 		FROM imported_reads r JOIN books b ON b.id = r.book_id
 		WHERE r.user_id = ? AND r.finished != '' ORDER BY r.finished DESC`, userID)
 	return out

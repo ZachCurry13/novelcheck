@@ -6,6 +6,9 @@ becomes the release notes for that version and is shown in the app under
 
 ## [2.1.76]
 
+### 📄 Pages for books finished elsewhere
+- **Stats → the finished-books list** said "0 pages in those books" for a book finished on a plain Kindle and logged on Hardcover or an imported list without a page count. Such a book now takes the printed page count NovelCheck knows for it, and when no count is known the tile shows "–" instead of 0.
+
 ### 🐞 Fewer false bug reports
 - A book without a cover picture no longer counts as an error in the app's bug recorder (the app already shows a plain stand-in), so it doesn't send bug reports by itself for it.
 

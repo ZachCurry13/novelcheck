@@ -294,7 +294,8 @@ type HardcoverRead struct {
 // HardcoverFinished lists the books Hardcover says the person finished, on a known day.
 func (s *Store) HardcoverFinished(userID int64) []HardcoverRead {
 	out := []HardcoverRead{}
-	_ = s.DB.Select(&out, `SELECT title, authors, book_id, finished_at, pages, rating FROM hardcover_books
-		WHERE user_id = ? AND status = 3 AND finished_at != '' ORDER BY finished_at DESC`, userID)
+	_ = s.DB.Select(&out, `SELECT h.title, h.authors, h.book_id, h.finished_at,
+		CASE WHEN h.pages > 0 THEN h.pages ELSE COALESCE((SELECT b.hc_pages FROM books b WHERE b.id = h.book_id), 0) END AS pages, h.rating
+		FROM hardcover_books h WHERE h.user_id = ? AND h.status = 3 AND h.finished_at != '' ORDER BY h.finished_at DESC`, userID)
 	return out
 }
