@@ -173,11 +173,17 @@ func (cl *Client) searchURL(ctx context.Context, cat Catalog) (string, error) {
 func (cl *Client) Search(ctx context.Context, cat Catalog, query string) ([]Item, error) {
 	tmpl, err := cl.searchURL(ctx, cat)
 	if err != nil {
+		if items, lerr := cl.list(ctx, cat, query); lerr == nil {
+			return items, nil // no search of its own: look through the books it lists
+		}
 		return nil, err
 	}
 	addr := strings.ReplaceAll(tmpl, "{searchTerms}", url.QueryEscape(query))
 	data, err := cl.get(ctx, cat, addr, maxFeed)
 	if err != nil {
+		if items, lerr := cl.list(ctx, cat, query); lerr == nil {
+			return items, nil // its search is for members only: the open list is still searched
+		}
 		return nil, err
 	}
 	if isJSON(data) {
@@ -188,34 +194,14 @@ func (cl *Client) Search(ctx context.Context, cat Catalog, query string) ([]Item
 		return nil, errors.New("the catalog's answer was not readable")
 	}
 	base, _ := url.Parse(addr)
-	items := []Item{}
-	for _, e := range f.Entries {
-		href := ""
-		for _, l := range e.Links {
-			if strings.HasPrefix(l.Rel, "http://opds-spec.org/acquisition") && strings.Contains(l.Type, "epub") {
-				if r, err := base.Parse(l.Href); err == nil {
-					href = r.String()
-				}
-				break
-			}
-		}
-		if href == "" {
-			continue
-		}
-		names := []string{}
-		for _, a := range e.Authors {
-			names = append(names, strings.TrimSpace(a.Name))
-		}
-		items = append(items, Item{Title: strings.TrimSpace(e.Title), Author: strings.Join(names, " & "), Href: href})
-		if len(items) == 40 {
-			break
-		}
-	}
-	return items, nil
+	return f.items(base, nil), nil
 }
 
 // Fetch downloads an EPUB from the catalog's own site, refusing anything that is not a zip or is too big.
 func (cl *Client) Fetch(ctx context.Context, cat Catalog, href string) ([]byte, error) {
+	slow := *cl.HTTP // a whole book may take longer than a search: 90 s
+	slow.Timeout = 90 * time.Second
+	cl = &Client{HTTP: &slow}
 	data, err := cl.get(ctx, cat, href, maxBook)
 	if err != nil {
 		return nil, err
@@ -238,8 +224,12 @@ func (cl *Client) Fetch(ctx context.Context, cat Catalog, href string) ([]byte, 
 
 // Probe says whether the catalog answers and has a search (what a person pressing Test wants to know).
 func (cl *Client) Probe(ctx context.Context, cat Catalog) error {
-	_, err := cl.searchURL(ctx, cat)
-	return err
+	if _, err := cl.searchURL(ctx, cat); err != nil {
+		if _, lerr := cl.list(ctx, cat, ""); lerr != nil {
+			return err // neither a search nor a list of books
+		}
+	}
+	return nil
 }
 
 // sameSite says whether host is the catalog's host or one of its subdomains (a download is often passed on to a file server like

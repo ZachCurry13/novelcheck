@@ -5,6 +5,12 @@ import { esc, attempt } from "./ui.js";
 
 const BLANK = { name: "", url: "", user: "", pass: "", auto: true, off: false, prio: 0, daily: 0 };
 
+// Free, legal catalogs that work with NovelCheck, to add with one tap (checked 7 December 2026).
+const SUGGESTED = [
+  { name: "Unglue.it", url: "https://unglue.it/api/opds/epub/?order_by=popular", about: "books their authors released for free (the popular ones)" },
+  { name: "Wolne Lektury", url: "https://wolnelektury.pl/opds/", about: "classics in Polish" },
+];
+
 export async function catalogEditor(host, onChange) {
   const d = await attempt(() => get("/api/admin/free-catalogs"));
   if (!d) return;
@@ -24,6 +30,8 @@ export async function catalogEditor(host, onChange) {
   const draw = () => {
     host.innerHTML = `<details class="card mt-6"><summary class="cursor-pointer font-semibold">Other catalogs (admin)</summary>
       <p class="mt-2 text-sm text-slate-400">Add an OPDS catalog (for example a library's, or a Calibre-Web of your own; Standard Ebooks' feed, https://standardebooks.org/feeds/opds, wants a login from its Patrons Circle) and everyone can search it here. A password stays on the server. Only books from that catalog's own site are fetched. Add catalogs of books that are free to share (public domain or openly licensed).</p>
+      <div class="mt-3 flex flex-wrap gap-2">${SUGGESTED.filter((g) => !list.some((c) => c.url === g.url)).map((g) => `<button type="button" data-suggest="${esc(g.url)}" class="btn-secondary py-1 text-sm" title="${esc(g.about)}">+ ${esc(g.name)} <span class="text-slate-400">${esc(g.about)}</span></button>`).join("")}</div>
+      <p class="mt-2 text-xs text-slate-400">Standard Ebooks (beautifully made classics) is free to download on its own site: <a class="underline" href="https://standardebooks.org/ebooks" target="_blank" rel="noopener">standardebooks.org</a>.</p>
       <div class="mt-3 space-y-3">${[...list, BLANK].map(card).join("")}</div></details>`;
   };
   const read = (el, c) => {
@@ -37,6 +45,8 @@ export async function catalogEditor(host, onChange) {
     if (r) { list = r.catalogs; draw(); onChange(); }
   };
   host.onclick = async (e) => {
+    const sug = SUGGESTED.find((g) => g.url === e.target.closest("[data-suggest]")?.dataset.suggest);
+    if (sug) return save([...list, { ...BLANK, name: sug.name, url: sug.url, auto: false }]);
     const el = e.target.closest("[data-i]");
     if (!el) return;
     const i = Number(el.dataset.i), c = list[i];
