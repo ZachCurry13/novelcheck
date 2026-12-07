@@ -83,11 +83,11 @@ func plural(n int, one string) string {
 }
 
 // summaryMessage is the notice for a period of reading.
-func summaryMessage(p summaryPeriod, seconds int64, days int) push.Message {
+func summaryMessage(p summaryPeriod, seconds int64, days int, extra string) push.Message {
 	read := fmt.Sprintf("%s over %s", hoursAndMinutes(seconds), plural(days, "day"))
 	switch p.kind {
 	case "week":
-		return push.Message{Title: "Your week in reading", Body: read + ". Tap to see your week.", URL: "/#/stats", Tag: "summary"}
+		return push.Message{Title: "Your week in reading", Body: read + extra + ". Tap to see your week.", URL: "/#/stats", Tag: "summary"}
 	case "month":
 		return push.Message{Title: fmt.Sprintf("Your %s Wrapped is ready", p.from.Format("January")), Body: read + ". Tap to play.", URL: "/#/stats?play=month:-1", Tag: "summary"}
 	}
@@ -119,10 +119,17 @@ func (s *Server) SendSummaries(now time.Time, send func(userID int64, m push.Mes
 			if subs, _ := s.Store.UserPushSubs(uid); len(subs) == 0 {
 				continue // no phone notifications on yet: asked again at the next look, until the period is two days old
 			}
-			send(uid, summaryMessage(p, seconds, days))
+			extra := ""
+			if p.kind == "week" {
+				extra = s.weekExtra(uid, p, loc)
+			}
+			send(uid, summaryMessage(p, seconds, days, extra))
 			s.Store.MarkSummarySent(uid, p.key)
 			sent++
 		}
+	}
+	if len(due) > 0 && due[0].kind == "week" {
+		sent += s.sendKidWeeks(due[0], loc, send)
 	}
 	return sent
 }
