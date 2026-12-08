@@ -3,6 +3,7 @@ package challenge
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // Passages finds where a book's text mentions any of words (whole words, any case) and returns up to max short
@@ -74,7 +75,7 @@ func QuoteIn(quote string, passages []string) bool {
 func squash(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127 {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) { // not curly quotes or dashes: a model retypes them
 			b.WriteRune(r)
 		}
 	}
