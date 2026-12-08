@@ -33,7 +33,7 @@ func (s *Store) queueItems(userID int64, filter string) ([]QueueItem, error) {
 	err := s.DB.Select(&items, `SELECT q.id, q.book_id, q.position, q.status, q.delivery_note,
 		q.updated_at, b.title, b.author, b.classification, b.status AS book_status, b.spice_level, `+deepChangeCol+`, `+ownedCond+` AS owned
 		FROM queue_items q JOIN books b ON b.id = q.book_id
-		WHERE q.user_id = ? `+filter+`
+		WHERE q.user_id = ? AND NOT EXISTS (SELECT 1 FROM hidden_books hh WHERE hh.book_id = q.book_id AND hh.user_id = q.user_id) `+filter+`
 		ORDER BY CASE q.status WHEN 'reading' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END,
 			q.position, q.id`, userID)
 	return items, err

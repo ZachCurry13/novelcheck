@@ -76,7 +76,11 @@ func visibilityClause(u *User) (string, []any) { return visibility(u, false) }
 
 // visibility is visibilityClause; listed is for the lists everyone shares
 // (Discover, events) and a book's page, which a friend sees whole.
-func visibility(u *User, listed bool) (string, []any) {
+func visibility(u *User, listed bool) (string, []any) { return visibilityFor(u, listed, false) }
+
+// visibilityFor is visibility; shelf is for a book on the person's own Nightstand: it opens even when its library is
+// switched off for their pages (the Nightstand lists it). Content rules and "Remove from my library" still apply.
+func visibilityFor(u *User, listed, shelf bool) (string, []any) {
 	if u == nil {
 		return "", nil
 	}
@@ -122,19 +126,21 @@ func visibility(u *User, listed bool) (string, []any) {
 		clause += " AND EXISTS (SELECT 1 FROM collection_books kb JOIN user_collections kc ON kc.collection_id = kb.collection_id WHERE kb.book_id = b.id AND kc.user_id = ?)"
 		args = append(args, u.ID)
 	}
-	// A friend sees her own library and the shared lists, never the family's (friend.go).
-	if u.Role == RoleFriend {
-		fc, fa := friendClause(u, listed)
-		clause += fc
-		args = append(args, fa...)
-	}
-	// Libraries: a book only in libraries the viewer can't see (someone else's private one) or turned off
-	// ("Show on my pages") is left out. (A split box set's book is where the box set is.)
-	clause += ` AND (NOT EXISTS (SELECT 1 FROM catalog_books pn WHERE pn.book_id = b.id OR pn.book_id IN (SELECT pm.box_id FROM box_members pm WHERE pm.book_id = b.id))
+	if !shelf {
+		// A friend sees her own library and the shared lists, never the family's (friend.go).
+		if u.Role == RoleFriend {
+			fc, fa := friendClause(u, listed)
+			clause += fc
+			args = append(args, fa...)
+		}
+		// Libraries: a book only in libraries the viewer can't see (someone else's private one) or turned off
+		// ("Show on my pages") is left out. (A split box set's book is where the box set is.)
+		clause += ` AND (NOT EXISTS (SELECT 1 FROM catalog_books pn WHERE pn.book_id = b.id OR pn.book_id IN (SELECT pm.box_id FROM box_members pm WHERE pm.book_id = b.id))
 		OR EXISTS (SELECT 1 FROM catalog_books pv JOIN catalogs pc ON pc.id = pv.catalog_id
 			WHERE (pv.book_id = b.id OR pv.book_id IN (SELECT pm.box_id FROM box_members pm WHERE pm.book_id = b.id)) AND (? OR pc.private = 0 OR pc.owner_id = ?)
 			AND ` + shownCond + `))`
-	args = append(args, u.Role == RoleAdmin, u.ID, u.ID, u.Role == RoleAdmin, u.ID)
+		args = append(args, u.Role == RoleAdmin, u.ID, u.ID, u.Role == RoleAdmin, u.ID)
+	}
 	// A book this person removed from their own view of the library ("Remove from my library").
 	clause += " AND NOT EXISTS (SELECT 1 FROM hidden_books hh WHERE hh.book_id = b.id AND hh.user_id = ?)"
 	args = append(args, u.ID)

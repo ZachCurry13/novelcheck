@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.80]
+
+### 🛏️ Nightstand books open
+- A book on your Nightstand could answer "not found" when tapped, if its library was switched off for your pages. It now opens (your content rules still apply).
+- A book you removed from your library no longer stays listed on your Nightstand.
+
 ## [2.1.79]
 
 ### 🧠 A smarter library: books read once, remembered

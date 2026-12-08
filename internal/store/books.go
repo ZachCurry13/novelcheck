@@ -97,11 +97,21 @@ func (s *Store) BookByID(id int64, viewer *User) (*Book, error) {
 	q := `SELECT ` + bookCols + derivedCols + `, '' AS catalogs FROM books b WHERE b.id = ?` + where
 	var b Book
 	err := s.DB.Get(&b, q, append([]any{id}, args...)...)
+	if errors.Is(err, sql.ErrNoRows) && viewer != nil && !viewer.IsFriend() && s.onNightstand(viewer.ID, id) {
+		where, args = visibilityFor(viewer, true, true)
+		err = s.DB.Get(&b, `SELECT `+bookCols+derivedCols+`, '' AS catalogs FROM books b WHERE b.id = ?`+where, append([]any{id}, args...)...)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	HideFamily(viewer, &b)
 	return &b, err
+}
+
+func (s *Store) onNightstand(userID, bookID int64) bool {
+	var n int
+	_ = s.DB.Get(&n, `SELECT COUNT(*) FROM queue_items WHERE user_id = ? AND book_id = ? AND hidden = 0`, userID, bookID)
+	return n > 0
 }
 
 func (s *Store) BookCopies(bookID int64) ([]BookCopy, error) {
