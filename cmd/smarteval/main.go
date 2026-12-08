@@ -31,6 +31,7 @@ func main() {
 	every := flag.Int("spice-every", 5, "check spice on every Nth part")
 	themesOnly := flag.Bool("themes-only", false, "only the theme passages: no recaps, characters or spice")
 	dump := flag.String("dump", "", "also write each book's theme shares and the theme passages' recaps to this folder")
+	from := flag.String("replay", "", "only the final review, on the -dump files in this folder")
 	flag.Parse()
 	client := llm.New("openai", *base, "", true)
 	askAs := func(schema map[string]any, system, user string) (string, error) {
@@ -43,6 +44,12 @@ func main() {
 		return out, err
 	}
 	ask := func(system, user string) (string, error) { return askAs(nil, system, user) }
+	if *from != "" {
+		for _, id := range strings.Split(*ids, ",") {
+			replay(askAs, filepath.Join(*from, id+".json"), filepath.Join(*dir, id+".epub"), id)
+		}
+		return
+	}
 	if *spiceOnly {
 		for _, id := range strings.Split(*ids, ",") {
 			if sections, err := epub.Read(filepath.Join(*dir, id+".epub")); err == nil {
@@ -82,11 +89,9 @@ func main() {
 					fmt.Fprintln(os.Stderr, err)
 				}
 				words, themes = append(words, p.Words), append(themes, found)
-				if *dump != "" {
-					out, _ := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text))
-					f, _ := facts.Parse(out, p.Text)
-					recaps = append(recaps, f.Recap)
-				}
+				out, _ := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text))
+				f, _ := facts.Parse(out, p.Text)
+				recaps = append(recaps, f.Recap) // the final review reads these
 			}
 			if !*themesOnly {
 				if out, err := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text)); err == nil {
@@ -116,35 +121,18 @@ func main() {
 		for _, k := range backdrop {
 			shares[k] = max(shares[k], facts.About)
 		}
-		var found []string
-		for _, k := range facts.Keys() {
-			if shares[k] > 0 {
-				found = append(found, fmt.Sprintf("%s %.0f%%", k, shares[k]*100))
-			}
-		}
 		if *dump != "" {
 			raw, _ := json.Marshal(map[string]any{"title": t.title, "shares": shares, "set": backdrop, "matches": facts.Matches(words, themes, backdrop), "recaps": recaps, "about": t.about, "fine": fine[id], "not": t.not})
 			_ = os.WriteFile(filepath.Join(*dump, id+".json"), raw, 0o600)
 		}
-		is := func(k string) bool { return facts.Level(k, shares[k]) == "about" }
-		var missed, wrong []string
-		for _, k := range t.about {
-			if !is(k) {
-				missed = append(missed, k)
-			}
+		if err := review(askAs, path, recaps, shares); err != nil {
+			fmt.Fprintln(os.Stderr, id, err)
 		}
-		for _, k := range t.not {
-			if is(k) {
-				wrong = append(wrong, k)
-			}
-		}
-		var about, unexpected []string
+		scoreThemes(t, id, shares)
+		var found []string
 		for _, k := range facts.Keys() {
-			if is(k) {
-				about = append(about, k)
-				if !slices.Contains(t.about, k) && !slices.Contains(fine[id], k) {
-					unexpected = append(unexpected, k)
-				}
+			if shares[k] > 0 {
+				found = append(found, fmt.Sprintf("%s %.0f%%", k, shares[k]*100))
 			}
 		}
 		named := slices.DeleteFunc(slices.Clone(t.people), func(n string) bool {
@@ -155,8 +143,7 @@ func main() {
 			}
 			return true
 		})
-		fmt.Printf("parts %d (unusable %d), %s\nabout: %v\nall shares: %s\nexpected found %d/%d (missed %v)\nrightly absent %d/%d (wrongly in %v)\nthemes claimed %d, neither expected nor fair %v\ncharacters %d/%d\nspice alarms %d of %d parts checked\n",
-			len(parts), bad, time.Since(start).Round(time.Minute), about, strings.Join(found, ", "), len(t.about)-len(missed), len(t.about), missed,
-			len(t.not)-len(wrong), len(t.not), wrong, len(about), unexpected, len(named), len(t.people), high, tried)
+		fmt.Printf("parts %d (unusable %d), %s\nall shares: %s\ncharacters %d/%d\nspice alarms %d of %d parts checked\n",
+			len(parts), bad, time.Since(start).Round(time.Minute), strings.Join(found, ", "), len(named), len(t.people), high, tried)
 	}
 }

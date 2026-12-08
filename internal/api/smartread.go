@@ -107,17 +107,18 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 	sampled := facts.Sample(len(parts))
 	var counts []int // the sampled parts' words and themes: what the book's shares are worked out from
 	var themes [][]string
+	var recaps []string
 	whens := make([]string, len(parts)) // when each part is set (every part says)
-	note := func(i, words int, found []string) {
+	note := func(i, words int, found []string, recap string) {
 		if sampled[i] {
-			counts, themes = append(counts, words), append(themes, found)
+			counts, themes, recaps = append(counts, words), append(themes, found), append(recaps, recap)
 		}
 	}
 	for i, p := range parts {
 		from := float64(seen) / float64(total)
 		seen += p.Words
 		if old, ok := have[i]; ok && old.Words == p.Words { // read before a restart
-			note(i, p.Words, splitList(old.Themes))
+			note(i, p.Words, splitList(old.Themes), old.Recap)
 			whens[i] = old.When
 			continue
 		}
@@ -138,7 +139,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 				return err
 			}
 		}
-		note(i, p.Words, got.Themes)
+		note(i, p.Words, got.Themes, got.Recap)
 		whens[i] = got.When
 		people, _ := json.Marshal(got.People)
 		if err := s.Store.SavePart(id, store.BookPart{Idx: i, Words: p.Words, From: from, To: float64(seen) / float64(total),
@@ -150,13 +151,17 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		}
 	}
 	shares, set := facts.Shares(counts, themes), facts.Backdrop(whens)
+	won, err := s.reviewThemes(ctx, ais, id, bookSubjects(path, b), recaps, shares)
+	if err != nil {
+		return err
+	}
 	for _, k := range set { // set then, whatever it is about: it counts
 		shares[k] = max(shares[k], facts.About)
 	}
 	if err := s.Store.FinishFacts(id, len(parts), model, shares); err != nil {
 		return err
 	}
-	s.Store.SaveMatch(id, facts.Matches(counts, themes, set), set)
+	s.Store.SaveMatch(id, facts.Matches(counts, themes, append(won, set...)), set) // a theme that won never shows under SetFloor
 	return nil
 }
 

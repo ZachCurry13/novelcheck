@@ -12,6 +12,7 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🎯 Better theme reading (smart library)
 - Themes are read from passages spread over the book, each checked a second time, and a book must show a theme in 40% of them to be "about" it.
+- After reading, the book is judged as a whole using its subject headings, tags and moods, and a theme counts when two of three checks agree.
 - Llama models are tried last for themes: in testing they put far too many themes on every book.
 - Themes are still not 90% reliable in testing on public-domain books. "Read books for the smart library" is best left off until they are. {admin}
 

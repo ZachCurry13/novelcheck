@@ -31,6 +31,13 @@ func TestSmartReadOnce(t *testing.T) {
 			answer = `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "heavy": ["death"]}`
 		}
 		switch { // the two theme steps: the second drops what the first got wrong (summer)
+		case strings.Contains(body, "A family library tags books"): // the final review: both answers say winter and family
+			all := map[string]bool{}
+			for _, k := range facts.Keys() {
+				all[k] = k == "winter" || k == "family"
+			}
+			out, _ := json.Marshal(all)
+			answer = string(out)
 		case strings.Contains(body, "For EVERY key"):
 			all := map[string]bool{}
 			for _, k := range facts.Keys() {
@@ -66,7 +73,7 @@ func TestSmartReadOnce(t *testing.T) {
 	}
 	for n, body := range map[string]string{
 		"META-INF/container.xml": `<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
-		"c.opf":                  `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`,
+		"c.opf":                  `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:subject>Winter -- Juvenile fiction</dc:subject></metadata><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`,
 		"a.xhtml":                chapter("Chapter One"), "b.xhtml": chapter("Chapter Two"),
 	} {
 		w, _ := zw.Create(n)
@@ -91,7 +98,7 @@ func TestSmartReadOnce(t *testing.T) {
 		t.Fatalf("facts %+v, %d parts", read, len(parts))
 	}
 	shares := st.ThemeShares(id)
-	if shares["winter"] < 0.99 || shares["magic"] <= 0 || shares["magic"] >= 1 || shares["summer"] != 0 {
+	if shares["winter"] < 0.99 || shares["magic"] <= 0 || shares["magic"] >= facts.About || shares["family"] != facts.About || shares["summer"] != 0 { // magic lost the vote, family won it
 		t.Fatalf("shares %v", shares)
 	}
 	if _, more := st.NextToRead(); more {
@@ -99,7 +106,7 @@ func TestSmartReadOnce(t *testing.T) {
 	}
 	before := asked
 	_ = s.smartReadBook(context.Background(), id, s.localAIs())
-	if asked != before {
+	if asked != before+2 { // only the final review is asked again
 		t.Fatalf("parts already read aren't asked again: %d then %d", before, asked)
 	}
 	if got := st.SearchParts([]string{"door", "tree"}, 10); len(got) != 1 || got[0] != id {
