@@ -107,6 +107,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 	sampled := facts.Sample(len(parts))
 	var counts []int // the sampled parts' words and themes: what the book's shares are worked out from
 	var themes [][]string
+	whens := make([]string, len(parts)) // when each part is set (every part says)
 	note := func(i, words int, found []string) {
 		if sampled[i] {
 			counts, themes = append(counts, words), append(themes, found)
@@ -117,6 +118,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		seen += p.Words
 		if old, ok := have[i]; ok && old.Words == p.Words { // read before a restart
 			note(i, p.Words, splitList(old.Themes))
+			whens[i] = old.When
 			continue
 		}
 		smartStatus(b.Title, i, len(parts), "")
@@ -137,16 +139,21 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 			}
 		}
 		note(i, p.Words, got.Themes)
+		whens[i] = got.When
 		people, _ := json.Marshal(got.People)
 		if err := s.Store.SavePart(id, store.BookPart{Idx: i, Words: p.Words, From: from, To: float64(seen) / float64(total),
-			Label: p.Label, Recap: got.Recap, People: string(people), Themes: strings.Join(got.Themes, ","), Heavy: strings.Join(got.Heavy, ",")}); err != nil {
+			Label: p.Label, Recap: got.Recap, People: string(people), Themes: strings.Join(got.Themes, ","), Heavy: strings.Join(got.Heavy, ","), When: got.When}); err != nil {
 			return err
 		}
 		if !s.Store.SettingBool(store.KeySmartRead) {
 			return nil // switched off: the parts read so far are kept
 		}
 	}
-	return s.Store.FinishFacts(id, len(parts), model, facts.Shares(counts, themes))
+	shares := facts.Shares(counts, themes)
+	for _, k := range facts.Backdrop(whens) { // set then, whatever it is about: it counts
+		shares[k] = max(shares[k], facts.About)
+	}
+	return s.Store.FinishFacts(id, len(parts), model, shares)
 }
 
 func splitList(s string) []string {

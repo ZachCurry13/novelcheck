@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -29,6 +30,7 @@ func main() {
 	spiceOnly := flag.Bool("spice-only", false, "only check for false spice alarms")
 	every := flag.Int("spice-every", 5, "check spice on every Nth part")
 	themesOnly := flag.Bool("themes-only", false, "only the theme passages: no recaps, characters or spice")
+	dump := flag.String("dump", "", "also write each book's theme shares and the theme passages' recaps to this folder")
 	flag.Parse()
 	client := llm.New("openai", *base, "", true)
 	askAs := func(schema map[string]any, system, user string) (string, error) {
@@ -70,6 +72,8 @@ func main() {
 		var themes [][]string
 		people := map[string]bool{}
 		bad := 0
+		var recaps []string
+		whens := make([]string, len(parts))
 		for i, p := range parts {
 			if sampled[i] {
 				found, err := passageThemes(askAs, p.Text)
@@ -78,10 +82,16 @@ func main() {
 					fmt.Fprintln(os.Stderr, err)
 				}
 				words, themes = append(words, p.Words), append(themes, found)
+				if *dump != "" {
+					out, _ := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text))
+					f, _ := facts.Parse(out, p.Text)
+					recaps = append(recaps, f.Recap)
+				}
 			}
 			if !*themesOnly {
 				if out, err := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text)); err == nil {
 					f, err := facts.Parse(out, p.Text)
+					whens[i] = f.When
 					if err != nil {
 						bad++
 					}
@@ -97,11 +107,24 @@ func main() {
 			tried, high = spice(sections, t, *every, ask)
 		}
 		shares := facts.Shares(words, themes)
+		backdrop := facts.Backdrop(whens)
+		clues := map[string]int{}
+		for _, w := range whens {
+			clues[w]++
+		}
+		fmt.Printf("set in: %v (clues %v of %d parts)\n", backdrop, clues, len(parts))
+		for _, k := range backdrop {
+			shares[k] = max(shares[k], facts.About)
+		}
 		var found []string
 		for _, k := range facts.Keys() {
 			if shares[k] > 0 {
 				found = append(found, fmt.Sprintf("%s %.0f%%", k, shares[k]*100))
 			}
+		}
+		if *dump != "" {
+			raw, _ := json.Marshal(map[string]any{"title": t.title, "shares": shares, "recaps": recaps, "about": t.about, "fine": fine[id], "not": t.not})
+			_ = os.WriteFile(filepath.Join(*dump, id+".json"), raw, 0o600)
 		}
 		is := func(k string) bool { return facts.Level(k, shares[k]) == "about" }
 		var missed, wrong []string

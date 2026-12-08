@@ -1175,6 +1175,7 @@ CREATE TABLE IF NOT EXISTS book_parts (
     people  TEXT NOT NULL DEFAULT '[]',
     themes  TEXT NOT NULL DEFAULT '',   -- "christmas,winter"
     heavy   TEXT NOT NULL DEFAULT '',
+    when_key TEXT NOT NULL DEFAULT '',  -- the holiday or season the story is in there
     PRIMARY KEY (book_id, idx)
 );
 -- How much of each read book each theme is part of (worked out from book_parts when the book is finished).

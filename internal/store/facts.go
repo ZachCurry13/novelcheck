@@ -35,6 +35,7 @@ type BookPart struct {
 	People string  `db:"people"`
 	Themes string  `db:"themes"`
 	Heavy  string  `db:"heavy"`
+	When   string  `db:"when_key"`
 }
 
 // Facts is a book's facts (ok false: nothing known yet).
@@ -52,15 +53,15 @@ func (s *Store) SaveMeasure(bookID int64, words int, grade float64) {
 
 // SavePart stores a read part.
 func (s *Store) SavePart(bookID int64, p BookPart) error {
-	_, err := s.DB.Exec(`INSERT OR REPLACE INTO book_parts (book_id, idx, words, from_pct, to_pct, label, recap, people, themes, heavy)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, bookID, p.Idx, p.Words, p.From, p.To, p.Label, p.Recap, p.People, p.Themes, p.Heavy)
+	_, err := s.DB.Exec(`INSERT OR REPLACE INTO book_parts (book_id, idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, bookID, p.Idx, p.Words, p.From, p.To, p.Label, p.Recap, p.People, p.Themes, p.Heavy, p.When)
 	return err
 }
 
 // BookParts are a book's read parts in order.
 func (s *Store) BookParts(bookID int64) []BookPart {
 	var out []BookPart
-	_ = s.DB.Select(&out, `SELECT idx, words, from_pct, to_pct, label, recap, people, themes, heavy FROM book_parts WHERE book_id = ? ORDER BY idx`, bookID)
+	_ = s.DB.Select(&out, `SELECT idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key FROM book_parts WHERE book_id = ? ORDER BY idx`, bookID)
 	return out
 }
 

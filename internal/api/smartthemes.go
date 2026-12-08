@@ -10,6 +10,7 @@ import (
 
 // passageThemes reads one passage's themes in two steps (see facts.AskSystem).
 func (s *Server) passageThemes(ctx context.Context, ais []store.AIConfig, id int64, passage string) ([]string, error) {
+	ais = themeModels(ais)
 	var yes []string
 	if _, err := llm.Ask(llm.WithSchema(ctx, facts.AskSchema()), s.Store, ais, id, facts.AskSystem(), "Passage:\n"+passage, func(out string) (e error) {
 		yes, e = facts.ParseAsk(out)

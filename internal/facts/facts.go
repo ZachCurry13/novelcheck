@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/zachcurry13/novelcheck/internal/challenge"
 )
 
 // A theme is what a book is about when it is part of at least About of the book; between Some and About the book has
@@ -26,6 +28,7 @@ type Part struct {
 	People []Person `json:"people"`
 	Themes []string `json:"themes"`
 	Heavy  []string `json:"heavy"` // sex, violence, death, abuse, self_harm
+	When   string   `json:"-"`     // the holiday or season it is in the story, with proof on the page (see when.go)
 }
 
 var heavyKeys = map[string]string{"sex": "a sex scene", "violence": "violence", "death": "a death", "abuse": "abuse", "self_harm": "self-harm or suicide"}
@@ -39,7 +42,8 @@ func System(lang string) string {
 Reply with JSON only:
 {"recap": "2 or 3 plain sentences on what happens in this passage, naming who does it. No opinions.",
  "people": [{"name": "name as used in the book", "who": "under 12 words: who they are, as known by this passage"}],
- "heavy": ["any of: sex, violence, death, abuse, self_harm"]}
+ "heavy": ["any of: sex, violence, death, abuse, self_harm"],
+ "when": {"key": "the holiday or season it is in the story right now: ` + strings.Join(Calendar, ", ") + `, or none", "clue": "5 to 15 words copied exactly from the passage that show it: decorations, weather, the date"}}
 For "heavy", only what happens on the page in this passage.
 List only people who appear or are important here (at most 6).`
 }
@@ -54,11 +58,18 @@ func Parse(out, passage string) (Part, error) {
 		Recap  string   `json:"recap"`
 		People []Person `json:"people"`
 		Heavy  []string `json:"heavy"`
+		When   struct {
+			Key  string `json:"key"`
+			Clue string `json:"clue"`
+		} `json:"when"`
 	}
 	if err := json.Unmarshal([]byte(out[a:z+1]), &raw); err != nil {
 		return Part{}, err
 	}
 	p := Part{Recap: raw.Recap, People: raw.People, Heavy: raw.Heavy}
+	if k := strings.ToLower(strings.TrimSpace(raw.When.Key)); isCalendar(k) && challenge.QuoteIn(raw.When.Clue, []string{passage}) {
+		p.When = k
+	}
 	if p.Recap = strings.TrimSpace(p.Recap); p.Recap == "" {
 		return Part{}, errors.New("no recap")
 	}
