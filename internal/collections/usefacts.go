@@ -22,7 +22,7 @@ func withFacts(st *store.Store, theme string, books []store.Book, exclude []int6
 	out := []store.Book{}
 	for _, k := range keys {
 		for _, id := range st.ThemeBooks(k, facts.TropeShare, limit) {
-			if have[id] || slices.Contains(exclude, id) || !fits(st.ThemeShares(id), keys) || !st.Owned(id) {
+			if have[id] || slices.Contains(exclude, id) || !fits(st.ThemeShares(id), theme, keys) || !st.Owned(id) {
 				continue
 			}
 			if b, err := st.BookByID(id, nil); err == nil {
@@ -32,7 +32,7 @@ func withFacts(st *store.Store, theme string, books []store.Book, exclude []int6
 		}
 	}
 	for _, b := range books {
-		if f, ok := st.Facts(b.ID); have[b.ID] || ok && f.DoneAt > 0 && !fits(st.ThemeShares(b.ID), keys) {
+		if f, ok := st.Facts(b.ID); have[b.ID] || ok && f.DoneAt > 0 && !fits(st.ThemeShares(b.ID), theme, keys) {
 			continue
 		}
 		out = append(out, b)
@@ -43,14 +43,16 @@ func withFacts(st *store.Store, theme string, books []store.Book, exclude []int6
 	return out
 }
 
-// fits: at least one of the themes is a real part of the book ("some" or more).
-func fits(shares map[string]float64, keys []string) bool {
+// fits: the book is really about what is asked ("some" of a theme is not enough). Every theme named must be there
+// ("Christmas in a small town"); a description that says "or" needs only one of them.
+func fits(shares map[string]float64, theme string, keys []string) bool {
+	either := strings.Contains(" "+strings.ToLower(theme)+" ", " or ")
 	for _, k := range keys {
-		if facts.Level(k, shares[k]) != "" {
-			return true
+		if got := facts.Level(k, shares[k]) == "about"; got == either {
+			return got
 		}
 	}
-	return false
+	return !either
 }
 
 // factsNote tells the AI what reading the book found: its main themes and how much of the book each is.

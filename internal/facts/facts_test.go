@@ -40,11 +40,14 @@ func TestMatchAndParse(t *testing.T) {
 	if got := Match("seashore warmth"); len(got) != 0 {
 		t.Fatalf("whole words only: %v", got)
 	}
-	p, err := Parse(`x {"recap":"Bilbo leaves.","people":[{"name":"Bilbo","who":"a hobbit"},{"name":""}],"themes":["Quest","nonsense","quest"],"heavy":["violence","spoilers"]} y`)
+	passage := "At dawn Bilbo ran after the dwarves to join their long quest."
+	p, err := Parse(`x {"recap":"Bilbo leaves.","people":[{"name":"Mr. Bilbo","who":"a hobbit"},{"name":"Gandalf"},{"name":""}],
+		"themes":[{"key":"Quest","quote":"to join their long quest"},{"key":"quest","quote":"ran after the dwarves"},{"key":"dragons","quote":"a dragon slept on the gold"},{"key":"nonsense","quote":"to join their long quest"},{"key":"war"}],
+		"heavy":["violence","spoilers"]} y`, passage)
 	if err != nil || p.Recap != "Bilbo leaves." || len(p.People) != 1 || !slices.Equal(p.Themes, []string{"quest"}) || !slices.Equal(p.Heavy, []string{"violence"}) {
 		t.Fatalf("parse: %+v %v", p, err)
 	}
-	if _, err := Parse(`{"recap":""}`); err == nil {
+	if _, err := Parse(`{"recap":""}`, passage); err == nil {
 		t.Fatal("no recap is not an answer")
 	}
 }

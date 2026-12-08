@@ -22,3 +22,11 @@ func TestPassages(t *testing.T) {
 		t.Fatal("only a real quote of some length counts")
 	}
 }
+
+// A model often retypes the book's quote marks and dashes: the words are still the book's.
+func TestQuoteInIgnoresPunctuation(t *testing.T) {
+	book := []string{"“We want that treasure—and we’ll have it,” said Silver."}
+	if !QuoteIn("‘We want that treasure, and we'll have it’", book) {
+		t.Fatal("same words, other marks")
+	}
+}

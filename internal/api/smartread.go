@@ -118,7 +118,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		var got facts.Part
 		user := fmt.Sprintf("Book: %s by %s\n%s\n\nPassage:\n%s", b.Title, b.Author, p.Label, p.Text)
 		m, err := llm.Ask(ctx, s.Store, ais, id, system, user, func(out string) (e error) {
-			got, e = facts.Parse(out)
+			got, e = facts.Parse(out, p.Text)
 			return
 		})
 		if err != nil {

@@ -10,6 +10,13 @@ becomes the release notes for that version and is shown in the app under
 - A book on your Nightstand could answer "not found" when tapped, if its library was switched off for your pages. It now opens (your content rules still apply).
 - A book you removed from your library no longer stays listed on your Nightstand.
 
+### 🎯 Stricter smart library
+- Fixed: a quote from a book was rejected when the AI typed the quote marks or dashes differently (‘ for “), which threw away many true themes and challenge-square proofs.
+- A collection now takes a read book only when it is really about the theme (25% of the book; "some of it" no longer gets in). When a description names several themes ("Christmas in a small town"), the book needs all of them, unless it says "or".
+- The AI's second check of a collection now sees what reading the book found, not only the description. Challenge squares use the same 25% rule.
+- While reading, a theme is recorded only with words copied from that passage as proof, and a character only if the name is in it. This throws away more guesses, so a real theme can occasionally be missed.
+- Theme tagging with a small local AI is still not reliable (measured on public-domain books): keep "Read books for the smart library" off for now.
+
 ## [2.1.79]
 
 ### 🧠 A smarter library: books read once, remembered

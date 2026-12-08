@@ -24,9 +24,9 @@ func TestSmartReadOnce(t *testing.T) {
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		asked++
-		answer := `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "themes": ["winter", "magic"], "heavy": []}`
+		answer := `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "themes": [{"key": "winter", "quote": "The snow fell on the quiet wood"}, {"key": "magic", "quote": "The snow fell on the quiet wood"}], "heavy": []}`
 		if strings.Contains(string(raw), "Chapter Two") {
-			answer = `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "themes": ["winter"], "heavy": ["death"]}`
+			answer = `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "themes": [{"key": "winter", "quote": "The snow fell on the quiet wood"}], "heavy": ["death"]}`
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
 	}))
@@ -46,7 +46,7 @@ func TestSmartReadOnce(t *testing.T) {
 	f, _ := os.Create(path)
 	zw := zip.NewWriter(f)
 	chapter := func(h string) string {
-		return "<html><body><h1>" + h + "</h1><p>" + strings.Repeat("The snow fell on the quiet wood. ", 200) + "</p></body></html>"
+		return "<html><body><h1>" + h + "</h1><p>" + strings.Repeat("Mira saw that the snow fell. The snow fell on the quiet wood. Orin waited. ", 200) + "</p></body></html>"
 	}
 	for n, body := range map[string]string{
 		"META-INF/container.xml": `<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
