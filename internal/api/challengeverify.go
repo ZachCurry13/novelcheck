@@ -51,16 +51,18 @@ var verifyJobs = struct {
 	m map[string]*verifyJob
 }{m: map[string]*verifyJob{}}
 
-// localAIs are the AIs on the family's own computers (and the Deep Scan machine), for the books' own text.
+// localAIs are the AIs that may read the family's books. With a Deep Scan machine set up, only it: it is the one
+// chosen for reading whole books, and a small backup model on the server would tag them badly without saying so
+// (while it is off, the reading waits). Without one, the AIs on the family's own computers.
 func (s *Server) localAIs() []store.AIConfig {
+	if d, ok := s.Store.DeepAI(); ok && llm.IsLocal(d.BaseURL) {
+		return []store.AIConfig{d}
+	}
 	var out []store.AIConfig
 	for _, ai := range s.Store.AIConfigs() {
 		if llm.IsLocal(ai.BaseURL) {
 			out = append(out, ai)
 		}
-	}
-	if d, ok := s.Store.DeepAI(); ok && llm.IsLocal(d.BaseURL) {
-		out = append(out, d)
 	}
 	return out
 }
