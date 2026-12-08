@@ -41,7 +41,7 @@ func TestKindleAppDiscoverAndCollections(t *testing.T) {
 	p := filepath.Join(lib, "have.epub")
 	_ = os.WriteFile(p, []byte("epub"), 0o644)
 	_ = st.AddCopy(cal, have, p, "epub", "7")
-	if _, err := st.SaveDiscoverList("nyt:combined-print-and-e-book-fiction", []store.DiscoverEntry{
+	if _, err := st.SaveDiscoverList("hc:popular", []store.DiscoverEntry{
 		{Rank: 1, Title: "The Family Has It", Author: "Writer", ISBN: "9780000000011"},
 		{Rank: 2, Title: "Nobody Has This", Author: "Other", ISBN: "9780000000022"},
 	}); err != nil {

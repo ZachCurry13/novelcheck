@@ -1,4 +1,4 @@
-// 🧭 Discover: best sellers, classics and the family's own new and popular
+// 🧭 Discover: popular books, classics and the family's own new and popular
 // books, in rows to swipe through. Everyone's content rules apply; kids never
 // see books the AI hasn't rated yet (the server leaves them out).
 import { discoverFiltersHTML, bindDiscoverFilters, cardData } from "./discoverfilters.js";
@@ -16,16 +16,6 @@ import { discoverTabsHTML } from "./discovertabs.js";
 import { markLibby, checkAll, filterCards, hasLibraries } from "./libby.js";
 
 const GUIDE_URL = "https://github.com/ZachCurry13/novelcheck/blob/main/docs/DISCOVER.md";
-const NYT_URL = "https://www.nytimes.com/books/best-sellers/";
-const NYT_CREDIT = `<a href="${NYT_URL}" target="_blank" rel="noopener noreferrer" class="underline">Data provided by The New York Times</a>`;
-const NYT_LISTS = {
-  "nyt:combined-print-and-e-book-fiction": "Combined Print & E-Book Fiction",
-  "nyt:combined-print-and-e-book-nonfiction": "Combined Print & E-Book Nonfiction",
-  "nyt:young-adult-hardcover": "Young Adult Hardcover",
-  "nyt:childrens-middle-grade-hardcover": "Children's Middle Grade Hardcover",
-  "nyt:picture-books": "Picture Books",
-};
-
 // The last Discover this person saw, shown at once while the fresh one loads.
 const cacheKey = (user) => `nc:discover:${user.id}:${showOwned() ? 1 : 0}`;
 function cached(user) {
@@ -108,7 +98,6 @@ export async function renderDiscover(view, state) {
     rows.innerHTML = data.rows.length ? data.rows.map((r) => `
     <section>
       <h2 class="mb-2 text-lg font-semibold">${r.icon} ${esc(r.title)} <span class="text-sm font-normal text-slate-500">${r.books.length}</span></h2>
-      ${r.books.some((b) => b.list?.startsWith("nyt:")) ? `<p class="-mt-1 mb-2 text-xs text-slate-500">From The New York Times Best Sellers lists · ${NYT_CREDIT}</p>` : ""}
       <div data-row="${esc(r.key)}" class="flex snap-x gap-3 overflow-x-auto px-px pt-1 pb-2">${r.books.map((b) => card(b, kid, queueOn, state.user.role !== "friend")).join("")}</div>
     </section>`).join("") : `<p class="text-slate-400">${emptyText(data, state.user)}</p>`;
     rows.querySelectorAll("[data-row]").forEach((r) => (r.scrollLeft = scrolled[r.dataset.row] || 0));
@@ -145,15 +134,15 @@ export async function renderDiscover(view, state) {
 
   function credit(data) {
     $("#credit", view).innerHTML = [
-      data.nyt ? `Best-seller lists: ${NYT_CREDIT}.` : "",
+      data.hardcover ? `Popular, new and age rows: the books <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer" class="underline">Hardcover</a> readers finished most.` : "",
       "Classics, covers and book pages: Open Library.",
-      !data.has_key && canManage(state.user) ? `For real best-seller lists (adults, teens, kids), add a free New York Times key in Admin → Delivery &amp; Services → Discover (<a href="${GUIDE_URL}" target="_blank" rel="noopener noreferrer" class="underline">how</a>).` : "",
+      !data.has_token && canManage(state.user) ? `For current popular books, connect Hardcover in Settings (<a href="${GUIDE_URL}" target="_blank" rel="noopener noreferrer" class="underline">how</a>).` : "",
     ].filter(Boolean).map((t) => `<p>${t}</p>`).join("");
   }
 }
 
 function emptyText(data, user) {
-  if (data.refreshing) return "Fetching the book lists… this takes about a minute.";
+  if (data.refreshing) return "Fetching the book lists…";
   if (user.role === "restricted") return "Nothing here yet. Books show up once they've been rated.";
   return canManage(user) ? "No lists yet. They load a few minutes after NovelCheck starts, or press Refresh in Admin → Delivery &amp; Services → Discover."
     : "No lists yet. Check back later.";
@@ -173,24 +162,14 @@ function card(b, kid, queueOn, wishOn = true) { // wishOn: a friend's account ha
     action = b.wished ? `<span class="text-xs text-slate-400">On wishlist</span>` : `<button data-act="wish" class="btn-secondary px-2 py-1 text-xs">Wishlist</button>`;
   }
   return `<article data-book="${b.id}" ${cardData(b)} class="card flex w-44 shrink-0 snap-start cursor-pointer flex-col gap-2 p-3">
-    <div class="relative">${coverImg(b.id, "h-56 w-full")}
-      ${b.list?.startsWith("nyt:") && b.rank ? `<span class="absolute left-1 top-1 rounded bg-slate-950/80 px-1.5 text-xs font-semibold">#${b.rank}</span>` : ""}</div>
+    <div class="relative">${coverImg(b.id, "h-56 w-full")}</div>
     <h3 class="line-clamp-2 text-sm font-semibold leading-tight">${esc(b.title)}</h3>
     <p class="truncate text-xs text-slate-400">${esc(b.author || "")}</p>
     <div class="flex flex-wrap gap-1 text-xs">${pepper} ${hcStars(b)} ${contentIcons(b)}
-      ${b.owned ? `<span class="chip-cat">Yours</span>` : ""}<span data-libby="${b.id}"></span>${nytChip(b)}${b.weeks_on_list === 1 ? ` <span class="chip-open">New</span>` : ""}</div>
+      ${b.owned ? `<span class="chip-cat">Yours</span>` : ""}<span data-libby="${b.id}"></span></div>
     <p class="line-clamp-4 text-xs text-slate-300">${esc(cardBlurb(b, 200))}</p>
     <div class="mt-auto space-y-1">${action}
       <p class="flex gap-3 text-xs">${kid ? "" : `<a href="https://www.amazon.com/s?k=${q}&i=digital-text" target="_blank" rel="noopener noreferrer" class="underline">Amazon</a>`}
         <a href="${esc(olLink)}" target="_blank" rel="noopener noreferrer" class="underline">Open Library</a></p></div>
   </article>`;
-}
-
-// nytChip marks a book on a New York Times Best Sellers list (the data's
-// source, credited as the New York Times asks).
-function nytChip(b) {
-  if (!b.list?.startsWith("nyt:")) return "";
-  const weeks = b.weeks_on_list > 1 ? ` · ${b.weeks_on_list} weeks` : "";
-  const list = NYT_LISTS[b.list] || "Best Sellers";
-  return ` <span class="chip-cat" title="On The New York Times Best Sellers list (${esc(list)})${b.rank ? `, #${b.rank}` : ""}${weeks}. Data provided by The New York Times.">NYT list${weeks}</span>`;
 }

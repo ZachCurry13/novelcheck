@@ -6,25 +6,24 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-// The lists NovelCheck keeps. NYT lists need a key; the Open Library
-// subjects fill in without one ("ol:classics" is always fetched).
+// The lists NovelCheck keeps. The Hardcover ones need someone's Hardcover
+// token; Open Library fills in without it ("ol:classics" is always fetched).
 const (
-	listFiction    = "nyt:combined-print-and-e-book-fiction"
-	listNonfiction = "nyt:combined-print-and-e-book-nonfiction"
-	listTeen       = "nyt:young-adult-hardcover"
-	listMiddle     = "nyt:childrens-middle-grade-hardcover"
-	listPicture    = "nyt:picture-books"
+	listPopular    = "hc:popular"
+	listNew        = "hc:new"
+	listNonfiction = "hc:nonfiction"
+	listTeen       = "hc:teen"
+	listKids       = "hc:kids"
 	listClassics   = "ol:classics"
 	listTrending   = "ol:trending"
 	listTeenOL     = "ol:young_adult_fiction"
 	listKidsOL     = "ol:juvenile_fiction"
 )
 
-// nytLists are fetched, in this order, when there's a key.
-var nytLists = []string{listFiction, listNonfiction, listTeen, listMiddle, listPicture}
+var hardcoverLists = []string{listPopular, listNew, listNonfiction, listTeen, listKids}
 
-// fallbackLists stand in for the NYT rows without a key.
-var fallbackLists = []string{listTrending, listTeenOL, listKidsOL}
+// thin is how few books make a teen or kids row worth topping up from Open Library.
+const thin = 6
 
 // Row is one strip on the Discover tab.
 type Row struct {
@@ -36,19 +35,20 @@ type Row struct {
 
 type rowDef struct {
 	key, icon, title string
-	lists            []string // shown together, in this order
-	fallback         string   // used when the lists are empty
+	list             string
+	fallback         string // fills in when the list has fewer than least books
+	least            int
 }
 
 var rowDefs = []rowDef{
-	{"popular", "🔥", "Popular now", []string{listFiction}, listTrending},
-	{"new", "🆕", "New on the best-seller lists", nil, ""},
-	{"nonfiction", "📰", "Popular nonfiction", []string{listNonfiction}, ""},
-	{"new_in_library", "📚", "New in your libraries", nil, ""},
-	{"family", "❤️", "Popular in the family", nil, ""},
-	{"teen", "🧑‍🎓", "Top teen books", []string{listTeen}, listTeenOL},
-	{"kids", "🧒", "Top kids' books", []string{listMiddle, listPicture}, listKidsOL},
-	{"classics", "🏛️", "All-time classics", []string{listClassics}, ""},
+	{"popular", "🔥", "Popular now", listPopular, listTrending, 1},
+	{"new", "🆕", "New and popular", listNew, "", 0},
+	{"nonfiction", "📰", "Popular nonfiction", listNonfiction, "", 0},
+	{"new_in_library", "📚", "New in your libraries", "", "", 0},
+	{"family", "❤️", "Popular in the family", "", "", 0},
+	{"teen", "🧑‍🎓", "Top teen books", listTeen, listTeenOL, thin},
+	{"kids", "🧒", "Top kids' books", listKids, listKidsOL, thin},
+	{"classics", "🏛️", "All-time classics", listClassics, "", 0},
 }
 
 // kidOrder puts the rows for a kid's age first: young kids and middle grade
@@ -72,7 +72,6 @@ const olFetch = 60
 // has unless withOwned; owned says how many listed books were left out.
 func Compose(items, newInLibrary, family []store.DiscoverBook, u *store.User, withOwned bool) (rows []Row, owned int) {
 	byList := map[string][]store.DiscoverBook{}
-	var fresh []store.DiscoverBook
 	ownedIDs := map[int64]bool{}
 	for _, b := range items {
 		if b.Owned && !withOwned {
@@ -80,21 +79,15 @@ func Compose(items, newInLibrary, family []store.DiscoverBook, u *store.User, wi
 			continue
 		}
 		byList[b.List] = append(byList[b.List], b)
-		if strings.HasPrefix(b.List, "nyt:") && b.Weeks == 1 {
-			fresh = append(fresh, b)
-		}
 	}
-	books := map[string][]store.DiscoverBook{"new": fresh, "new_in_library": newInLibrary, "family": family}
+	books := map[string][]store.DiscoverBook{"new_in_library": newInLibrary, "family": family}
 	for _, d := range rowDefs {
-		if d.lists == nil {
+		if d.list == "" {
 			continue
 		}
-		var bs []store.DiscoverBook
-		for _, l := range d.lists {
-			bs = append(bs, byList[l]...)
-		}
-		if len(bs) == 0 && d.fallback != "" {
-			bs = byList[d.fallback]
+		bs := byList[d.list]
+		if len(bs) < d.least {
+			bs = append(bs[:len(bs):len(bs)], byList[d.fallback]...)
 		}
 		books[d.key] = bs
 	}
@@ -141,12 +134,11 @@ func unique(bs []store.DiscoverBook) []store.DiscoverBook {
 	return out
 }
 
-// FromNYT reports whether any row shows New York Times data (their terms ask
-// for a credit line).
-func FromNYT(rows []Row) bool {
+// FromHardcover reports whether any row shows Hardcover's books (to say where they come from).
+func FromHardcover(rows []Row) bool {
 	for _, r := range rows {
 		for _, b := range r.Books {
-			if strings.HasPrefix(b.List, "nyt:") {
+			if strings.HasPrefix(b.List, "hc:") {
 				return true
 			}
 		}

@@ -1,13 +1,12 @@
-// Package discover fills the Discover tab: New York Times best-seller lists
-// (with a free API key), Open Library classics, and Open Library fallbacks
-// when there's no key. Lists refresh daily; their new books are rated in the
+// Package discover fills the Discover tab: Hardcover's most finished books
+// (when someone has connected Hardcover), Open Library classics, and Open
+// Library fallbacks. Lists refresh daily; their new books are rated in the
 // background a few dozen a day.
 package discover
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,20 +17,16 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-// ErrNYTKey means the New York Times refused the API key.
-var ErrNYTKey = errors.New("the New York Times refused the API key; check it in Admin → E-readers & Delivery → Discover")
-
 // Client fetches the lists. The URLs can point at test servers.
 type Client struct {
 	HTTP           *http.Client
-	NYTURL         string
+	HardcoverURL   string // "" = Hardcover itself
 	OpenLibraryURL string
 }
 
 func NewClient() *Client {
 	return &Client{
 		HTTP:           &http.Client{Timeout: 20 * time.Second},
-		NYTURL:         "https://api.nytimes.com/svc/books/v3",
 		OpenLibraryURL: "https://openlibrary.org",
 	}
 }
@@ -51,43 +46,6 @@ func (c *Client) getJSON(ctx context.Context, u string, out any) (int, error) {
 		return res.StatusCode, fmt.Errorf("%s", res.Status)
 	}
 	return res.StatusCode, json.NewDecoder(http.MaxBytesReader(nil, res.Body, 4<<20)).Decode(out)
-}
-
-// NYTList fetches one current best-seller list, e.g. "young-adult-hardcover".
-func (c *Client) NYTList(ctx context.Context, key, list string) ([]store.DiscoverEntry, error) {
-	var out struct {
-		Results struct {
-			Books []struct {
-				Rank        int    `json:"rank"`
-				Title       string `json:"title"`
-				Author      string `json:"author"`
-				ISBN13      string `json:"primary_isbn13"`
-				ISBN10      string `json:"primary_isbn10"`
-				Description string `json:"description"`
-				Image       string `json:"book_image"`
-				Weeks       int    `json:"weeks_on_list"`
-			} `json:"books"`
-		} `json:"results"`
-	}
-	u := c.NYTURL + "/lists/current/" + url.PathEscape(list) + ".json?api-key=" + url.QueryEscape(key)
-	switch code, err := c.getJSON(ctx, u, &out); {
-	case code == http.StatusUnauthorized || code == http.StatusForbidden:
-		return nil, ErrNYTKey
-	case code == http.StatusTooManyRequests:
-		return nil, errors.New("the New York Times asked NovelCheck to slow down; it tries again tomorrow")
-	case err != nil:
-		return nil, fmt.Errorf("New York Times list %s: %w", list, err)
-	}
-	var entries []store.DiscoverEntry
-	for _, b := range out.Results.Books {
-		isbn := b.ISBN13
-		if isbn == "" {
-			isbn = b.ISBN10
-		}
-		entries = append(entries, store.DiscoverEntry{Rank: b.Rank, Title: TitleCase(b.Title), Author: strings.TrimSpace(b.Author),
-			ISBN: isbn, Description: strings.TrimSpace(b.Description), CoverURL: b.Image, WeeksOnList: b.Weeks})
-	}
-	return entries, nil
 }
 
 // olWork is a book in an Open Library subject or trending list.
@@ -135,7 +93,7 @@ func (c *Client) OLSubject(ctx context.Context, subject string, limit int) ([]st
 }
 
 // OLTrending fetches this week's most-read English books on Open Library
-// (the Popular row's fallback without a New York Times key).
+// (the Popular row's fallback without Hardcover).
 func (c *Client) OLTrending(ctx context.Context, limit int) ([]store.DiscoverEntry, error) {
 	var out struct {
 		Works []olWork `json:"works"`

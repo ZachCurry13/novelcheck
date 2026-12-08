@@ -13,7 +13,7 @@ func TestDiscoverAPI(t *testing.T) {
 
 	res, out := admin.do("GET", "/api/discover", nil, false)
 	rows, _ := out["rows"].([]any)
-	if res.StatusCode != 200 || len(rows) != 1 || out["nyt"] != false || out["has_key"] != false {
+	if res.StatusCode != 200 || len(rows) != 1 || out["hardcover"] != false || out["has_token"] != false {
 		t.Fatalf("discover: %d %v", res.StatusCode, out)
 	}
 	book := rows[0].(map[string]any)["books"].([]any)[0].(map[string]any)
@@ -22,9 +22,6 @@ func TestDiscoverAPI(t *testing.T) {
 	}
 	if res, s := admin.do("GET", "/api/admin/discover", nil, false); res.StatusCode != 200 || s["counts"].(map[string]any)["listed"].(float64) != 1 {
 		t.Fatalf("status: %d %v", res.StatusCode, s)
-	}
-	if res, _ := admin.do("POST", "/api/admin/discover/test", map[string]string{"key": ""}, true); res.StatusCode != 400 {
-		t.Fatalf("a test without a key: %d", res.StatusCode)
 	}
 	// Wishing for a Discover book works (it isn't owned).
 	id := int64(book["id"].(float64))

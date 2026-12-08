@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/auth"
@@ -43,8 +42,8 @@ func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"rows":       rows,
 		"owned":      owned, // listed books the family has, left out unless ?owned=1
-		"nyt":        discover.FromNYT(rows),
-		"has_key":    strings.TrimSpace(s.Store.Setting(store.KeyNYTAPIKey)) != "",
+		"hardcover":  discover.FromHardcover(rows),
+		"has_token":  s.Store.RatingsToken() != "",
 		"updated":    s.Store.Setting(store.KeyDiscoverLastRefresh),
 		"refreshing": s.Discover != nil && s.Discover.Running(),
 	})
@@ -78,15 +77,14 @@ func (s *Server) handleDiscoverStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"updated":    s.Store.Setting(store.KeyDiscoverLastRefresh),
 		"result":     s.Store.Setting(store.KeyDiscoverLastResult),
-		"has_key":    strings.TrimSpace(s.Store.Setting(store.KeyNYTAPIKey)) != "",
+		"has_token":  s.Store.RatingsToken() != "",
 		"daily":      s.Store.SettingInt(store.KeyDiscoverDaily),
 		"counts":     s.Store.DiscoverCounts(),
 		"refreshing": s.Discover != nil && s.Discover.Running(),
 	})
 }
 
-// handleDiscoverRefresh fetches the lists now, in the background (the New
-// York Times asks for a pause between calls, so it takes about a minute).
+// handleDiscoverRefresh fetches the lists now, in the background.
 func (s *Server) handleDiscoverRefresh(w http.ResponseWriter, r *http.Request) {
 	if s.Discover == nil {
 		writeErr(w, http.StatusServiceUnavailable, "Discover isn't running")
@@ -100,41 +98,11 @@ func (s *Server) handleDiscoverRefresh(w http.ResponseWriter, r *http.Request) {
 		_ = safe.Run("discover refresh", func() error {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 			defer cancel()
-			if _, err := s.Discover.Refresh(ctx, true); err != nil && !errors.Is(err, discover.ErrBusy) {
+			if _, err := s.Discover.Refresh(ctx); err != nil && !errors.Is(err, discover.ErrBusy) {
 				log.Printf("discover refresh: %v", err)
 			}
 			return nil
 		})
 	}()
 	writeJSON(w, http.StatusAccepted, map[string]bool{"started": true})
-}
-
-// handleDiscoverTest checks a New York Times key (the one typed, or the saved one).
-func (s *Server) handleDiscoverTest(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Key string `json:"key"`
-	}
-	if r.ContentLength > 0 && !readJSON(w, r, &body, 1<<10) {
-		return
-	}
-	key := strings.TrimSpace(body.Key)
-	if key == "" || key == secretMask {
-		key = strings.TrimSpace(s.Store.Setting(store.KeyNYTAPIKey))
-	}
-	if key == "" {
-		writeErr(w, http.StatusBadRequest, "enter a New York Times Books API key first")
-		return
-	}
-	if s.Discover == nil {
-		writeErr(w, http.StatusServiceUnavailable, "Discover isn't running")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-	n, err := s.Discover.Test(ctx, key)
-	if err != nil {
-		writeErr(w, http.StatusBadGateway, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]int{"books": n})
 }

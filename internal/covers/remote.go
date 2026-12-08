@@ -11,8 +11,8 @@ import (
 )
 
 // remoteHosts are the only places a list's cover image is fetched from: the
-// New York Times' image store and Open Library.
-var remoteHosts = map[string]bool{"storage.googleapis.com": true, "covers.openlibrary.org": true}
+// Hardcover's image store and Open Library.
+var remoteHosts = map[string]bool{"assets.hardcover.app": true, "covers.openlibrary.org": true}
 
 // Remote returns a cover a Discover list pointed to (for books Open Library
 // has no ISBN cover for), fetched once and kept. Other hosts are refused.

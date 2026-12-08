@@ -439,13 +439,13 @@ CREATE TABLE IF NOT EXISTS problem_reports (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Discover: books on outside lists (New York Times best sellers, Open Library
--- classics), refreshed daily. list is "nyt:<list name>" or "ol:<subject>".
+-- Discover: books on outside lists (Hardcover trending, Open Library
+-- classics), refreshed daily. list is "hc:<row>" or "ol:<subject>".
 CREATE TABLE IF NOT EXISTS discover_items (
     list          TEXT NOT NULL,
     rank          INTEGER NOT NULL,
     book_id       INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-    weeks_on_list INTEGER NOT NULL DEFAULT 0,   -- NYT: 1 = new on the list this week
+    weeks_on_list INTEGER NOT NULL DEFAULT 0,   -- no longer used
     cover_url     TEXT NOT NULL DEFAULT '',     -- the list's cover image, used when Open Library has none
     link          TEXT NOT NULL DEFAULT '',     -- the book's Open Library page, when known
     PRIMARY KEY (list, book_id)

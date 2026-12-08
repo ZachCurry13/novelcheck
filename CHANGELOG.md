@@ -4,6 +4,13 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.84]
+
+### 🧭 Discover without the New York Times
+- The New York Times is closing the service behind its best-seller lists. Popular, new, nonfiction, teen and kids' rows now show the books Hardcover readers finished most, when Hardcover is connected; without it, Open Library as before.
+- "New on the best-seller lists" is now "New and popular".
+- The New York Times key and its saved lists are removed on update. {admin}
+
 ## [2.1.83]
 
 ### 🏷️ A theme tag under Library covers

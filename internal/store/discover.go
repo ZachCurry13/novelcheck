@@ -1,12 +1,11 @@
 package store
 
-// Discover: the outside lists behind the Discover tab (New York Times best
-// sellers, Open Library classics) and the family's own new and popular books.
+// Discover: the outside lists behind the Discover tab (Hardcover's popular
+// books, Open Library classics) and the family's own new and popular books.
 
 import "strconv"
 
 const (
-	KeyNYTAPIKey           = "nyt_api_key"            // New York Times Books API key (optional)
 	KeyDiscoverDaily       = "discover_daily_ratings" // Discover books the AI rates per day
 	KeyDiscoverLastRefresh = "discover_last_refresh"  // RFC 3339 time of the last list refresh
 	KeyDiscoverLastResult  = "discover_last_result"   // what it found, or why it failed
@@ -14,7 +13,6 @@ const (
 
 func init() {
 	Defaults[KeyDiscoverDaily] = "30"
-	SecretKeys[KeyNYTAPIKey] = true
 }
 
 // DiscoverEntry is one book on an outside list.
@@ -26,7 +24,6 @@ type DiscoverEntry struct {
 	Description string
 	CoverURL    string // the list's cover image
 	Link        string // the book's Open Library page, when known
-	WeeksOnList int    // NYT: weeks on the best-seller list (1 = new this week)
 }
 
 // DiscoverBook is a book on the Discover tab.
@@ -34,7 +31,6 @@ type DiscoverBook struct {
 	Book
 	List   string `db:"list" json:"list"`
 	Rank   int    `db:"rank" json:"rank"`
-	Weeks  int    `db:"weeks_on_list" json:"weeks_on_list"`
 	Link   string `db:"link" json:"link"`
 	Owned  bool   `db:"owned" json:"owned"`   // in one of the family's libraries
 	Wished bool   `db:"wished" json:"wished"` // on the viewer's wishlist
@@ -68,8 +64,8 @@ func (s *Store) SaveDiscoverList(list string, entries []DiscoverEntry) (int, err
 		if rank <= 0 {
 			rank = i + 1
 		}
-		if _, err := s.DB.Exec(`INSERT OR IGNORE INTO discover_items (list, rank, book_id, weeks_on_list, cover_url, link)
-			VALUES (?, ?, ?, ?, ?, ?)`, list, rank, id, e.WeeksOnList, e.CoverURL, e.Link); err != nil {
+		if _, err := s.DB.Exec(`INSERT OR IGNORE INTO discover_items (list, rank, book_id, cover_url, link)
+			VALUES (?, ?, ?, ?, ?)`, list, rank, id, e.CoverURL, e.Link); err != nil {
 			return n, err
 		}
 		n++
@@ -77,7 +73,7 @@ func (s *Store) SaveDiscoverList(list string, entries []DiscoverEntry) (int, err
 	return n, nil
 }
 
-// ClearDiscoverList empties a list (e.g. a fallback once the NYT key works).
+// ClearDiscoverList empties a list.
 func (s *Store) ClearDiscoverList(list string) error {
 	_, err := s.DB.Exec(`DELETE FROM discover_items WHERE list = ?`, list)
 	return err
@@ -109,7 +105,7 @@ func viewerID(u *User) int64 {
 func (s *Store) DiscoverItems(u *User) ([]DiscoverBook, error) {
 	where, args := discoverWhere(u)
 	out := []DiscoverBook{}
-	err := s.DB.Select(&out, `SELECT `+discoverCols+`, d.list, d.rank, d.weeks_on_list, d.link
+	err := s.DB.Select(&out, `SELECT `+discoverCols+`, d.list, d.rank, d.link
 		FROM discover_items d JOIN books b ON b.id = d.book_id WHERE 1=1`+where+` ORDER BY d.list, d.rank`,
 		append([]any{viewerID(u), viewerID(u)}, args...)...)
 	if u.IsFriend() { // "Yours" is her own library; the family's copies are not hers to see
@@ -134,7 +130,7 @@ func (s *Store) NewInLibraries(u *User, limit int) ([]DiscoverBook, error) {
 	err := s.DB.Select(&out, `WITH first_added AS (SELECT cb.book_id, MIN(cb.added_at) AS added FROM catalog_books cb
 			JOIN catalogs c ON c.id = cb.catalog_id WHERE c.name NOT IN ('`+LookedUpCatalog+`', '`+DiscoverCatalog+`')
 			GROUP BY cb.book_id)
-		SELECT `+discoverCols+`, 'new_in_library' AS list, 0 AS rank, 0 AS weeks_on_list, '' AS link
+		SELECT `+discoverCols+`, 'new_in_library' AS list, 0 AS rank, '' AS link
 		FROM first_added fa JOIN books b ON b.id = fa.book_id
 		WHERE fa.added >= datetime('now', '-30 days') AND fa.added > datetime((SELECT MIN(added) FROM first_added), '+1 day')`+
 		where+` ORDER BY fa.added DESC, b.id DESC LIMIT ?`,
@@ -147,7 +143,7 @@ func (s *Store) NewInLibraries(u *User, limit int) ([]DiscoverBook, error) {
 func (s *Store) FamilyFavorites(u *User, limit int) ([]DiscoverBook, error) {
 	where, args := discoverWhere(u)
 	out := []DiscoverBook{}
-	err := s.DB.Select(&out, `SELECT `+discoverCols+`, 'family' AS list, 0 AS rank, 0 AS weeks_on_list, '' AS link
+	err := s.DB.Select(&out, `SELECT `+discoverCols+`, 'family' AS list, 0 AS rank, '' AS link
 		FROM books b JOIN (SELECT book_id, COUNT(DISTINCT user_id) AS n, MAX(updated_at) AS last FROM queue_items
 			WHERE updated_at >= datetime('now', '-90 days') AND user_id NOT IN (SELECT id FROM users WHERE role = 'friend') GROUP BY book_id) p ON p.book_id = b.id
 		WHERE `+ownedCond+where+` ORDER BY p.n DESC, p.last DESC LIMIT ?`,

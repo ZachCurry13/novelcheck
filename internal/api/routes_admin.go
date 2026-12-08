@@ -150,7 +150,6 @@ func (s *Server) adminRoutes(r chi.Router) {
 		r.Post("/admin/events-mail/use-smtp", s.handleEventsMailUseSMTP)
 		r.Get("/admin/discover", s.handleDiscoverStatus)
 		r.Post("/admin/discover/refresh", s.handleDiscoverRefresh)
-		r.Post("/admin/discover/test", s.handleDiscoverTest)
 		r.Get("/admin/audiobookshelf", s.handleABSStatus)
 		r.Post("/admin/audiobookshelf/test", s.handleABSTest)
 		r.Post("/admin/audiobookshelf/sync", s.handleABSSync)

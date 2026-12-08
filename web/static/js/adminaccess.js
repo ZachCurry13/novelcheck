@@ -11,7 +11,7 @@ const AREA_HELP = {
   ai: "AI engine, keys, models, prices, limits, AI machines, custom AI filters",
   deep: "Start scans, Review, Deep Scan settings",
   calibre: "Library folder, Content server, removing books, formats, duplicates, delete requests",
-  services: "Send-to-Kindle email, Discover lists and the NYT key",
+  services: "Send-to-Kindle email, Discover lists",
   system: "Features, remote access, safe mode, backups, updates, system checks, Usage",
   users: "Other parents' accounts (every admin manages kids)",
 };

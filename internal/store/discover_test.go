@@ -11,8 +11,8 @@ func TestDiscoverBooksStayOutOfTheLibrary(t *testing.T) {
 	cal, _ := s.EnsureCatalog(store.CalibreCatalogName, "calibre")
 	owned, _ := s.UpsertBook("The Hobbit", "J.R.R. Tolkien", "", "")
 	_ = s.AddCopy(cal, owned, "/c/hobbit.epub", "epub", "1")
-	n, err := s.SaveDiscoverList("nyt:young-adult-hardcover", []store.DiscoverEntry{
-		{Rank: 1, Title: "New Book", Author: "Ann Author", ISBN: "9780000000001", CoverURL: "https://storage.googleapis.com/a.jpg", WeeksOnList: 1},
+	n, err := s.SaveDiscoverList("hc:teen", []store.DiscoverEntry{
+		{Rank: 1, Title: "New Book", Author: "Ann Author", ISBN: "9780000000001", CoverURL: "https://storage.googleapis.com/a.jpg"},
 		{Rank: 2, Title: "The Hobbit", Author: "J.R.R. Tolkien"},
 		{Rank: 3, Title: "Racy Book", Author: "Bea Author"},
 	})

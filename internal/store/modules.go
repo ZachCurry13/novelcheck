@@ -11,7 +11,7 @@ const (
 	KeyModuleParents  = "module_parents"        // kids' accounts, age groups, parents' notes
 	KeyModuleSuggest  = "module_suggestions"    // 💡 Suggested Reads under Nightstand
 	KeyModuleTaste    = "module_taste"          // 🎯 taste profile: rate books to steer suggestions
-	KeyModuleDiscover = "module_discover"       // 🧭 Discover tab: best sellers, classics, new and popular books
+	KeyModuleDiscover = "module_discover"       // 🧭 Discover tab: popular books, classics, new books
 	KeyNotifyRoutine  = "notify_routine"        // 🔔 also lists routine events, not just problems
 )
 

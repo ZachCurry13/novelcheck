@@ -133,7 +133,10 @@ func migrate(d *sqlx.DB) error {
 	if err := addFriendRole(d); err != nil {
 		return err
 	}
-	return ratingMemory(d)
+	if err := ratingMemory(d); err != nil {
+		return err
+	}
+	return dropNYT(d)
 }
 
 // firstOwner runs once, on the first start of a version with a main admin:

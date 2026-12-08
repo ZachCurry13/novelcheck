@@ -17,7 +17,7 @@ func TestAFriendSeesTheWholeBestSellerList(t *testing.T) {
 	cal, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
 	ours, _ := st.UpsertBook("Best Seller We Own", "Cy Penn", "", "")
 	_ = st.AddCopy(cal, ours, "/c/best.epub", "epub", "2")
-	if _, err := st.SaveDiscoverList("nyt:combined-print-and-e-book-fiction", []store.DiscoverEntry{{Rank: 1, Title: "Best Seller We Own", Author: "Cy Penn"}}); err != nil {
+	if _, err := st.SaveDiscoverList("hc:popular", []store.DiscoverEntry{{Rank: 1, Title: "Best Seller We Own", Author: "Cy Penn"}}); err != nil {
 		t.Fatal(err)
 	}
 	pal := login(t, srv, "pal", "palpass123")

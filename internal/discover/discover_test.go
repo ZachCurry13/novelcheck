@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,44 +12,46 @@ import (
 	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/db"
+	"github.com/zachcurry13/novelcheck/internal/hardcover"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-func TestTitleCase(t *testing.T) {
-	for in, want := range map[string]string{
-		"THE WOMAN IN ME":                 "The Woman in Me",
-		"A COURT OF THORNS AND ROSES":     "A Court of Thorns and Roses",
-		"HARRY POTTER: THE BOY WHO LIVED": "Harry Potter: The Boy Who Lived",
-		"TWENTY-ONE DAYS OF THE WAR":      "Twenty-One Days of the War",
-		"ROCKY II":                        "Rocky II",
-		"DON'T LET GO":                    "Don't Let Go",
-		"Already Fine":                    "Already Fine",
-		"iPhone for Dummies":              "iPhone for Dummies",
-	} {
-		if got := TitleCase(in); got != want {
-			t.Errorf("TitleCase(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-// fakeSources serves NYT lists (a key of "good" works) and Open Library.
+// fakeSources serves Hardcover (the token "good" works) and Open Library.
 func fakeSources(t *testing.T) *httptest.Server {
 	t.Helper()
+	book := func(id int, title, genre string, year int) map[string]any {
+		return map[string]any{"id": id, "title": title, "release_year": year, "description": "A story.",
+			"cached_tags":   map[string]any{"Genre": []map[string]string{{"tag": genre}}},
+			"cached_image":  map[string]string{"url": "https://assets.hardcover.app/x.jpg"},
+			"contributions": []map[string]any{{"author": map[string]string{"name": "Author " + title}}}}
+	}
+	now := time.Now().Year()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case strings.HasPrefix(r.URL.Path, "/nyt/lists/current/"):
-			if r.URL.Query().Get("api-key") != "good" {
+		case r.URL.Path == "/hc":
+			raw, _ := io.ReadAll(r.Body)
+			if r.Header.Get("Authorization") != "Bearer good" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			list := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/nyt/lists/current/"), ".json")
-			books := []map[string]any{}
-			for i := 1; i <= 3; i++ {
-				books = append(books, map[string]any{"rank": i, "title": strings.ToUpper(fmt.Sprintf("the %s book %d", list, i)),
-					"author": "Author " + list, "primary_isbn13": fmt.Sprintf("97800000%05d", i), "description": "A story.",
-					"book_image": "https://storage.googleapis.com/x.jpg", "weeks_on_list": i})
+			data := map[string]any{}
+			switch q := string(raw); {
+			case strings.Contains(q, "duration: month"):
+				data["books_trending"] = map[string]any{"ids": []int{2, 1}}
+			case strings.Contains(q, "duration: one_year"):
+				data["books_trending"] = map[string]any{"ids": []int{3, 4, 5, 1}}
+			default: // the books query answers in its own order
+				all := []map[string]any{book(1, "Old Hit", "Fantasy", 2001), book(2, "Fresh", "Romance", now), book(3, "Facts", "Nonfiction", 2010),
+					book(4, "Teen One", "Young Adult", 2012), book(5, "Kid One", "Children's", 2013)}
+				found := []map[string]any{}
+				for _, b := range all {
+					if strings.Contains(q, fmt.Sprintf("_in: [%d,", b["id"])) || strings.Contains(q, fmt.Sprintf(" %d,", b["id"])) || strings.Contains(q, fmt.Sprintf(" %d]", b["id"])) {
+						found = append(found, b)
+					}
+				}
+				data["books"] = found
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": map[string]any{"books": books}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
 		case strings.HasPrefix(r.URL.Path, "/ol/subjects/"):
 			subject := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/ol/subjects/"), ".json")
 			_ = json.NewEncoder(w).Encode(map[string]any{"works": []map[string]any{
@@ -63,7 +66,7 @@ func fakeSources(t *testing.T) *httptest.Server {
 	}))
 }
 
-func newService(t *testing.T, srv *httptest.Server) (*Service, *[]int64) {
+func newService(t *testing.T, srv *httptest.Server, token string) (*Service, *[]int64) {
 	t.Helper()
 	d, err := db.OpenDSN("file:" + t.Name() + "?mode=memory&cache=shared&_pragma=foreign_keys(1)")
 	if err != nil {
@@ -72,66 +75,70 @@ func newService(t *testing.T, srv *httptest.Server) (*Service, *[]int64) {
 	t.Cleanup(func() { d.Close() })
 	var queued []int64
 	s := New(store.New(d), func(ids ...int64) { queued = append(queued, ids...) })
-	s.Client.NYTURL, s.Client.OpenLibraryURL, s.Pause = srv.URL+"/nyt", srv.URL+"/ol", 0
+	s.Client.HardcoverURL, s.Client.OpenLibraryURL = srv.URL+"/hc", srv.URL+"/ol"
+	if token != "" {
+		if _, err := d.Exec(`INSERT INTO users (username, password_hash, role, hardcover_token) VALUES ('p', 'x', 'admin', ?)`, token); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return s, &queued
 }
 
-func TestRefreshWithKey(t *testing.T) {
-	srv := fakeSources(t)
-	defer srv.Close()
-	s, queued := newService(t, srv)
-	_ = s.Store.SetSetting(store.KeyNYTAPIKey, "good")
-	_ = s.Store.SetSetting(store.KeyDiscoverDaily, "4")
-	summary, err := s.Refresh(context.Background(), false)
-	if err != nil || !strings.HasPrefix(summary, "16 books on 6 lists; 4 sent to be rated") {
-		t.Fatalf("%q %v", summary, err)
-	}
-	if len(*queued) != 4 || s.Due(timeNow()) {
-		t.Fatalf("queued %v, due %v", *queued, s.Due(timeNow()))
-	}
-	// Today's allowance is used up: refreshing again rates nothing more. The
-	// New York Times lists are this week's, so only Open Library is asked.
-	if summary, _ = s.Refresh(context.Background(), false); !strings.Contains(summary, "0 sent to be rated") || !strings.Contains(summary, "on 1 lists") {
-		t.Fatalf("second refresh: %q", summary)
-	}
-	if s.nytDue(timeNow()) || !s.nytDue(timeNow().Add(7*24*time.Hour)) {
-		t.Fatal("the New York Times lists are due once a week")
-	}
-	// A parent's "Refresh lists now" fetches them anyway.
-	if summary, _ = s.Refresh(context.Background(), true); !strings.Contains(summary, "on 6 lists") {
-		t.Fatalf("forced refresh: %q", summary)
-	}
+func rowsOf(t *testing.T, s *Service) string {
+	t.Helper()
 	items, _ := s.Store.DiscoverItems(nil)
 	rows, _ := Compose(items, nil, nil, nil, false)
-	if len(rows) != 6 || rows[0].Key != "popular" || rows[0].Books[0].Title != "The Combined-Print-And-E-Book-Fiction Book 1" ||
-		rows[1].Key != "new" || len(rows[1].Books) != 5 || !FromNYT(rows) {
-		t.Fatalf("rows: %d %+v", len(rows), rows[0].Books[0].Title)
+	var out []string
+	for _, r := range rows {
+		var titles []string
+		for _, b := range r.Books {
+			titles = append(titles, b.Title)
+		}
+		out = append(out, r.Key+":"+strings.Join(titles, "+"))
 	}
-	if got := s.Store.DiscoverCoverURL(rows[0].Books[0].ID); got != "https://storage.googleapis.com/x.jpg" {
-		t.Fatalf("cover %q", got)
+	return strings.Join(out, ", ")
+}
+
+func TestRefreshFromHardcover(t *testing.T) {
+	hardcover.MinGap = 0
+	srv := fakeSources(t)
+	defer srv.Close()
+	s, queued := newService(t, srv, "good")
+	_ = s.Store.SetSetting(store.KeyDiscoverDaily, "4")
+	if summary, err := s.Refresh(context.Background()); err != nil || len(*queued) != 4 || s.Due(timeNow()) {
+		t.Fatalf("%q %v, queued %v", summary, err, *queued)
+	}
+	want := "popular:Fresh+Old Hit, new:Fresh, nonfiction:Facts, teen:Teen One+Old young_adult_fiction, kids:Kid One+Old juvenile_fiction, classics:Old classics"
+	if got := rowsOf(t, s); got != want {
+		t.Fatalf("rows:\n%s\nwant\n%s", got, want)
+	}
+	items, _ := s.Store.DiscoverItems(nil)
+	for _, b := range items {
+		if b.Title == "Fresh" && s.Store.DiscoverCoverURL(b.ID) != "https://assets.hardcover.app/x.jpg" {
+			t.Fatal("no cover")
+		}
+	}
+	// Hardcover stops answering: the lists just fetched stay up; once they are old they go.
+	s.Client.HardcoverURL = srv.URL + "/gone"
+	if summary, _ := s.Refresh(context.Background()); !strings.Contains(summary, "Problems") || rowsOf(t, s) != want {
+		t.Fatalf("kept: %q %s", summary, rowsOf(t, s))
+	}
+	_ = s.Store.SetSetting(keyHCFetched, time.Now().Add(-15*24*time.Hour).UTC().Format(time.RFC3339))
+	_, _ = s.Refresh(context.Background())
+	if got := rowsOf(t, s); strings.Contains(got, "Fresh") || !strings.HasPrefix(got, "popular:Trendy") {
+		t.Fatalf("old lists left up: %s", got)
 	}
 }
 
-func TestRefreshWithoutAWorkingKey(t *testing.T) {
+func TestRefreshWithoutHardcover(t *testing.T) {
 	srv := fakeSources(t)
 	defer srv.Close()
-	s, _ := newService(t, srv)
-	_ = s.Store.SetSetting(store.KeyNYTAPIKey, "bad")
-	summary, err := s.Refresh(context.Background(), false)
-	if err != nil || !strings.Contains(summary, "refused the API key") {
-		t.Fatalf("%q %v", summary, err)
+	s, _ := newService(t, srv, "")
+	if _, err := s.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
 	}
-	items, _ := s.Store.DiscoverItems(nil)
-	rows, _ := Compose(items, nil, nil, nil, false)
-	keys := []string{}
-	for _, r := range rows {
-		keys = append(keys, r.Key+":"+r.Books[0].Title)
-	}
-	if strings.Join(keys, ",") != "popular:Trendy,teen:Old young_adult_fiction,kids:Old juvenile_fiction,classics:Old classics" || FromNYT(rows) {
-		t.Fatalf("fallback rows: %v", keys)
-	}
-	if n, _ := s.Test(context.Background(), "good"); n != 3 {
-		t.Fatalf("test key: %d", n)
+	if got := rowsOf(t, s); got != "popular:Trendy, teen:Old young_adult_fiction, kids:Old juvenile_fiction, classics:Old classics" {
+		t.Fatalf("fallback rows: %s", got)
 	}
 }
 
@@ -139,7 +146,7 @@ func TestKidsSeeTheirRowsFirst(t *testing.T) {
 	book := func(list string, id int64) store.DiscoverBook {
 		return store.DiscoverBook{Book: store.Book{ID: id}, List: list}
 	}
-	items := []store.DiscoverBook{book(listFiction, 1), book(listTeen, 2), book(listMiddle, 3), book(listClassics, 4)}
+	items := []store.DiscoverBook{book(listPopular, 1), book(listTeen, 2), book(listKids, 3), book(listClassics, 4)}
 	order := func(u *store.User) string {
 		var keys []string
 		rows, _ := Compose(items, nil, nil, u, false)
@@ -162,7 +169,7 @@ func TestOwnedBooksLeftOutOfTheLists(t *testing.T) {
 	book := func(list string, id int64, owned bool) store.DiscoverBook {
 		return store.DiscoverBook{Book: store.Book{ID: id}, List: list, Owned: owned}
 	}
-	items := []store.DiscoverBook{book(listFiction, 1, true), book(listFiction, 2, false), book(listClassics, 3, true), book(listClassics, 1, true)}
+	items := []store.DiscoverBook{book(listPopular, 1, true), book(listPopular, 2, false), book(listClassics, 3, true), book(listClassics, 1, true)}
 	family := []store.DiscoverBook{book("family", 1, true)}
 	rows, owned := Compose(items, nil, family, nil, false)
 	keys := []string{}

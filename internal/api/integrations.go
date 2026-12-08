@@ -226,8 +226,8 @@ func (s *Server) integrations(ctx context.Context) []IntegGroup {
 		b = "info"
 	}
 	gb := row("googlebooks", "Google Books", b, l, "Book descriptions and covers when Open Library has none.", "#/admin?tab=ai")
-	b, l = onOff(set(store.KeyNYTAPIKey) != "", "Key saved", "No key")
-	disc := act(row("discover", "Discover lists (best sellers, classics)", b, l, strings.TrimSpace(set(store.KeyDiscoverLastResult)+" · updated "+since(set(store.KeyDiscoverLastRefresh))), "#/admin?tab=delivery"), "discover-refresh", "Update now")
+	b, l = onOff(s.Store.RatingsToken() != "", "Hardcover", "Open Library only")
+	disc := act(row("discover", "Discover lists (popular, classics)", b, l, strings.TrimSpace(set(store.KeyDiscoverLastResult)+" · updated "+since(set(store.KeyDiscoverLastRefresh))), "#/admin?tab=delivery"), "discover-refresh", "Update now")
 	covers := act(row("covers", "Cover finder", "ok", "Runs daily", "Looks for covers of books Calibre has none for, in Open Library and Google Books.", "#/admin?tab=cleanup"), "covers-find", "Find now")
 	groups = append(groups, IntegGroup{"Book data from outside", "Free services NovelCheck asks about books. Keys stay on your server and are never shown again.", []IntegRow{ol, gb, disc, covers}})
 

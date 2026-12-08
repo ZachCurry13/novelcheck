@@ -162,26 +162,7 @@ func (c *Client) searchBooks(ctx context.Context, text string) ([]rawBook, error
 			ids = append(ids, strconv.Itoa(n))
 		}
 	}
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	var d struct {
-		Books []rawBook `json:"books"`
-	}
-	q := fmt.Sprintf(`query { books(where: {id: {_in: [%s]}}) { %s editions(order_by: {users_count: desc_nulls_last}, limit: 1) { pages isbn_13 isbn_10 } } }`, strings.Join(ids, ", "), bookFields)
-	if err := c.do(ctx, q, &d); err != nil {
-		return nil, err
-	}
-	// the books query doesn't keep the search's order: put them back in it
-	out := make([]rawBook, 0, len(d.Books))
-	for _, id := range ids {
-		for _, r := range d.Books {
-			if strconv.Itoa(r.ID) == id {
-				out = append(out, r)
-			}
-		}
-	}
-	return out, nil
+	return c.booksByID(ctx, ids)
 }
 
 // InfoByTitle finds a book by title and author through Hardcover's search, accepting only an exact title and

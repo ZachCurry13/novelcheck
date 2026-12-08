@@ -10,7 +10,7 @@ const EVERYONE = [
   ["The Library",
     "The <b>Library</b> shows every book. Search, or filter by genre, author, series and more. <b>Hide</b> boxes hide books with that content. <b>Select</b> works on several books at once."],
   ["Discover",
-    "<b>Discover</b> suggests books: best sellers, kids' and teen picks, classics, and family favorites. Your content rules apply. <b>Wishlist</b> asks for a book you don't have."],
+    "<b>Discover</b> suggests books: popular ones, kids' and teen picks, classics, and family favorites. Your content rules apply. <b>Wishlist</b> asks for a book you don't have."],
   ["Events",
     "Free-book days like <b>Stuff Your Kindle</b> live under <b>Discover → 🎉 Events</b>. Each book shows its rating and whether you have it. <b>Claim on Amazon</b>, then <b>✓ I claimed it</b> to add it to your library."],
   ["Collections & seasons",

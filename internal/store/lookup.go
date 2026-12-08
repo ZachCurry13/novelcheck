@@ -10,7 +10,7 @@ import (
 // the family's libraries, so checking the same book again is instant (and free).
 const LookedUpCatalog = "Looked up"
 
-// DiscoverCatalog holds books from the Discover lists (best sellers, classics)
+// DiscoverCatalog holds books from the Discover lists (popular books, classics)
 // that aren't in any of the family's libraries. Like looked-up books they
 // are rated and filtered, but they're not the family's.
 const DiscoverCatalog = "Discover"

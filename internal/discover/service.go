@@ -18,12 +18,11 @@ import (
 const (
 	keyRatedDay   = "discover_rated_day"   // the day ratings were last queued (2006-01-02)
 	keyRatedCount = "discover_rated_count" // how many that day
-	keyNYTFetched = "discover_nyt_fetched" // RFC 3339 time of the last good New York Times fetch
+	keyHCFetched  = "discover_hc_fetched"  // RFC 3339 time of the last good Hardcover fetch
 )
 
-// nytEvery is how often the New York Times lists are fetched: they change
-// once a week.
-const nytEvery = 7 * 24 * time.Hour
+// staleAfter is how long Hardcover's last good lists stay up while it can't be read.
+const staleAfter = 14 * 24 * time.Hour
 
 // ErrBusy means a refresh is already running.
 var ErrBusy = errors.New("Discover is already refreshing its lists")
@@ -33,14 +32,13 @@ type Service struct {
 	Store  *store.Store
 	Client *Client
 	Queue  func(ids ...int64) // the rating worker's queue
-	Pause  time.Duration      // between NYT calls (they allow 5 a minute)
 
 	mu      sync.Mutex
 	running bool
 }
 
 func New(st *store.Store, queue func(ids ...int64)) *Service {
-	return &Service{Store: st, Client: NewClient(), Queue: queue, Pause: 13 * time.Second}
+	return &Service{Store: st, Client: NewClient(), Queue: queue}
 }
 
 // Due reports whether the lists are more than a day old.
@@ -56,16 +54,8 @@ func (s *Service) Running() bool {
 	return s.running
 }
 
-// nytDue reports whether the New York Times lists are a week old (or were
-// never fetched).
-func (s *Service) nytDue(now time.Time) bool {
-	last, err := time.Parse(time.RFC3339, s.Store.Setting(keyNYTFetched))
-	return err != nil || now.Sub(last) >= nytEvery-time.Hour
-}
-
-// Refresh fetches the lists (the New York Times ones weekly, or now when
-// force is set), queues today's ratings and returns a summary.
-func (s *Service) Refresh(ctx context.Context, force bool) (string, error) {
+// Refresh fetches the lists, queues today's ratings and returns a summary.
+func (s *Service) Refresh(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
@@ -92,40 +82,12 @@ func (s *Service) Refresh(ctx context.Context, force bool) (string, error) {
 			problems = append(problems, err.Error())
 		}
 	}
-	nytOK, fetched := false, false
-	key := strings.TrimSpace(s.Store.Setting(store.KeyNYTAPIKey))
-	if key != "" && !force && !s.nytDue(time.Now()) {
-		nytOK = true // this week's lists are already here
-	} else if key != "" {
-		for i, list := range nytLists {
-			if i > 0 && !sleep(ctx, s.Pause) {
-				return "", ctx.Err()
-			}
-			entries, err := s.Client.NYTList(ctx, key, strings.TrimPrefix(list, "nyt:"))
-			save(list, entries, err)
-			fetched = fetched || err == nil && len(entries) > 0
-			nytOK = fetched
-			if errors.Is(err, ErrNYTKey) {
-				s.Store.Notify("warning", "discover", err.Error(), "#/admin")
-				break
-			}
-		}
-	}
-	if fetched {
-		_ = s.Store.SetSetting(keyNYTFetched, time.Now().UTC().Format(time.RFC3339))
-	}
-	if nytOK {
-		for _, l := range fallbackLists {
-			_ = s.Store.ClearDiscoverList(l)
-		}
-		s.Store.Resolve("discover")
-	} else {
-		trending, err := s.Client.OLTrending(ctx, olFetch)
-		save(listTrending, trending, err)
-		for _, l := range []string{listTeenOL, listKidsOL} {
-			entries, err := s.Client.OLSubject(ctx, strings.TrimPrefix(l, "ol:"), olFetch)
-			save(l, entries, err)
-		}
+	s.fromHardcover(ctx, &books, &lists, &problems)
+	trending, err := s.Client.OLTrending(ctx, olFetch) // kept as the stand-in for thin or missing rows
+	save(listTrending, trending, err)
+	for _, l := range []string{listTeenOL, listKidsOL} {
+		entries, err := s.Client.OLSubject(ctx, strings.TrimPrefix(l, "ol:"), olFetch)
+		save(l, entries, err)
 	}
 	classics, err := s.Client.OLSubject(ctx, "classics", olFetch)
 	save(listClassics, classics, err)
@@ -141,6 +103,42 @@ func (s *Service) Refresh(ctx context.Context, force bool) (string, error) {
 		return summary, errors.New(problems[0])
 	}
 	return summary, nil
+}
+
+// fromHardcover replaces the Hardcover rows. Without a token they are emptied; when Hardcover can't be read the
+// last good ones stay for a while, then go.
+func (s *Service) fromHardcover(ctx context.Context, books, lists *int, problems *[]string) {
+	clearAll := func() {
+		for _, l := range hardcoverLists {
+			_ = s.Store.ClearDiscoverList(l)
+		}
+	}
+	token := s.Store.RatingsToken()
+	if token == "" {
+		clearAll()
+		s.Store.Resolve("discover")
+		return
+	}
+	found, err := s.Client.hardcoverLists(ctx, token, time.Now())
+	if err != nil {
+		*problems = append(*problems, err.Error())
+		s.Store.Notify("warning", "discover", "Discover couldn't read Hardcover: "+err.Error(), "#/admin")
+		if last, perr := time.Parse(time.RFC3339, s.Store.Setting(keyHCFetched)); perr != nil || time.Since(last) > staleAfter {
+			clearAll()
+		}
+		return
+	}
+	for _, l := range hardcoverLists {
+		n, err := s.Store.SaveDiscoverList(l, found[l])
+		if err != nil {
+			*problems = append(*problems, err.Error())
+		}
+		if n > 0 {
+			*books, *lists = *books+n, *lists+1
+		}
+	}
+	_ = s.Store.SetSetting(keyHCFetched, time.Now().UTC().Format(time.RFC3339))
+	s.Store.Resolve("discover")
 }
 
 // queueRatings sends up to the daily allowance of unrated listed books to
@@ -163,14 +161,7 @@ func (s *Service) queueRatings(now time.Time) int {
 	return len(ids)
 }
 
-// Test checks a New York Times key with one list and says how many books it has.
-func (s *Service) Test(ctx context.Context, key string) (int, error) {
-	entries, err := s.Client.NYTList(ctx, strings.TrimSpace(key), strings.TrimPrefix(listTeen, "nyt:"))
-	return len(entries), err
-}
-
-// Loop refreshes the lists once a day while Discover is switched on (the
-// New York Times ones once a week).
+// Loop refreshes the lists once a day while Discover is switched on.
 func (s *Service) Loop(ctx context.Context) {
 	if !sleep(ctx, 2*time.Minute) { // let start-up (and a Calibre sync) settle first
 		return
@@ -183,7 +174,7 @@ func (s *Service) Loop(ctx context.Context) {
 		_ = safe.Run("box sets", func() error { _, err := s.Store.FindBoxSets(); return err }) // for the Admin banner
 		if s.Store.SettingBool(store.KeyModuleDiscover) && s.Due(time.Now()) {
 			_ = safe.Run("discover refresh", func() error {
-				summary, err := s.Refresh(ctx, false)
+				summary, err := s.Refresh(ctx)
 				if err != nil && !errors.Is(err, ErrBusy) {
 					log.Printf("discover: %v", err)
 				} else if summary != "" {
