@@ -11,10 +11,10 @@ becomes the release notes for that version and is shown in the app under
 - A story that happens at Christmas (or Halloween, or in a season) can now count even when it is about something else, and says "Set at Christmas". The check is cautious and often misses it.
 
 ### 🎯 Better theme reading (smart library)
-- Themes are read from passages spread over the book, each checked a second time, and a book must show a theme in 40% of them to be "about" it.
-- After reading, the book is judged as a whole using its subject headings, tags and moods, and a theme counts when two of three checks agree.
+- Themes are read from passages spread over the book, and each is checked a second time.
+- After reading, the book is judged as a whole using its subject headings, tags and moods, and a theme counts when two of three checks agree. A book with no subject headings, tags or moods goes by its passages alone (a theme in 40% of them).
 - Llama models are tried last for themes: in testing they put far too many themes on every book.
-- Themes are still not 90% reliable in testing on public-domain books. "Read books for the smart library" is best left off until they are. {admin}
+- Themes are still not 90% reliable in testing on public-domain books. Check a few books' themes before relying on "Read books for the smart library". {admin}
 
 ## [2.1.81]
 
