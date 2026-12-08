@@ -55,12 +55,12 @@ type message struct {
 }
 
 type chatRequest struct {
-	Model           string            `json:"model"`
-	Messages        []any             `json:"messages"` // message, or partsMessage for images
-	Temperature     float64           `json:"temperature"`
-	MaxTokens       int               `json:"max_tokens,omitempty"`
-	ResponseFormat  map[string]string `json:"response_format,omitempty"`
-	ReasoningEffort string            `json:"reasoning_effort,omitempty"` // Gemini only (see send)
+	Model           string  `json:"model"`
+	Messages        []any   `json:"messages"` // message, or partsMessage for images
+	Temperature     float64 `json:"temperature"`
+	MaxTokens       int     `json:"max_tokens,omitempty"`
+	ResponseFormat  any     `json:"response_format,omitempty"`
+	ReasoningEffort string  `json:"reasoning_effort,omitempty"` // Gemini only (see send)
 }
 
 // isGemini: Google's OpenAI-compatible endpoint. Its models think before
@@ -136,6 +136,9 @@ func busy(status int, err error) error {
 func (c *Client) sendOnce(ctx context.Context, body chatRequest) (string, Usage, error) {
 	if c.JSONMode {
 		body.ResponseFormat = map[string]string{"type": "json_object"}
+	}
+	if f := schemaFormat(ctx); f != nil && !isGemini(c.BaseURL) {
+		body.ResponseFormat = f
 	}
 	if isGemini(c.BaseURL) {
 		if strings.HasPrefix(strings.ToLower(body.Model), "gemini") {

@@ -84,7 +84,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		return nil
 	}
 	system := facts.System(languageOr(s.Store.Setting(store.KeyLanguage)))
-	size := deepread.WordsToFit(s.Store.SettingInt(store.KeyLocalContext), len(system))
+	size := deepread.WordsToFit(s.Store.SettingInt(store.KeyLocalContext), max(len(system), len(facts.AskSystem()))) // the theme question is the longer one
 	parts := deepread.Split(sections, size)
 	if len(parts) == 0 {
 		s.Store.FactsError(id, "no text in the file")
@@ -104,14 +104,19 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		have[p.Idx] = p
 	}
 	model, seen := "", 0
-	counts := make([]int, len(parts))
-	themes := make([][]string, len(parts))
+	sampled := facts.Sample(len(parts))
+	var counts []int // the sampled parts' words and themes: what the book's shares are worked out from
+	var themes [][]string
+	note := func(i, words int, found []string) {
+		if sampled[i] {
+			counts, themes = append(counts, words), append(themes, found)
+		}
+	}
 	for i, p := range parts {
 		from := float64(seen) / float64(total)
 		seen += p.Words
-		counts[i] = p.Words
 		if old, ok := have[i]; ok && old.Words == p.Words { // read before a restart
-			themes[i] = splitList(old.Themes)
+			note(i, p.Words, splitList(old.Themes))
 			continue
 		}
 		smartStatus(b.Title, i, len(parts), "")
@@ -124,7 +129,14 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		if err != nil {
 			return err
 		}
-		model, themes[i] = m, got.Themes
+		model = m
+		got.Themes = nil
+		if sampled[i] {
+			if got.Themes, err = s.passageThemes(ctx, ais, id, p.Text); err != nil {
+				return err
+			}
+		}
+		note(i, p.Words, got.Themes)
 		people, _ := json.Marshal(got.People)
 		if err := s.Store.SavePart(id, store.BookPart{Idx: i, Words: p.Words, From: from, To: float64(seen) / float64(total),
 			Label: p.Label, Recap: got.Recap, People: string(people), Themes: strings.Join(got.Themes, ","), Heavy: strings.Join(got.Heavy, ",")}); err != nil {

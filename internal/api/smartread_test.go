@@ -14,6 +14,7 @@ import (
 
 	"github.com/zachcurry13/novelcheck/internal/db"
 	"github.com/zachcurry13/novelcheck/internal/deepread"
+	"github.com/zachcurry13/novelcheck/internal/facts"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -24,9 +25,24 @@ func TestSmartReadOnce(t *testing.T) {
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		asked++
-		answer := `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "themes": [{"key": "winter", "quote": "The snow fell on the quiet wood"}, {"key": "magic", "quote": "The snow fell on the quiet wood"}], "heavy": []}`
-		if strings.Contains(string(raw), "Chapter Two") {
-			answer = `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "themes": [{"key": "winter", "quote": "The snow fell on the quiet wood"}], "heavy": ["death"]}`
+		body, first := string(raw), !strings.Contains(string(raw), "Chapter Two")
+		answer := `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "heavy": []}`
+		if !first {
+			answer = `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "heavy": ["death"]}`
+		}
+		switch { // the two theme steps: the second drops what the first got wrong (summer)
+		case strings.Contains(body, "For EVERY key"):
+			all := map[string]bool{}
+			for _, k := range facts.Keys() {
+				all[k] = k == "winter" || k == "summer" || (first && k == "magic")
+			}
+			out, _ := json.Marshal(all)
+			answer = string(out)
+		case strings.Contains(body, "You check theme tags"):
+			answer = `{"winter": "main", "magic": "minor", "summer": "no"}`
+		}
+		if strings.Contains(body, "Mira saw") && strings.Contains(body, "For EVERY key") && !strings.Contains(body, "json_schema") {
+			t.Error("the theme question didn't ask for its answer shape")
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
 	}))
@@ -69,13 +85,13 @@ func TestSmartReadOnce(t *testing.T) {
 	if err := s.smartReadBook(context.Background(), id, s.localAIs()); err != nil {
 		t.Fatal(err)
 	}
-	facts, _ := st.Facts(id)
+	read, _ := st.Facts(id)
 	parts := st.BookParts(id)
-	if facts.DoneAt == 0 || facts.Words < 2000 || len(parts) < 2 || parts[0].To >= 1 {
-		t.Fatalf("facts %+v, %d parts", facts, len(parts))
+	if read.DoneAt == 0 || read.Words < 2000 || len(parts) < 2 || parts[0].To >= 1 {
+		t.Fatalf("facts %+v, %d parts", read, len(parts))
 	}
 	shares := st.ThemeShares(id)
-	if shares["winter"] < 0.99 || shares["magic"] <= 0 || shares["magic"] >= 1 {
+	if shares["winter"] < 0.99 || shares["magic"] <= 0 || shares["magic"] >= 1 || shares["summer"] != 0 {
 		t.Fatalf("shares %v", shares)
 	}
 	if _, more := st.NextToRead(); more {

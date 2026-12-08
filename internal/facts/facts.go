@@ -4,16 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-
-	"github.com/zachcurry13/novelcheck/internal/challenge"
 )
 
 // A theme is what a book is about when it is part of at least About of the book; between Some and About the book has
 // some of it; less is a passing mention and doesn't count. Tropes show up in fewer parts, so TropeShare is enough.
 const (
-	About      = 0.25
+	About      = 0.40
 	Some       = 0.10
-	TropeShare = 0.12
+	TropeShare = 0.15
 )
 
 // Person is someone in a part of a book.
@@ -22,7 +20,7 @@ type Person struct {
 	Who  string `json:"who"`
 }
 
-// Part is what the AI found reading one part.
+// Part is what the AI found reading one part (its themes are read separately, see themes.go).
 type Part struct {
 	Recap  string   `json:"recap"`
 	People []Person `json:"people"`
@@ -41,18 +39,12 @@ func System(lang string) string {
 Reply with JSON only:
 {"recap": "2 or 3 plain sentences on what happens in this passage, naming who does it. No opinions.",
  "people": [{"name": "name as used in the book", "who": "under 12 words: who they are, as known by this passage"}],
- "themes": [{"key": "a key from the list below", "quote": "5 to 20 words copied exactly from the passage that show it"}],
  "heavy": ["any of: sex, violence, death, abuse, self_harm"]}
-For "themes", pick a key ONLY when it is a real part of what happens in this passage: the setting, the occasion or what the scene is about.
-A word mentioned in passing, a memory, a comparison or a plan for later is NOT enough. Most passages have only a few.
-A theme without a quote copied word for word from the passage is thrown away.
 For "heavy", only what happens on the page in this passage.
-List only people who appear or are important here (at most 6).
-Theme keys: ` + strings.Join(Keys(), ", ")
+List only people who appear or are important here (at most 6).`
 }
 
-// Parse reads the AI's answer about a passage, keeping only what the passage itself bears out: known theme keys
-// with a real quote, and characters whose name is in it.
+// Parse reads the AI's notes on a passage, keeping only characters whose name is in it.
 func Parse(out, passage string) (Part, error) {
 	a, z := strings.Index(out, "{"), strings.LastIndex(out, "}")
 	if a < 0 || z <= a {
@@ -61,21 +53,12 @@ func Parse(out, passage string) (Part, error) {
 	var raw struct {
 		Recap  string   `json:"recap"`
 		People []Person `json:"people"`
-		Themes []struct {
-			Key   string `json:"key"`
-			Quote string `json:"quote"`
-		} `json:"themes"`
-		Heavy []string `json:"heavy"`
+		Heavy  []string `json:"heavy"`
 	}
 	if err := json.Unmarshal([]byte(out[a:z+1]), &raw); err != nil {
 		return Part{}, err
 	}
 	p := Part{Recap: raw.Recap, People: raw.People, Heavy: raw.Heavy}
-	for _, t := range raw.Themes {
-		if challenge.QuoteIn(t.Quote, []string{passage}) { // no real words from the passage, no theme
-			p.Themes = append(p.Themes, t.Key)
-		}
-	}
 	if p.Recap = strings.TrimSpace(p.Recap); p.Recap == "" {
 		return Part{}, errors.New("no recap")
 	}
@@ -88,7 +71,6 @@ func Parse(out, passage string) (Part, error) {
 		}
 	}
 	p.People = people
-	p.Themes = known(p.Themes, func(k string) bool { return Label(k) != "" })
 	p.Heavy = known(p.Heavy, func(k string) bool { return heavyKeys[k] != "" })
 	return p, nil
 }

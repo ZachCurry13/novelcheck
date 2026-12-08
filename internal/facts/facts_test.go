@@ -16,8 +16,8 @@ func TestThresholds(t *testing.T) {
 		if i == 7 {
 			t = append(t, "christmas") // one passage
 		}
-		if i >= 28 {
-			t = append(t, "winter") // the last 30%
+		if i >= 22 {
+			t = append(t, "winter") // the last 45%
 		}
 		if i >= 35 {
 			t = append(t, "halloween") // 12.5%
@@ -42,9 +42,8 @@ func TestMatchAndParse(t *testing.T) {
 	}
 	passage := "At dawn Bilbo ran after the dwarves to join their long quest."
 	p, err := Parse(`x {"recap":"Bilbo leaves.","people":[{"name":"Mr. Bilbo","who":"a hobbit"},{"name":"Gandalf"},{"name":""}],
-		"themes":[{"key":"Quest","quote":"to join their long quest"},{"key":"quest","quote":"ran after the dwarves"},{"key":"dragons","quote":"a dragon slept on the gold"},{"key":"nonsense","quote":"to join their long quest"},{"key":"war"}],
 		"heavy":["violence","spoilers"]} y`, passage)
-	if err != nil || p.Recap != "Bilbo leaves." || len(p.People) != 1 || !slices.Equal(p.Themes, []string{"quest"}) || !slices.Equal(p.Heavy, []string{"violence"}) {
+	if err != nil || p.Recap != "Bilbo leaves." || len(p.People) != 1 || !slices.Equal(p.Heavy, []string{"violence"}) {
 		t.Fatalf("parse: %+v %v", p, err)
 	}
 	if _, err := Parse(`{"recap":""}`, passage); err == nil {
