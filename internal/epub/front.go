@@ -31,10 +31,11 @@ const (
 
 type opfFull struct {
 	Metadata struct {
-		Titles      []string `xml:"title"`
-		Creators    []string `xml:"creator"`
-		Publishers  []string `xml:"publisher"`
-		Identifiers []string `xml:"identifier"`
+		Titles      []opfTitle  `xml:"title"`
+		Metas       []opfRefine `xml:"meta"`
+		Creators    []string    `xml:"creator"`
+		Publishers  []string    `xml:"publisher"`
+		Identifiers []string    `xml:"identifier"`
 	} `xml:"metadata"`
 	Manifest []struct {
 		ID    string `xml:"id,attr"`
@@ -82,9 +83,7 @@ func Front(file string) (FrontMatter, error) {
 	if err := readXML(files[opfPath], &o); err != nil {
 		return fm, err
 	}
-	if len(o.Metadata.Titles) > 0 {
-		fm.Title = strings.TrimSpace(o.Metadata.Titles[0])
-	}
+	fm.Title = mainTitle(o.Metadata.Titles, o.Metadata.Metas)
 	if len(o.Metadata.Creators) > 0 {
 		fm.Author = strings.TrimSpace(o.Metadata.Creators[0])
 	}
