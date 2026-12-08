@@ -1,7 +1,7 @@
 package main
 
 // The exam: books set aside before the final settings were picked, with their answers written before any model read
-// them. Never tune on these. 9001 is "The Adventure of the Blue Carbuncle" cut out of book 1661 (a mystery that
+// them. Run once on 2026-12-08 (themes failed), so pick new books before the next claim. Never tune on these. 9001 is "The Adventure of the Blue Carbuncle" cut out of book 1661 (a mystery that
 // happens at Christmas).
 //
 // Passing (fixed in advance): at least 90% of the expected themes found, at least 90% of claimed themes expected or

@@ -8,7 +8,7 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🎄 Collections show how well each book matches
 - A themed collection lists the books NovelCheck has read with a match percent and a bar, best first.
-- A story that happens at Christmas (or Halloween, or in a season) now counts even when it is about something else, and says "Set at Christmas".
+- A story that happens at Christmas (or Halloween, or in a season) can now count even when it is about something else, and says "Set at Christmas". The check is cautious and often misses it.
 
 ### 🎯 Better theme reading (smart library)
 - Themes are read from passages spread over the book, each checked a second time, and a book must show a theme in 40% of them to be "about" it.

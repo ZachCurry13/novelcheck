@@ -123,7 +123,7 @@ func main() {
 			}
 		}
 		if *dump != "" {
-			raw, _ := json.Marshal(map[string]any{"title": t.title, "shares": shares, "recaps": recaps, "about": t.about, "fine": fine[id], "not": t.not})
+			raw, _ := json.Marshal(map[string]any{"title": t.title, "shares": shares, "set": backdrop, "matches": facts.Matches(words, themes, backdrop), "recaps": recaps, "about": t.about, "fine": fine[id], "not": t.not})
 			_ = os.WriteFile(filepath.Join(*dump, id+".json"), raw, 0o600)
 		}
 		is := func(k string) bool { return facts.Level(k, shares[k]) == "about" }
