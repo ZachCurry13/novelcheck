@@ -4,6 +4,13 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.80]
+
+### 🎯 Stricter smart library
+- A collection now takes a read book only when it is really about the theme (25% of the book; "some of it" no longer gets in). When a description names several themes ("Christmas in a small town"), the book needs all of them, unless it says "or".
+- The AI's second check of a collection now sees what reading the book found, not only the description. Challenge squares use the same 25% rule.
+- While reading, a theme is recorded only with words copied from that passage as proof, and a character only if the name is in it. This throws away more guesses, so a real theme can occasionally be missed.
+
 ## [2.1.79]
 
 ### 🧠 A smarter library: books read once, remembered

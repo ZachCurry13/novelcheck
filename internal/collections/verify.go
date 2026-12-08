@@ -28,6 +28,7 @@ func verifySystem(lang string) string {
 For each book, answer whether someone looking for the theme would be glad to find this book there because the book itself is about
 the theme: its subject, its setting or its main characters. Answer "no" for a book that only shares a mood, a lesson, a genre or a word
 with the theme. Answer "unsure" when the details given aren't enough to tell.
+When a line says how much of the book each theme is, that comes from reading the whole book: trust it over the description.
 Give a short reason (under 12 words, no spoilers) in ` + lang + `.
 Reply with JSON only: {"answers": [{"id": 123, "fits": "yes", "reason": "..."}]}`
 }
@@ -85,7 +86,7 @@ func Verify(ctx context.Context, st *store.Store, theme string, books []store.Bo
 		part := books[start:min(start+checkBatch, len(books))]
 		var list strings.Builder
 		for _, b := range part {
-			list.WriteString(checkLine(b))
+			list.WriteString(strings.TrimSuffix(checkLine(b), "\n") + factsNote(st, b.ID) + "\n")
 		}
 		var raw struct {
 			Answers []struct {

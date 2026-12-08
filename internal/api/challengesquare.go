@@ -144,8 +144,8 @@ func (s *Server) handleSquare(w http.ResponseWriter, r *http.Request) {
 	} else {
 		if sq.Rule == "theme" { // books NovelCheck read that are really about it
 			for _, k := range facts.Match(sq.Prompt) {
-				for _, id := range s.Store.ThemeBooks(k, facts.Some, squareSuggest) {
-					if b, err := s.Store.BookByID(id, u); err == nil && !done[id] && picked[id] == "" && len(library) < squareSuggest {
+				for _, id := range s.Store.ThemeBooks(k, facts.TropeShare, 200) {
+					if b, err := s.Store.BookByID(id, u); err == nil && !done[id] && picked[id] == "" && len(library) < squareSuggest && facts.Level(k, s.Store.ThemeShares(id)[k]) == "about" {
 						share := s.Store.ThemeShares(id)[k]
 						library = append(library, squareBook{ID: b.ID, Title: b.Title, Author: b.Author, Why: fmt.Sprintf("%s: part of %d%% of the book", facts.Label(k), int(share*100))})
 						picked[id] = "read"
