@@ -41,6 +41,7 @@ func main() {
 	model := flag.String("model", "qwen2.5:7b", "model")
 	base := flag.String("url", "http://localhost:11434/v1", "OpenAI-style address")
 	ids := flag.String("ids", "46,55,120,45,514,1342", "books to read, in order")
+	spiceOnly := flag.Bool("spice-only", false, "only check for false spice alarms")
 	every := flag.Int("spice-every", 5, "check spice on every Nth part")
 	sampleTo := flag.String("sample", "", "only save 5 passages per book and the answers to this folder")
 	flag.Parse()
@@ -50,6 +51,15 @@ func main() {
 		defer cancel()
 		out, _, err := client.Complete(ctx, *model, system, user)
 		return out, err
+	}
+	if *spiceOnly {
+		for _, id := range strings.Split(*ids, ",") {
+			if sections, err := epub.Read(filepath.Join(*dir, id+".epub")); err == nil {
+				tried, high := spice(sections, books[id], *every, ask)
+				fmt.Printf("%s: spice alarms %d of %d parts checked\n", books[id].title, high, tried)
+			}
+		}
+		return
 	}
 	if *sampleTo != "" {
 		sample(*dir, *sampleTo, strings.Split(*ids, ","), 5, ask)
@@ -72,7 +82,7 @@ func main() {
 		parts := deepread.Split(sections, deepread.WordsToFit(4096, len(system)))
 		words, themes := make([]int, len(parts)), make([][]string, len(parts))
 		people := map[string]bool{}
-		bad, spiceTried, spiceHigh := 0, 0, 0
+		bad := 0
 		for i, p := range parts {
 			words[i] = p.Words
 			var f facts.Part
@@ -91,19 +101,9 @@ func main() {
 			for _, x := range f.People {
 				people[strings.ToLower(x.Name)] = true
 			}
-			if i%*every == 0 {
-				if out, err := ask(llm.DeepPartSystem(nil), llm.DeepPartUser(t.title, t.author, p.Label, i+1, len(parts), p.Text)); err == nil {
-					if r, err := llm.ParsePart(out); err == nil {
-						spiceTried++
-						if r.Level >= 2 {
-							spiceHigh++
-							fmt.Printf("  spice %d at %s: %s\n", r.Level, p.Label, r.Evidence)
-						}
-					}
-				}
-			}
 			fmt.Fprintf(os.Stderr, "%s part %d/%d %s\n", id, i+1, len(parts), time.Since(start).Round(time.Second))
 		}
+		tried, high := spice(sections, t, *every, ask)
 		shares := facts.Shares(words, themes)
 		var found []string
 		for _, k := range facts.Keys() {
@@ -139,6 +139,6 @@ func main() {
 		})
 		fmt.Printf("parts %d (unusable %d), %s\nabout: %v\nall shares: %s\nexpected found %d/%d (missed %v)\nrightly absent %d/%d (wrongly in %v)\ncharacters %d/%d\nspice alarms %d of %d parts checked\n",
 			len(parts), bad, time.Since(start).Round(time.Minute), about, strings.Join(found, ", "), len(t.about)-len(missed), len(t.about), missed,
-			len(t.not)-len(wrong), len(t.not), wrong, len(named), len(t.people), spiceHigh, spiceTried)
+			len(t.not)-len(wrong), len(t.not), wrong, len(named), len(t.people), high, tried)
 	}
 }
