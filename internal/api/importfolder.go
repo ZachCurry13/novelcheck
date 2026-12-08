@@ -113,18 +113,25 @@ func (s *Server) importNote(msg string) string {
 	return msg
 }
 
-// settled reports whether nothing in path changed for a minute (so a copy in progress is left alone).
+// partialExts mark a download or copy that is still going (or gave up half way): browsers, download tools and sync apps.
+var partialExts = map[string]bool{".part": true, ".partial": true, ".crdownload": true, ".download": true, ".filepart": true, ".tmp": true, ".!qb": true, ".aria2": true}
+
+// settled reports whether path is whole and nothing in it changed for a minute (so a copy in progress is left alone).
 func settled(path string) bool {
-	newest := time.Time{}
-	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+	if info, err := os.Stat(path); err != nil || (!info.IsDir() && info.Size() == 0) { // a browser's empty placeholder
+		return false
+	}
+	newest, partial := time.Time{}, false
+	_ = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
 		if err == nil {
+			partial = partial || partialExts[strings.ToLower(filepath.Ext(p))]
 			if info, err := d.Info(); err == nil && info.ModTime().After(newest) {
 				newest = info.ModTime()
 			}
 		}
 		return nil
 	})
-	return !newest.IsZero() && time.Since(newest) > importSettle
+	return !partial && !newest.IsZero() && time.Since(newest) > importSettle
 }
 
 // importEntry adds the e-books found in one file or folder. It returns how many were added and how many were already there.

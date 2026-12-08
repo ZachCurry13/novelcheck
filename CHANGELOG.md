@@ -4,6 +4,18 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.81]
+
+### 📖 Reading the right books with the right AI
+- With a Deep Scan computer set up, "Read books for the smart library" and the challenge-square check now use only that computer, never a smaller backup AI on the server.
+- Fixed: some e-books list their subtitle first, and NovelCheck took it for the title (false "wrong file" warnings, or a wrong name).
+
+### ⭐ Rate at the end
+- Reaching the end of a book in NovelCheck's reader offers your star rating, once, if you have not rated it yet.
+
+### 📥 Add books from a folder
+- A download that is still going, or stopped half way (.part, .crdownload and the like, or an empty file), is left where it is instead of being moved to the failed folder. {admin}
+
 ## [2.1.80]
 
 ### 🛏️ Nightstand books open

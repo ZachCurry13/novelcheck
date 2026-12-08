@@ -12,6 +12,7 @@ import { startRecording, note as record } from "./debugrec.js";
 import { savePosition, pendingPosition, flushPositions } from "./offline.js";
 import { sessionTurn } from "./readsession.js";
 import { headsUp } from "./headsup.js";
+import { endOfBook } from "./readerend.js";
 
 startRecording(); // the reader's errors reach the bug report like the app's
 
@@ -25,6 +26,7 @@ let saveTimer;
 let warnAhead = () => {}; // heads-up before a heavy part
 let lastSaved = "";
 const status = { chapter: "", fraction: 0, left: null };
+const atEnd = endOfBook(id, api);
 
 function note(text, action) {
   const n = $("#reader-note");
@@ -129,6 +131,7 @@ function onRelocate({ detail }) {
   save(detail.cfi, status.fraction, readerXPointer(detail));
   sessionTurn(id, status.fraction, detail.cfi); // the reading log
   warnAhead(status.fraction);
+  atEnd(status.fraction);
 }
 
 async function start() {
