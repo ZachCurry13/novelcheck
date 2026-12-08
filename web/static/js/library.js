@@ -11,7 +11,7 @@ import { loadFlags } from "./customflags.js";
 import { loadContent, bindHidePicker } from "./content.js";
 import { setupSelect } from "./libraryselect.js";
 import { card, IN_QUEUE } from "./librarycard.js";
-import { matchBar } from "./matchbar.js";
+import { matchBar, themeTag } from "./matchbar.js";
 import { setBars } from "./progress.js";
 import { eventShelf } from "./eventshelf.js";
 import { recentSearches } from "./recentsearches.js";
@@ -67,7 +67,7 @@ export async function renderLibrary(view, state) {
   if (!event && !collection && !season) renderYearBanner($("#year-banner", view));
   if (collection || season) shelfBanner($("#shelf-banner", view), { collection, season, seasons: shelves.seasons }, state, () => load(true));
   const evShelf = event ? await eventShelf($("#shelf-banner", view), event, state, () => load(true), shelf.get("group") || "") : null;
-  const cardFor = (b) => card(b, on(state.user, "queue"), matchBar(b) + (evShelf?.extra(b) || ""));
+  const cardFor = (b) => card(b, on(state.user, "queue"), matchBar(b) + themeTag(b) + (evShelf?.extra(b) || ""));
   const grid = $("#grid", view);
   const sel = setupSelect(view, grid, state, () => load(true), collection || season ? { collection_id: Number(collection) || 0, season } : null);
   let offset = 0;

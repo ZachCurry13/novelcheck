@@ -1,5 +1,7 @@
 package store
 
+import "github.com/jmoiron/sqlx"
+
 // SaveMatch records, for a finished book's themes, how well it matches each and which times it is set in.
 func (s *Store) SaveMatch(bookID int64, match map[string]float64, set []string) {
 	for k, v := range match {
@@ -24,6 +26,42 @@ func (s *Store) MatchesOf(bookID int64) map[string]ThemeMatch {
 	out := map[string]ThemeMatch{}
 	for _, r := range rows {
 		out[r.Theme] = r
+	}
+	return out
+}
+
+// BookTheme is the one theme shown on a book's cover.
+type BookTheme struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Percent int    `json:"percent"`
+}
+
+// ThemeRow is a read book's theme with its share and match.
+type ThemeRow struct {
+	BookID int64   `db:"book_id"`
+	Theme  string  `db:"theme"`
+	Share  float64 `db:"share"`
+	Match  float64 `db:"match"`
+}
+
+// ThemesOf is the themes of several books at once, by book and theme.
+func (s *Store) ThemesOf(ids []int64) map[int64]map[string]ThemeRow {
+	out := map[int64]map[string]ThemeRow{}
+	if len(ids) == 0 {
+		return out
+	}
+	q, args, err := sqlx.In(`SELECT book_id, theme, share, CASE WHEN match < 0 THEN share ELSE match END AS match FROM book_themes WHERE book_id IN (?)`, ids)
+	if err != nil {
+		return out
+	}
+	var rows []ThemeRow
+	_ = s.DB.Select(&rows, q, args...)
+	for _, r := range rows {
+		if out[r.BookID] == nil {
+			out[r.BookID] = map[string]ThemeRow{}
+		}
+		out[r.BookID][r.Theme] = r
 	}
 	return out
 }

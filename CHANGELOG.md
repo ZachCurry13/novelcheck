@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.83]
+
+### 🏷️ A theme tag under Library covers
+- A book NovelCheck has read shows its strongest theme and how well it matches, such as "Christmas 92%". Books not read yet show nothing.
+
 ## [2.1.82]
 
 ### 🎄 Collections show how well each book matches

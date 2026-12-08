@@ -111,62 +111,63 @@ type Catalog struct {
 }
 
 type Book struct {
-	ID              int64   `db:"id" json:"id"`
-	NormKey         string  `db:"norm_key" json:"-"`
-	Title           string  `db:"title" json:"title"`
-	Author          string  `db:"author" json:"author"`
-	ISBN            string  `db:"isbn" json:"isbn"`
-	Description     string  `db:"description" json:"description"`
-	Blurb           string  `db:"blurb" json:"blurb"`
-	Status          string  `db:"status" json:"status"`
-	Classification  *string `db:"classification" json:"classification"`
-	Nudity          bool    `db:"nudity" json:"nudity"`
-	SoloActs        bool    `db:"solo_acts" json:"solo_acts"`
-	HeavyInnuendo   bool    `db:"heavy_innuendo" json:"heavy_innuendo"`
-	PlayfulFantasy  bool    `db:"playful_fantasy" json:"playful_fantasy"`
-	DarkOccult      bool    `db:"dark_occult" json:"dark_occult"`
-	DemonicPresence bool    `db:"demonic_presence" json:"demonic_presence"`
-	SummaryVerdict  string  `db:"summary_verdict" json:"summary_verdict"`
-	Premise         string  `db:"premise" json:"premise"`       // spoiler-free "what it's about", for cards
-	Confidence      string  `db:"confidence" json:"confidence"` // low = the AI wasn't sure (⚠ Needs review)
-	Approved        bool    `db:"approved" json:"approved"`
-	ApprovedBy      string  `db:"approved_by" json:"approved_by"`
-	AgeLevel        int     `db:"age_level" json:"age_level"`
-	SpiceLevel      *int    `db:"spice_level" json:"spice_level"`   // 0-5 peppers; nil = not on the pepper scale yet
-	SpiceReason     string  `db:"spice_reason" json:"spice_reason"` // what drives the pepper level, a few words
-	AgeSetBy        string  `db:"age_set_by" json:"age_set_by"`
-	AnalysisModel   string  `db:"analysis_model" json:"analysis_model"`
-	RulesVersion    int     `db:"rules_version" json:"-"`
-	OldRules        bool    `db:"-" json:"old_rules"` // rated under older rating rules (set by OldRating)
-	AnalysisError   string  `db:"analysis_error" json:"analysis_error"`
-	Narrator        string  `db:"narrator" json:"narrator"`         // audiobooks: who reads it
-	DurationSec     int     `db:"duration_sec" json:"duration_sec"` // audiobooks: length in seconds; 0 = not an audiobook
-	Series          string  `db:"series" json:"series"`             // series name, when known
-	SeriesIndex     float64 `db:"series_index" json:"series_index"` // number in the series; 0 = none
-	TitleFix        string  `db:"title_fix" json:"title_fix"`       // Calibre's untidy title ("01 - Dune"); "" = tidy
-	Tags            string  `db:"tags" json:"tags"`                 // Calibre's tags, comma-separated
-	Genres          string  `db:"genres" json:"genres"`             // categories as ",fantasy,romance," (package genres)
-	Kind            string  `db:"kind" json:"kind"`                 // fiction, nonfiction or ""
-	GenreSource     string  `db:"genre_source" json:"genre_source"` // calibre, hardcover, ai or ""
-	AnalyzedAt      *string `db:"analyzed_at" json:"analyzed_at"`
-	CreatedAt       string  `db:"created_at" json:"created_at"`
-	UpdatedAt       string  `db:"updated_at" json:"updated_at"`
-	Catalogs        string  `db:"catalogs" json:"catalogs"`               // comma-joined names (list queries)
-	Formats         string  `db:"formats" json:"formats"`                 // e.g. "AZW3,EPUB": file formats across copies
-	InQueue         bool    `db:"in_queue" json:"in_queue,omitempty"`     // Library lists: in the viewer's Nightstand
-	CalibreCopies   int     `db:"calibre_copies" json:"calibre_copies"`   // Calibre entries for this book (2+ = duplicate)
-	DeleteRequests  int     `db:"delete_requests" json:"delete_requests"` // pending requests to delete it
-	CustomFlags     string  `db:"custom_flags" json:"custom_flags"`       // keys of the family's filters it matches, comma-separated
-	Content         string  `db:"content" json:"content"`                 // content items as "key:source", comma-separated (source ai, deep or parent)
-	ContentVersion  int     `db:"content_version" json:"content_version"` // content.Version it was checked with; 0 = not checked yet
-	ContentAmounts  string  `db:"content_amounts" json:"content_amounts"` // Deep Scan amount per group, e.g. "violence:3,gore:1"
-	HCRating        float64 `db:"hc_rating" json:"hc_rating"`             // Hardcover readers' average, 0 to 5 (0 = none yet)
-	HCRatings       int     `db:"hc_ratings" json:"hc_ratings"`           // how many rated it there
-	HCWarnings      string  `db:"hc_warnings" json:"hc_warnings"`         // Hardcover readers' content warnings ("Sexual content, Violence")
-	HCMoods         string  `db:"hc_moods" json:"hc_moods"`
-	HCID            int     `db:"hc_id" json:"-"`
-	Match           *int    `db:"-" json:"match,omitempty"`    // how well it matches the collection shown, a percent
-	SetNote         string  `db:"-" json:"set_note,omitempty"` // "Set at Christmas", when that is why it is there
+	ID              int64      `db:"id" json:"id"`
+	NormKey         string     `db:"norm_key" json:"-"`
+	Title           string     `db:"title" json:"title"`
+	Author          string     `db:"author" json:"author"`
+	ISBN            string     `db:"isbn" json:"isbn"`
+	Description     string     `db:"description" json:"description"`
+	Blurb           string     `db:"blurb" json:"blurb"`
+	Status          string     `db:"status" json:"status"`
+	Classification  *string    `db:"classification" json:"classification"`
+	Nudity          bool       `db:"nudity" json:"nudity"`
+	SoloActs        bool       `db:"solo_acts" json:"solo_acts"`
+	HeavyInnuendo   bool       `db:"heavy_innuendo" json:"heavy_innuendo"`
+	PlayfulFantasy  bool       `db:"playful_fantasy" json:"playful_fantasy"`
+	DarkOccult      bool       `db:"dark_occult" json:"dark_occult"`
+	DemonicPresence bool       `db:"demonic_presence" json:"demonic_presence"`
+	SummaryVerdict  string     `db:"summary_verdict" json:"summary_verdict"`
+	Premise         string     `db:"premise" json:"premise"`       // spoiler-free "what it's about", for cards
+	Confidence      string     `db:"confidence" json:"confidence"` // low = the AI wasn't sure (⚠ Needs review)
+	Approved        bool       `db:"approved" json:"approved"`
+	ApprovedBy      string     `db:"approved_by" json:"approved_by"`
+	AgeLevel        int        `db:"age_level" json:"age_level"`
+	SpiceLevel      *int       `db:"spice_level" json:"spice_level"`   // 0-5 peppers; nil = not on the pepper scale yet
+	SpiceReason     string     `db:"spice_reason" json:"spice_reason"` // what drives the pepper level, a few words
+	AgeSetBy        string     `db:"age_set_by" json:"age_set_by"`
+	AnalysisModel   string     `db:"analysis_model" json:"analysis_model"`
+	RulesVersion    int        `db:"rules_version" json:"-"`
+	OldRules        bool       `db:"-" json:"old_rules"` // rated under older rating rules (set by OldRating)
+	AnalysisError   string     `db:"analysis_error" json:"analysis_error"`
+	Narrator        string     `db:"narrator" json:"narrator"`         // audiobooks: who reads it
+	DurationSec     int        `db:"duration_sec" json:"duration_sec"` // audiobooks: length in seconds; 0 = not an audiobook
+	Series          string     `db:"series" json:"series"`             // series name, when known
+	SeriesIndex     float64    `db:"series_index" json:"series_index"` // number in the series; 0 = none
+	TitleFix        string     `db:"title_fix" json:"title_fix"`       // Calibre's untidy title ("01 - Dune"); "" = tidy
+	Tags            string     `db:"tags" json:"tags"`                 // Calibre's tags, comma-separated
+	Genres          string     `db:"genres" json:"genres"`             // categories as ",fantasy,romance," (package genres)
+	Kind            string     `db:"kind" json:"kind"`                 // fiction, nonfiction or ""
+	GenreSource     string     `db:"genre_source" json:"genre_source"` // calibre, hardcover, ai or ""
+	AnalyzedAt      *string    `db:"analyzed_at" json:"analyzed_at"`
+	CreatedAt       string     `db:"created_at" json:"created_at"`
+	UpdatedAt       string     `db:"updated_at" json:"updated_at"`
+	Catalogs        string     `db:"catalogs" json:"catalogs"`               // comma-joined names (list queries)
+	Formats         string     `db:"formats" json:"formats"`                 // e.g. "AZW3,EPUB": file formats across copies
+	InQueue         bool       `db:"in_queue" json:"in_queue,omitempty"`     // Library lists: in the viewer's Nightstand
+	CalibreCopies   int        `db:"calibre_copies" json:"calibre_copies"`   // Calibre entries for this book (2+ = duplicate)
+	DeleteRequests  int        `db:"delete_requests" json:"delete_requests"` // pending requests to delete it
+	CustomFlags     string     `db:"custom_flags" json:"custom_flags"`       // keys of the family's filters it matches, comma-separated
+	Content         string     `db:"content" json:"content"`                 // content items as "key:source", comma-separated (source ai, deep or parent)
+	ContentVersion  int        `db:"content_version" json:"content_version"` // content.Version it was checked with; 0 = not checked yet
+	ContentAmounts  string     `db:"content_amounts" json:"content_amounts"` // Deep Scan amount per group, e.g. "violence:3,gore:1"
+	HCRating        float64    `db:"hc_rating" json:"hc_rating"`             // Hardcover readers' average, 0 to 5 (0 = none yet)
+	HCRatings       int        `db:"hc_ratings" json:"hc_ratings"`           // how many rated it there
+	HCWarnings      string     `db:"hc_warnings" json:"hc_warnings"`         // Hardcover readers' content warnings ("Sexual content, Violence")
+	HCMoods         string     `db:"hc_moods" json:"hc_moods"`
+	HCID            int        `db:"hc_id" json:"-"`
+	Match           *int       `db:"-" json:"match,omitempty"`    // how well it matches the collection shown, a percent
+	SetNote         string     `db:"-" json:"set_note,omitempty"` // "Set at Christmas", when that is why it is there
+	Theme           *BookTheme `db:"-" json:"theme,omitempty"`    // the cover's tag: its strongest theme
 }
 
 // BookCopy is one physical copy of a book inside a catalog.

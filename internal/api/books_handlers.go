@@ -75,6 +75,8 @@ func (s *Server) handleListBooks(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(f.MatchThemes) > 0 {
 		s.addMatches(books, f.MatchThemes, f.MatchAny)
+	} else {
+		s.addTopThemes(books)
 	}
 	if books == nil {
 		books = []store.Book{}
