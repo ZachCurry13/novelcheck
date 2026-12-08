@@ -65,10 +65,16 @@ func (s *Server) handleListBooks(w http.ResponseWriter, r *http.Request) {
 		f.Event, f.Events = f.Events[0], nil
 	}
 	s.seasonFilter(&f, q.Get("season"))
+	if f.Collection > 0 {
+		f.MatchThemes, f.MatchAny = s.collectionThemes(f.Collection, auth.UserFrom(r))
+	}
 	books, total, err := s.Store.ListBooks(f, auth.UserFrom(r))
 	if err != nil {
 		writeStoreErr(w, err)
 		return
+	}
+	if len(f.MatchThemes) > 0 {
+		s.addMatches(books, f.MatchThemes, f.MatchAny)
 	}
 	if books == nil {
 		books = []store.Book{}

@@ -13,7 +13,7 @@ func TestThemeSteps(t *testing.T) {
 		t.Fatal("an answer that skipped nearly every theme is no answer")
 	}
 	got, err := ParseCheck(`{"winter": "main", "magic": "Minor", "sea": "no", "space": "main"}`, []string{"winter", "magic", "sea"})
-	if err != nil || len(got) != 2 || got[0] != "winter" || got[1] != "magic" {
+	if err != nil || len(got) != 2 || got[0] != "winter" || got[1] != "magic~" {
 		t.Fatalf("kept %v %v (only what was asked, main or minor)", got, err)
 	}
 }

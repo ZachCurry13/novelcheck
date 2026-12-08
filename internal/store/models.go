@@ -165,6 +165,8 @@ type Book struct {
 	HCWarnings      string  `db:"hc_warnings" json:"hc_warnings"`         // Hardcover readers' content warnings ("Sexual content, Violence")
 	HCMoods         string  `db:"hc_moods" json:"hc_moods"`
 	HCID            int     `db:"hc_id" json:"-"`
+	Match           *int    `db:"-" json:"match,omitempty"`    // how well it matches the collection shown, a percent
+	SetNote         string  `db:"-" json:"set_note,omitempty"` // "Set at Christmas", when that is why it is there
 }
 
 // BookCopy is one physical copy of a book inside a catalog.

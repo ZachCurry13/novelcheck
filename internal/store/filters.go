@@ -20,25 +20,27 @@ type BookFilter struct {
 	ExcludeFlags   []string // hide books with ANY of these flags (parent-approved books stay)
 	AnyFlags       []string // books with ANY of these flags (used for the Calibre removal list)
 	Status         string
-	Age            string  // "" any | "unset" | "1".."5" = suitable up to that age group
-	Spice          string  // "" any | "0".."5" exact peppers | "old" = rated before the pepper scale | "review" = the AI was unsure
-	Medium         string  // "" all | "digital" (an e-book or audiobook copy) | "physical" (a paper copy: the shelf)
-	Format         string  // "" any | "epub" etc. | "multi" (2+ formats) | "none" (no file) | "dupes" (2+ Calibre entries)
-	Author         string  // part of an author's name
-	Series         string  // part of a series name
-	Genre          string  // a category key (package genres)
-	Narrator       string  // part of a narrator's name (audiobooks)
-	MinHours       float64 // audiobooks at least this long (0 = any)
-	MaxHours       float64 // ...and at most this long (0 = any)
-	Kind           string  // "fiction", "nonfiction" or "unknown"
-	Collection     int64   // only books in this collection
-	Event          int64   // only books an event lists (kids: rated ones)
-	Events         []int64 // only books any of these events lists (a day's lists seen together)
-	NotOwned       bool    // hide books the family has
-	Read           string  // "1": only books the viewer has read; "0": only the ones they haven't
-	LibbyAudio     string  // "1": the audiobook is at one of the viewer's Libby libraries; "now": and available now
-	Season         string  // a seasonal shelf's key (package seasons), matched by its words
-	Sort           string  // "title" (default) | "author" | "recent" | "mild" (fewest peppers) | "long" / "short" (audiobook length) | "list" (the event's order)
+	Age            string   // "" any | "unset" | "1".."5" = suitable up to that age group
+	Spice          string   // "" any | "0".."5" exact peppers | "old" = rated before the pepper scale | "review" = the AI was unsure
+	Medium         string   // "" all | "digital" (an e-book or audiobook copy) | "physical" (a paper copy: the shelf)
+	Format         string   // "" any | "epub" etc. | "multi" (2+ formats) | "none" (no file) | "dupes" (2+ Calibre entries)
+	Author         string   // part of an author's name
+	Series         string   // part of a series name
+	Genre          string   // a category key (package genres)
+	Narrator       string   // part of a narrator's name (audiobooks)
+	MinHours       float64  // audiobooks at least this long (0 = any)
+	MaxHours       float64  // ...and at most this long (0 = any)
+	Kind           string   // "fiction", "nonfiction" or "unknown"
+	MatchThemes    []string // sort a collection by how well its books match these (theme keys from the list)
+	MatchAny       bool     // one of them is enough: sort by the best
+	Collection     int64    // only books in this collection
+	Event          int64    // only books an event lists (kids: rated ones)
+	Events         []int64  // only books any of these events lists (a day's lists seen together)
+	NotOwned       bool     // hide books the family has
+	Read           string   // "1": only books the viewer has read; "0": only the ones they haven't
+	LibbyAudio     string   // "1": the audiobook is at one of the viewer's Libby libraries; "now": and available now
+	Season         string   // a seasonal shelf's key (package seasons), matched by its words
+	Sort           string   // "title" (default) | "author" | "recent" | "mild" (fewest peppers) | "long" / "short" (audiobook length) | "list" (the event's order)
 	Limit, Offset  int
 }
 
@@ -325,7 +327,18 @@ func (s *Store) ListBooks(f BookFilter, viewer *User) ([]Book, int, error) {
 	if err := s.DB.Get(&total, `SELECT COUNT(*) FROM books b WHERE `+cond, args...); err != nil {
 		return nil, 0, err
 	}
-	order := "sort_title(b.title), b.id" // "The Hobbit" under H
+	order := "sort_title(b.title), b.id"                               // "The Hobbit" under H
+	if len(f.MatchThemes) > 0 && (f.Sort == "" || f.Sort == "title") { // a themed collection: best match first
+		agg := "SUM"
+		if f.MatchAny {
+			agg = "MAX"
+		}
+		order = "COALESCE((SELECT " + agg + "(CASE WHEN bt.match < 0 THEN bt.share ELSE bt.match END) FROM book_themes bt WHERE bt.book_id = b.id AND bt.theme IN (?" +
+			strings.Repeat(",?", len(f.MatchThemes)-1) + ")), -1) DESC, sort_title(b.title), b.id"
+		for _, k := range f.MatchThemes {
+			args = append(args, k)
+		}
+	}
 	switch f.Sort {
 	case "author":
 		order = "sort_author(b.author), b.series COLLATE NOCASE, b.series_index, sort_title(b.title)" // by last name, series in order

@@ -1,0 +1,6 @@
+// How well a book matches the collection's theme, under its card: a percent and a bar, and why when it is low.
+import { esc } from "./ui.js";
+
+export const matchBar = (b) => (b.match === undefined || b.match === null ? "" : `<div class="mt-1 text-xs text-slate-400">
+  <span class="flex justify-between gap-2"><span>${esc(b.set_note || "Match")}</span><b>${b.match}%</b></span>
+  <span class="mt-0.5 block h-1 rounded bg-slate-800"><span class="block h-1 rounded bg-indigo-500" data-pct="${b.match}"></span></span></div>`);

@@ -128,7 +128,7 @@ func Shares(words []int, themes [][]string) map[string]float64 {
 	}
 	for i, list := range themes {
 		for _, k := range list {
-			out[k] += float64(words[i]) / float64(total)
+			out[strings.TrimSuffix(k, Minor)] += float64(words[i]) / float64(total)
 		}
 	}
 	return out

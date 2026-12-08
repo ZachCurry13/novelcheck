@@ -4,6 +4,17 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.82]
+
+### 🎄 Collections show how well each book matches
+- A themed collection lists the books NovelCheck has read with a match percent and a bar, best first.
+- A story that happens at Christmas (or Halloween, or in a season) now counts even when it is about something else, and says "Set at Christmas".
+
+### 🎯 Better theme reading (smart library)
+- Themes are read from passages spread over the book, each checked a second time, and a book must show a theme in 40% of them to be "about" it.
+- Llama models are tried last for themes: in testing they put far too many themes on every book.
+- Themes are still not 90% reliable in testing on public-domain books. "Read books for the smart library" is best left off until they are. {admin}
+
 ## [2.1.81]
 
 ### 📖 Reading the right books with the right AI

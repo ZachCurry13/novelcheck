@@ -101,7 +101,7 @@ func ParseAsk(out string) ([]string, error) {
 	return yes, nil
 }
 
-// ParseCheck keeps the asked themes the second step found there ("main" or "minor").
+// ParseCheck keeps the asked themes the second step found there: "main", or "minor" marked with Minor.
 func ParseCheck(out string, keys []string) ([]string, error) {
 	m, err := object(out)
 	if err != nil {
@@ -111,8 +111,11 @@ func ParseCheck(out string, keys []string) ([]string, error) {
 	for _, k := range keys {
 		v, _ := m[k].(string)
 		switch strings.ToLower(v) {
-		case "main", "minor":
+		case "main":
 			kept = append(kept, k)
+			answered++
+		case "minor":
+			kept = append(kept, k+Minor)
 			answered++
 		case "no":
 			answered++

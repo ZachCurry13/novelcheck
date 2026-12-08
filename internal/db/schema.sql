@@ -1183,6 +1183,8 @@ CREATE TABLE IF NOT EXISTS book_themes (
     book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
     theme   TEXT NOT NULL,
     share   REAL NOT NULL,
+    match    REAL NOT NULL DEFAULT -1,     -- how well it matches, 0 to 1 (-1: not worked out, use share)
+    set_then INTEGER NOT NULL DEFAULT 0,   -- the story is set at this holiday or season
     PRIMARY KEY (book_id, theme)
 );
 CREATE INDEX IF NOT EXISTS idx_book_themes ON book_themes(theme, share);

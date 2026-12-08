@@ -149,11 +149,15 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 			return nil // switched off: the parts read so far are kept
 		}
 	}
-	shares := facts.Shares(counts, themes)
-	for _, k := range facts.Backdrop(whens) { // set then, whatever it is about: it counts
+	shares, set := facts.Shares(counts, themes), facts.Backdrop(whens)
+	for _, k := range set { // set then, whatever it is about: it counts
 		shares[k] = max(shares[k], facts.About)
 	}
-	return s.Store.FinishFacts(id, len(parts), model, shares)
+	if err := s.Store.FinishFacts(id, len(parts), model, shares); err != nil {
+		return err
+	}
+	s.Store.SaveMatch(id, facts.Matches(counts, themes, set), set)
+	return nil
 }
 
 func splitList(s string) []string {
