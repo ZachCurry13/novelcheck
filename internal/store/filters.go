@@ -26,6 +26,8 @@ type BookFilter struct {
 	Format         string   // "" any | "epub" etc. | "multi" (2+ formats) | "none" (no file) | "dupes" (2+ Calibre entries)
 	Author         string   // part of an author's name
 	Series         string   // part of a series name
+	Field          int64    // one of the viewer's own fields: only books that have a value in it
+	FieldValue     string   // ...and, when given, exactly this value (case ignored)
 	Genre          string   // a category key (package genres)
 	Narrator       string   // part of a narrator's name (audiobooks)
 	MinHours       float64  // audiobooks at least this long (0 = any)
@@ -188,6 +190,15 @@ func filterCond(f BookFilter, viewer *User) (string, []any) {
 		}
 		where = append(where, cond)
 		args = append(args, viewer.ID, viewer.ID, viewer.ID)
+	}
+	if f.Field > 0 && viewer != nil {
+		cond := "EXISTS (SELECT 1 FROM field_values fv WHERE fv.book_id = b.id AND fv.user_id = ? AND fv.field_id = ?"
+		args = append(args, viewer.ID, f.Field)
+		if f.FieldValue != "" {
+			cond += " AND lower(fv.value) = lower(?)"
+			args = append(args, f.FieldValue)
+		}
+		where = append(where, cond+")")
 	}
 	if f.LibbyAudio != "" && viewer != nil {
 		cond := "EXISTS (SELECT 1 FROM libby_audio la WHERE la.book_id = b.id AND la.user_id = ? AND la.found = 1"

@@ -72,6 +72,10 @@ export async function renderLibrary(view, state) {
   const sel = setupSelect(view, grid, state, () => load(true), collection || season ? { collection_id: Number(collection) || 0, season } : null);
   let offset = 0;
 
+  const fieldParams = () => {
+    const h = new URLSearchParams(location.hash.split("?")[1] || "");
+    return h.get("field") ? { field: h.get("field"), field_value: h.get("field_value") || "" } : {};
+  };
   function params() {
     const fd = new FormData(form);
     return {
@@ -88,6 +92,7 @@ export async function renderLibrary(view, state) {
       kind: fd.get("kind"),
       author: fd.get("author"),
       series: fd.get("series"),
+      ...fieldParams(), // a link from a book's My fields: books with the same value
       ...audioParams(fd),
       sort: fd.get("sort"),
       multi: fd.get("multi") === "on",

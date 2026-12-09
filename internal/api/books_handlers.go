@@ -44,6 +44,8 @@ func (s *Server) handleListBooks(w http.ResponseWriter, r *http.Request) {
 		Spice:          q.Get("spice"),
 		Author:         q.Get("author"),
 		Series:         q.Get("series"),
+		Field:          int64(queryInt(r, "field")),
+		FieldValue:     q.Get("field_value"),
 		Genre:          q.Get("genre"),
 		Narrator:       q.Get("narrator"),
 		MinHours:       queryFloat(r, "min_hours"),

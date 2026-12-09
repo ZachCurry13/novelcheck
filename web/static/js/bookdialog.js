@@ -6,6 +6,7 @@ import { get, post, put, del } from "./api.js";
 import { $, esc, attempt, classChip, flagChips, ageChip, canManage, can } from "./ui.js";
 import { verdictFormHTML, bindVerdictForm } from "./verdictform.js";
 import { ageAndNotesHTML, bindAgeAndNotes } from "./booknotes.js";
+import { myFieldsHTML, bindMyFields } from "./myfields.js";
 import { on } from "./modules.js";
 import { customChips } from "./customflags.js";
 import { renderDeepSection, deepChip } from "./deepscan.js";
@@ -132,6 +133,7 @@ export async function openBook(id, state, onChange) {
       ${friend || state.user.role === "restricted" || b.spice_level == null ? "" : `<div id="disagree-box" class="space-y-2">${disagreeHTML()}</div>`}
       ${finishedHTML(data.finished_on || "")}
       ${manager ? verdictFormHTML(b) : ""}
+      ${friend || state.user.role === "restricted" ? "" : myFieldsHTML()}
       ${parents ? ageAndNotesHTML(b, data.notes || [], manager, state.user) : ""}
       <div class="flex flex-wrap gap-2">
         ${data.downloadable ? `<a href="/api/books/${b.id}/download" class="btn-secondary">${data.has_audio ? "Download e-book" : "Download"}</a>` : ""}
@@ -159,6 +161,7 @@ export async function openBook(id, state, onChange) {
   if (dlg.querySelector("#disagree-box")) bindDisagree(dlg.querySelector("#disagree-box"), b);
   if (manager) bindVerdictForm(dlg, b.id, refresh);
   if (parents) bindAgeAndNotes(dlg, b, data.notes || [], state.user, onChange);
+  bindMyFields(dlg, b.id);
   // The free-copy answer is looked up after the window is open (it can take seconds), then the button is added to the footer.
   if (!data.free && !owned && !friend) {
     const status = dlg.querySelector("[data-free-status]");

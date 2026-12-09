@@ -1188,3 +1188,20 @@ CREATE TABLE IF NOT EXISTS book_themes (
     PRIMARY KEY (book_id, theme)
 );
 CREATE INDEX IF NOT EXISTS idx_book_themes ON book_themes(theme, share);
+
+-- A person's own fields on books ("Gift from", "Lent to"): private to them, shown on the book's page, sortable by value.
+CREATE TABLE IF NOT EXISTS field_defs (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name    TEXT NOT NULL,
+    kind    TEXT NOT NULL CHECK (kind IN ('text', 'date', 'number', 'yesno')),
+    UNIQUE (user_id, name)
+);
+CREATE TABLE IF NOT EXISTS field_values (
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id  INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    field_id INTEGER NOT NULL REFERENCES field_defs(id) ON DELETE CASCADE,
+    value    TEXT NOT NULL,
+    PRIMARY KEY (user_id, book_id, field_id)
+);
+CREATE INDEX IF NOT EXISTS idx_field_values_field ON field_values(field_id, value);
