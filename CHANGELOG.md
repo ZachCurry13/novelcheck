@@ -4,6 +4,14 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.86]
+
+### 🧰 Ideas from BookOrbit
+- **Background jobs** (Admin → System): one list of what NovelCheck is doing by itself: rating books, the smart library (with a Pause button), Deep Scan requests waiting, and each Kindle's last backup. {admin}
+- **My fields** in a book's window: add your own fields (text, date, number, yes or no) like "Gift from" or "Lent to"; they are private to you and show on every book. **Same** opens the Library with the books that have that value.
+- **Readwise** (Settings → Connections): paste your Readwise token and new highlights from your e-readers go to Readwise by themselves, once each.
+- **Read-only keys** (Settings → Connections): make a key for your own scripts. A key can read what you can read and nothing else: no changes, no admin pages.
+
 ## [2.1.85]
 
 ### 📚 Kindle books arrive by themselves
