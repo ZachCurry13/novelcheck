@@ -111,6 +111,7 @@ const SHELL = [
   "/js/usage.js",
   "/js/jobs.js",
   "/js/myfields.js",
+  "/js/readwisecard.js",
   "/js/duplicates.js",
   "/js/charts.js",
   "/js/notifications.js",

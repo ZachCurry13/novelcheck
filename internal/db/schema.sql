@@ -1205,3 +1205,15 @@ CREATE TABLE IF NOT EXISTS field_values (
     PRIMARY KEY (user_id, book_id, field_id)
 );
 CREATE INDEX IF NOT EXISTS idx_field_values_field ON field_values(field_id, value);
+
+-- Readwise: a person's access token, and which highlights have been sent (so each goes once).
+CREATE TABLE IF NOT EXISTS readwise_tokens (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    token   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS readwise_sent (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,
+    PRIMARY KEY (user_id, book_id, key)
+);
