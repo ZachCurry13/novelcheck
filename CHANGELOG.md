@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.87]
+
+### 🛒 Before you ask the family to buy a book
+- **The wishlist button checks first.** When someone taps Add to Wishlist on a book the family doesn't have, NovelCheck now says if it is at their Libby library (available now, or how many holds) or has a free public-domain copy, and asks whether to add it to the wishlist anyway.
+- **Buy it.** A book the family doesn't have shows links to Bookshop.org, Kobo and Libro.fm (audiobooks). Nothing is sent until a link is tapped; then only the title and author go to that shop's search. Kids' restricted accounts don't see them.
+
 ## [2.1.86]
 
 ### 🧰 Ideas from BookOrbit

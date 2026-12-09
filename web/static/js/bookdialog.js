@@ -24,6 +24,8 @@ import { blurbHTML } from "./blurb.js";
 import { bookCollectionsHTML, bindBookCollections } from "./bookcollections.js";
 import { progressText } from "./progress.js";
 import { renderBookLibby } from "./libby.js";
+import { buyLinksHTML } from "./buylinks.js";
+import { borrowNote } from "./borrownote.js";
 import { starsHTML, bindStars } from "./stars.js";
 import { finishedHTML, bindFinished } from "./finished.js";
 import { renderAudioSection } from "./bookaudio.js";
@@ -35,6 +37,7 @@ import { renderHighlights } from "./highlights.js";
 const HIDDEN_LISTS = ["Looked up", "Discover", "Events"];
 
 export async function openBook(id, state, onChange) {
+  let libbyAnswer = Promise.resolve(null); // the Libby check of this book (set when the window opens), asked again before a wish
   const dlg = $("#book-dialog");
   const [data] = await Promise.all([attempt(() => get(`/api/books/${id}`)), loadContent()]);
   if (!data) return;
@@ -127,6 +130,7 @@ export async function openBook(id, state, onChange) {
       ${friend ? "" : `<div id="deep-section"></div>
       <div id="audio-section"></div>`}
       <div id="libby-section"></div>
+      ${!owned && !friend && state.user.role !== "restricted" ? buyLinksHTML(b, true) : ""}
       <div id="hc-more" class="space-y-2"></div>
       ${friend ? "" : `<div id="hl-section"></div>`}
       ${state.user.role === "restricted" ? "" : starsHTML(data.my_rating || 0)}
@@ -242,6 +246,9 @@ export async function openBook(id, state, onChange) {
       }
       else { btn.disabled = false; btn.textContent = "Add to NovelCheck (free)"; }
     } else if (act === "wish") {
+      // Before asking the family to buy it: say where it can be had for free or borrowed, and let the person choose.
+      const have = borrowNote(await libbyAnswer, data.free);
+      if (have && !confirm(`${have}\n\nAdd it to the family wishlist anyway?`)) return;
       const note = prompt("Add a note for the family? (optional)", "");
       if (note === null) return;
       if (await attempt(() => post(`/api/books/${b.id}/wish`, { note }), "Added to the family wishlist")) refresh();
@@ -272,7 +279,7 @@ export async function openBook(id, state, onChange) {
     renderAudioSection($("#audio-section", dlg), data, b, state);
     bindBookCollections(dlg, b.id, manager, data.collections || []);
   }
-  renderBookLibby($("#libby-section", dlg), b.id);
+  libbyAnswer = renderBookLibby($("#libby-section", dlg), b.id);
   if (!friend) renderHighlights($("#hl-section", dlg), b);
   if (!friend) renderHCMore($("#hc-more", dlg), b, { hasAudio: data.has_audio, open: (other) => (dlg.close(), openBook(other, state, onChange)) });
   bindStars(dlg, b.id);

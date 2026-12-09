@@ -26,10 +26,10 @@ function libraryBlock(l, many) {
 // renderBookLibby fills host in a book's window.
 export async function renderBookLibby(host, bookId) {
   const r = await get(`/api/books/${bookId}/libby`).catch(() => null);
-  if (!r) return;
+  if (!r) return null;
   if (!r.configured) {
     host.innerHTML = `<p class="text-xs text-slate-500">Borrow from your library? <a href="#/settings?s=connections" data-close class="underline">Set your Libby library in Settings</a></p>`;
-    return;
+    return r;
   }
   const libs = r.libraries || [];
   const found = libs.filter((l) => l.availability?.found || l.audio?.found);
@@ -37,6 +37,7 @@ export async function renderBookLibby(host, bookId) {
   const none = libs.length > 1 && !found.length ? `<p class="text-slate-400">Not at ${libs.map((l) => esc(l.name)).join(" or ")}.</p>` : "";
   host.innerHTML = `<div class="space-y-2 rounded-lg bg-slate-800/60 p-3 text-sm"><p class="label">${libs.length > 1 ? "Your libraries" : esc(r.library)} (Libby)</p>
     ${none || show.map((l) => libraryBlock(l, libs.length > 1)).join("")}</div>`;
+  return r;
 }
 
 // markLibby puts a small chip on each card in host that has a [data-libby="<book id>"] placeholder: available
