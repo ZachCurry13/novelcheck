@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/zachcurry13/novelcheck/internal/store"
 	"golang.org/x/crypto/bcrypt"
@@ -164,6 +165,10 @@ func (m *Manager) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sess := m.session(w, r)
 		if sess == nil {
+			if u := m.keyUser(r); u != nil {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
+				return
+			}
 			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
 			return
 		}
@@ -214,3 +219,28 @@ func UserFrom(r *http.Request) *store.User {
 
 // BurnTime spends about as long as a password check, for an unknown name, so the answer's time doesn't tell which names exist.
 func BurnTime(password string) { _ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password)) }
+
+// KeyPrefix starts every read-only API key, so a key is recognizable in a script or a leaked file.
+const KeyPrefix = "ncak_"
+
+// DigestKey is what is kept of a key.
+func DigestKey(key string) string { return hashToken(key) }
+
+// keyUser is the person a read-only key ("Authorization: Bearer ncak_...") stands for. A key reads and never changes
+// anything, and never reaches the admin pages, even for an admin's own key.
+func (m *Manager) keyUser(r *http.Request) *store.User {
+	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !strings.HasPrefix(key, KeyPrefix) || (r.Method != http.MethodGet && r.Method != http.MethodHead) || strings.HasPrefix(r.URL.Path, "/api/admin") {
+		return nil
+	}
+	for _, p := range []string{"/api/me/kosync", "/api/me/keys", "/api/auth"} { // what could be used to act as the person
+		if strings.HasPrefix(r.URL.Path, p) {
+			return nil
+		}
+	}
+	u, err := m.Store.UserByAPIKey(hashToken(key))
+	if err != nil {
+		return nil
+	}
+	return u
+}

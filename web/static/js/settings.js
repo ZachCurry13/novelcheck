@@ -17,6 +17,7 @@ import { renderSyncStatus } from "./syncstatus.js";
 import { renderPluginCard } from "./pluginmanage.js";
 import { renderHardcover } from "./hardcover.js";
 import { renderReadwise } from "./readwisecard.js";
+import { renderKeys } from "./keyscard.js";
 import { renderLibbyCard } from "./libby.js";
 import { renderABSCard } from "./absaccount.js";
 import { renderDevTab } from "./devsettings.js";
@@ -77,7 +78,7 @@ function kindleHTML(u) {
       <button type="button" id="ko-setup" class="btn-secondary mt-2">Open KOReader setup</button></details></div>`;
 }
 
-const connectionsHTML = () => `<div id="hardcover-card" class="card space-y-2"></div><div id="readwise-card" class="card space-y-2"></div><div id="libby-card" class="card space-y-2"></div><div id="abs-card" class="card space-y-2" hidden></div>`;
+const connectionsHTML = () => `<div id="hardcover-card" class="card space-y-2"></div><div id="readwise-card" class="card space-y-2"></div><div id="keys-card" class="card space-y-2"></div><div id="libby-card" class="card space-y-2"></div><div id="abs-card" class="card space-y-2" hidden></div>`;
 
 export async function renderSettings(view, state) {
   const u = state.user;
@@ -128,6 +129,7 @@ export async function renderSettings(view, state) {
     } else {
       renderHardcover($("#hardcover-card", view));
       renderReadwise($("#readwise-card", view));
+      renderKeys($("#keys-card", view));
       renderLibbyCard($("#libby-card", view));
       if (u.role !== "friend") renderABSCard($("#abs-card", view)); // the family's audiobook server
     }

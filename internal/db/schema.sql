@@ -1217,3 +1217,14 @@ CREATE TABLE IF NOT EXISTS readwise_sent (
     key     TEXT NOT NULL,
     PRIMARY KEY (user_id, book_id, key)
 );
+
+-- Read-only keys for a person's own scripts (they can read what the person can read, never change anything, never reach
+-- the admin pages). Only a digest of the key is kept; the key itself is shown once, when it is made.
+CREATE TABLE IF NOT EXISTS api_keys (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name      TEXT NOT NULL,
+    digest    TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    last_used  INTEGER NOT NULL DEFAULT 0
+);

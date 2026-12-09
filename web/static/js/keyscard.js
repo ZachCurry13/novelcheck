@@ -1,0 +1,27 @@
+// Settings → Read-only keys: for your own scripts and dashboards. A key reads what you can read and changes nothing.
+// It is shown once, when it is made.
+import { get, post, del } from "./api.js";
+import { esc, attempt } from "./ui.js";
+
+export async function renderKeys(host) {
+  let fresh = null;
+  const draw = (keys) => {
+    host.innerHTML = `<h2 class="text-lg font-semibold">Read-only keys</h2>
+      <p class="text-sm text-slate-400">For your own scripts. A script sends <code>Authorization: Bearer KEY</code> and can read your library; it can't change anything or open the admin pages.</p>
+      ${fresh ? `<div class="rounded-lg bg-slate-800 p-3 text-sm"><p>Copy this key now. It is not shown again.</p><p class="break-all font-mono select-all">${esc(fresh)}</p></div>` : ""}
+      <ul class="space-y-1 text-sm">${keys.map((k) => `<li class="flex items-center justify-between gap-2"><span>${esc(k.name)} <span class="text-xs text-slate-500">${k.last_used ? "last used " + new Date(k.last_used * 1000).toLocaleDateString() : "never used"}</span></span>
+        <button type="button" class="btn-ghost py-1 text-sm" data-key-del="${k.id}">Delete</button></li>`).join("") || `<li class="text-slate-500">No keys yet.</li>`}</ul>
+      <form data-key-form class="flex flex-wrap gap-2"><input name="name" required maxlength="60" class="input min-w-0 flex-1" placeholder="What it is for, like home dashboard"><button class="btn-secondary">Make a key</button></form>`;
+  };
+  const reload = async () => draw((await attempt(() => get("/api/me/keys"))) || []);
+  await reload();
+  host.onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await attempt(() => post("/api/me/keys", { name: e.target.name.value }));
+    if (r) { fresh = r.key; await reload(); }
+  };
+  host.onclick = async (e) => {
+    const id = e.target.closest("[data-key-del]")?.dataset.keyDel;
+    if (id && confirm("Delete this key? Scripts using it stop working.") && (await attempt(() => del(`/api/me/keys/${id}`)))) { fresh = null; reload(); }
+  };
+}
