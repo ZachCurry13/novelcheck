@@ -28,6 +28,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 	r.Get("/admin/settings", s.handleGetSettings)        // filtered to the admin's areas
 	r.Put("/admin/settings", s.handlePutSettings)        // refused outside them
 	r.Put("/admin/users/{id}/access", s.handleUserAccess)
+	r.Get("/admin/jobs", s.handleJobs)
 	r.Get("/admin/activity", s.handleActivityLog)
 	r.Put("/admin/activity", s.handleActivityStart)
 	r.Delete("/admin/activity", s.handleActivityClear)
@@ -38,6 +39,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		r.Use(area(store.AreaAI))
 		r.Get("/admin/provider-guide", s.handleProviderGuide)
 		r.With(s.cached).Get("/admin/aitools", s.handleAIToolsStatus) // asks the AI server, 3 s
+		r.Put("/admin/jobs/smart-read", s.handleSmartReadSwitch)
 		r.Post("/admin/aitools/check-updates", s.handleCheckModelUpdates)
 		r.Post("/admin/aitools/updated", s.handleModelUpdated)
 		r.Post("/admin/aitools/bench", s.handleStartBench)

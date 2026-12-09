@@ -25,6 +25,7 @@ import { showViewAs } from "./viewasbanner.js";
 import { applyAppearance } from "./appearance.js";
 import { renderSystem } from "./system.js";
 import { renderUsage } from "./usage.js";
+import { renderJobs } from "./jobs.js";
 import { renderDuplicates } from "./duplicates.js";
 import { renderDeletions } from "./deletions.js";
 import "./dialogback.js"; // Back closes an open window instead of leaving the page
@@ -67,6 +68,7 @@ const routes = {
   whatsnew: renderWhatsNew,
   system: renderSystem,
   usage: renderUsage,
+  jobs: renderJobs,
   duplicates: renderDuplicates,
   deletions: renderDeletions,
   deepscan: renderDeepScanAdmin,

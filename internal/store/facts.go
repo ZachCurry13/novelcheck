@@ -192,3 +192,12 @@ func (s *Store) ReadingSpeed(userID int64, fallback int) int {
 	}
 	return fallback
 }
+
+// CountToRead is how many books the smart library has not read yet (the same books NextToRead walks through).
+func (s *Store) CountToRead() int {
+	var n int
+	_ = s.DB.Get(&n, `SELECT COUNT(DISTINCT cb.book_id) FROM catalog_books cb JOIN catalogs c ON c.id = cb.catalog_id
+		LEFT JOIN book_facts f ON f.book_id = cb.book_id
+		WHERE c.source = 'calibre' AND lower(cb.format) = 'epub' AND COALESCE(f.done_at, 0) = 0 AND COALESCE(f.error, '') = ''`)
+	return n
+}

@@ -19,9 +19,9 @@ const TABS = [
 // SUBS are each tab's parts: [key, label, address, switches in place on the Admin page, shown when].
 const SUBS = {
   ai: [["ai", "AI settings", "#/admin?tab=ai", true], ["@deepscan", "Deep Scan", "#/deepscan", false, () => canHere("deep")]],
-  system: [["system", "Toggles", "#/admin?tab=system", true], ["@system", "Integrations and server check", "#/system", false], ["@usage", "Usage", "#/usage", false]],
+  system: [["system", "Toggles", "#/admin?tab=system", true], ["@system", "Integrations and server check", "#/system", false], ["@usage", "Usage", "#/usage", false], ["@jobs", "Background jobs", "#/jobs", false]],
 };
-const parentOf = { "@deepscan": "ai", "@system": "system", "@usage": "system" };
+const parentOf = { "@deepscan": "ai", "@system": "system", "@usage": "system", "@jobs": "system" };
 
 const hrefOf = (k) => `#/admin?tab=${k}`;
 // tabsFor lists the tabs this person may open.
