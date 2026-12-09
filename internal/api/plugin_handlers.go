@@ -139,7 +139,7 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 			left = l
 		}
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"books": len(body.Books), "matched": matched, "added": added, "left": left})
+	kosyncJSON(w, http.StatusOK, map[string]any{"books": len(body.Books), "matched": matched, "added": added, "left": left, "backup_last": s.lastKindleBackup(u.ID, device)})
 }
 
 // handlePluginVersion tells the plugin which version this NovelCheck has and

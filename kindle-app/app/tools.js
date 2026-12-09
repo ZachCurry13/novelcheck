@@ -73,13 +73,16 @@ function installPlugin(done) {
 // paintBackup says when this Kindle's books were last sent to NovelCheck (by the button or by itself).
 function paintBackup() {
   var t = +stored("nc-last-bk") || 0;
-  if (stored("nc-plugin") === "1") { $("lastbk").textContent = "The KOReader plugin on this Kindle does the backups."; return; }
+  if (stored("nc-plugin") === "1" && new Date().getTime() - (+stored("nc-srv-bk") || 0) * 1000 < 36 * 3600 * 1000) { $("lastbk").textContent = "The KOReader plugin on this Kindle does the backups."; return; }
   $("lastbk").textContent = t ? "Books last backed up: " + new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "Books not backed up yet.";
 }
 
 // autoBackup is backupKindle by itself, at most every 24 hours, after an automatic sync (books NovelCheck already has are skipped).
 function autoBackup() {
-  if (stored("nc-plugin") === "1") return; // the plugin backs up the whole Kindle: not twice
+  // The plugin backs up the whole Kindle, but only while KOReader is open, online and charging. When NovelCheck has had no
+  // backup of this Kindle for 36 hours (or ever), the app does its book backup itself; books it already sent are skipped.
+  var lastSrv = (+stored("nc-srv-bk") || 0) * 1000;
+  if (stored("nc-plugin") === "1" && new Date().getTime() - lastSrv < 36 * 3600 * 1000) return;
   if (toolBusy || new Date().getTime() - (+stored("nc-auto-bk") || 0) < 24 * 3600 * 1000) return;
   toolBusy = true;
   backupKindle(function (sent, wanted) {

@@ -4,6 +4,14 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.85]
+
+### 📚 Kindle books arrive by themselves
+- **The Kindle app backs up when the KOReader plugin hasn't.** The plugin only backs up while KOReader is open, online and charging. When NovelCheck has had no backup of a Kindle for 36 hours, the Kindle app now sends the new books itself when it is opened (app 1.33.0).
+- **Copying with the app closed.** The app starts a small background job that, every 6 hours while the Kindle is on and online, sends books NovelCheck doesn't have yet. It stops at a Kindle restart (open the app once to start it again); a file named `bg-off` in the app's folder switches it off.
+- **Health warns about a stale backup.** A Kindle whose last backup is over 3 days old is flagged, with how long ago. {admin}
+- Books bought from Amazon are still not copied (they are protected); they show under My Kindle.
+
 ## [2.1.84]
 
 ### 🧭 Discover without the New York Times

@@ -99,6 +99,7 @@ function report(said, done) {
     note("Sending " + lib.books.length + " books…");
     api("POST", "/kosync/plugin/device", { device: NC.device, plugin_version: "app " + NC.version, books: lib.books }, function (err, r) {
       if (err) { said.push(err); return done(false); }
+      keep("nc-srv-bk", String(+r.backup_last || 0)); // when NovelCheck last got a backup of this Kindle (the plugin's or the app's)
       said.push("Reported " + r.books + " books" + (lib.plugin ? " (KOReader's are the plugin's)" : "") + ". " +
         (r.matched === 1 ? "1 is" : r.matched + " are") + " in NovelCheck; new store books are being rated.");
       done(true, r.left);

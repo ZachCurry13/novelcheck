@@ -536,4 +536,5 @@ document.addEventListener("DOMContentLoaded", function () {
   checkUpdate();
   setTimeout(warmCache, 6000); // keep the Kindle's books and their ratings for when there is no Wi-Fi
   syncNow(false); // by itself at most every 12 hours
+  setTimeout(function () { run("sh /mnt/us/extensions/novelcheck-app/nc-bg.sh start"); }, 60000); // after the sync's own commands; // the copy of new books that goes on while the app is closed
 });

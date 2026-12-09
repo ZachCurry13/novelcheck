@@ -129,6 +129,9 @@ func (s *Server) handlePluginKindleCheck(w http.ResponseWriter, r *http.Request)
 		}
 		send = append(send, f.Path)
 	}
+	if len(send) == 0 {
+		s.noteKindleBackup(u.ID, body.Device) // nothing is missing: the backup is up to date
+	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"send": send, "have": have, "skipped": skipped})
 }
 
@@ -175,6 +178,7 @@ func (s *Server) finishKindleFile(r *http.Request, userID int64, device, dest, r
 	if m, _ := strconv.ParseInt(r.URL.Query().Get("mtime"), 10, 64); backup && m > 0 {
 		_ = os.Chtimes(dest, time.Unix(m, 0), time.Unix(m, 0)) // so the next check sees the file as unchanged
 	}
+	s.noteKindleBackup(userID, device)
 	locked := kindleLocked(dest)
 	added := false
 	if !locked && !backup {

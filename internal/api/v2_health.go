@@ -140,7 +140,7 @@ func (s *Server) healthItems() []healthItem {
 		if stale {
 			issues = append(issues, "hasn't reported for "+ago(seen))
 		}
-		backedUp := false
+		backedUp, lastBackup := false, int64(0)
 		var remind *forgetDevice
 		for _, d := range k.devs {
 			if kind, cur, target := kindleTarget(d.Version); versionOlder(cur, target) {
@@ -159,6 +159,10 @@ func (s *Server) healthItems() []healthItem {
 				remind = &forgetDevice{UserID: d.UserID, Device: d.Device}
 			}
 			backedUp = backedUp || s.hasKindleBackup(d.UserID, d.Device)
+			lastBackup = max(lastBackup, s.lastKindleBackup(d.UserID, d.Device))
+		}
+		if !stale && backedUp && lastBackup > 0 && time.Since(time.Unix(lastBackup, 0)) > 3*24*time.Hour {
+			issues = append(issues, "last backup was "+ago(time.Since(time.Unix(lastBackup, 0)))+" ago, so books added since are not in NovelCheck")
 		}
 		if !stale && !backedUp {
 			issues = append(issues, "has no backup in NovelCheck")
@@ -168,7 +172,7 @@ func (s *Server) healthItems() []healthItem {
 		}
 		// A Kindle that only runs an older app or plugin is a note, not a problem: it updates itself when it is opened.
 		level := "info"
-		if stale || !backedUp {
+		if stale || !backedUp || (lastBackup > 0 && time.Since(time.Unix(lastBackup, 0)) > 3*24*time.Hour) {
 			level = "warn"
 		}
 		fix := "Open NovelCheck on it with Wi-Fi on, press Sync now, and update if it offers. Back it up from the app's Menu or KOReader's Copy my Kindle."

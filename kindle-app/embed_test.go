@@ -8,7 +8,7 @@ import (
 
 // appHash is the app's files for this Version. A change to app/ without a new Version would never reach a Kindle
 // (the app only updates to a newer version), so this fails until Version is raised and the hash written here.
-const appHash = "391bd42da98dd4eec06ff82d130242f310380ec9219188f4790b23ae35864bb1"
+const appHash = "8721e08f6f701a31748ad67abba63ce55ae3c262c588c3d85f902d156726a1ae"
 
 func TestVersionRaisedWithTheFiles(t *testing.T) {
 	h := sha256.New()
