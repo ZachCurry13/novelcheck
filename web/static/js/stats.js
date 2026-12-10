@@ -1,4 +1,4 @@
-// Reading stats, one page with five tabs: Highlights (a report in plain sentences for a week, month,
+// Reading stats, one page with five tabs (and three pages of their own in the same strip, statstabs.js): Summary (a report in plain sentences for a week, month,
 // year or all time), Books, Calendar, Records (period tiles that play as Wrapped, awards, personal
 // bests) and Trophies. Everything is worked out on this device in its own time zone.
 import { get } from "./api.js";
@@ -10,6 +10,7 @@ import { reportHTML } from "./statsreport.js";
 import { bookPage, booksTab, dayPage, periodPage } from "./statsbooks.js";
 import { calendarTab } from "./statscalendar.js";
 import { tabStrip } from "./tabs.js";
+import { STATS_TABS, statsPageTabs } from "./statstabs.js";
 import { openShareCard } from "./statscard.js";
 import { recordsTab } from "./statsrecords.js";
 import { addElsewhere } from "./statselsewhere.js";
@@ -21,7 +22,7 @@ import { wrappedCardsHTML, markWrappedSeen } from "./wrappedcards.js";
 import { openStory } from "./wrappedstory.js";
 import { friendImportHTML, bindFriendImport } from "./friendimport.js";
 
-const TABS = { report: "Highlights", books: "Books", calendar: "Calendar", records: "Records", trophies: "Trophies" };
+const TABS = STATS_TABS;
 const SHARED = ["report", "books", "calendar"]; // what another reader's page shows
 const PERIODS = { week: "Week", month: "Month", year: "Year", all: "All time" };
 
@@ -29,7 +30,7 @@ const PERIODS = { week: "Week", month: "Month", year: "Year", all: "All time" };
 // shares theirs: the same report, limited to what you may see.
 export async function renderStats(view, state, source = {}) {
   const other = Boolean(source.url);
-  const back = () => (source.back ? `<a href="${esc(source.back)}" class="btn-ghost mb-2 inline-flex px-3 py-1">‹ Readers</a>` : "");
+  const back = () => (source.back ? `<a href="${esc(source.back)}" class="btn-ghost mb-2 inline-flex px-3 py-1">‹ Family</a>` : "");
   const heading = () => `<div class="mb-2 flex items-baseline justify-between gap-2"><h1 class="text-[1.375rem] leading-7">Reading stats</h1>${other ? "" : `<span class="flex flex-wrap justify-end gap-1"><a href="#/highlights" class="btn-ghost px-3 py-1 text-sm">Highlights ›</a><a href="#/challenges" class="btn-ghost px-3 py-1 text-sm">Challenges ›</a><a href="#/readinglog" class="btn-ghost px-3 py-1 text-sm">Reading log ›</a></span>`}</div>`;
   view.innerHTML = `${heading()}<p class="text-slate-400">Loading…</p>`;
   const data = await get(source.url || "/api/me/reading-stats").catch(() => null);
@@ -59,8 +60,8 @@ export async function renderStats(view, state, source = {}) {
       ? `<p>NovelCheck has your statistics file (${m.books.length} book${m.books.length === 1 ? "" : "s"}, synced ${esc(ago(data.synced_at))}) but it holds no page-by-page reading yet. Read a few pages in KOReader, then press <b>Reading statistics → Synchronize now</b> again.</p>` : "";
     view.innerHTML = `${heading()}
       <div class="card space-y-2 text-sm text-slate-300"><p>No reading recorded yet.</p>${have}
-      <p>In KOReader, run <b>NovelCheck → Settings → Set up</b>, then <b>NovelCheck → Sync now</b>. (Settings → Kindle &amp; KOReader has the steps.)</p>
-      <a href="#/settings?s=kindle" class="btn-secondary inline-flex">Open Kindle settings</a></div>`;
+      <p>In KOReader, run <b>NovelCheck → Settings → Set up</b>, then <b>NovelCheck → Sync now</b>. (Kindle → Setup has the steps.)</p>
+      <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Open Kindle settings</a></div>`;
     return;
   }
   const now = new Date();
@@ -92,7 +93,7 @@ export async function renderStats(view, state, source = {}) {
 
   const draw = (top = false) => {
     view.innerHTML = `${s.page ? "" : back()}<h1 class="mb-2 text-[1.375rem] leading-7">${other ? `${esc(name)}'s reading` : "Reading stats"}</h1>
-      ${s.page ? `<button type="button" data-back class="btn-ghost mb-3 px-3 py-1">‹ Back</button>` : tabStrip({ id: "stats-tabs", label: "Reading stats", active: s.tab, tabs })}
+      ${s.page ? `<button type="button" data-back class="btn-ghost mb-3 px-3 py-1">‹ Back</button>` : tabStrip({ id: "stats-tabs", label: "Reading stats", active: s.tab, tabs: other || friend ? tabs : [...tabs, ...statsPageTabs()] })}
       ${listOnly && !s.page ? `<p class="card-outlined mb-4 text-sm text-slate-300">Based on finish dates from your imported list or Hardcover. Hours, streaks and the calendar need KOReader.</p>` : ""}
       ${body()}
       <p class="mt-6 text-xs text-slate-500">Days and hours use this device's time zone. Time is time with a page open (long pauses are cut short); pages are different pages seen. Books and details come from your library where NovelCheck knows the book.</p>`;

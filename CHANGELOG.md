@@ -4,6 +4,17 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.88]
+
+### 🧭 A tidier menu
+- **Family** takes the place of Readers and Profile: you at the top (your reading, taste and content rules), then the family members who share their reading.
+- **Shelves** is the new name of Collections. It has three tabs: Collections, Series and **Find that book**.
+- **Reading stats** has Highlights, Reading log and Challenges as tabs, next to the others. The tab that was called Highlights (your reading report) is now **Summary**, so Highlights means only the passages you marked.
+- **Kindle** has two tabs: Books and **Setup**. Setup holds what was in Settings → My Kindle & KOReader, plus your "Start Reading" delivery and Send-to-Kindle address. The Kindle remote stays on the Books tab.
+- **Settings** is down to General, Account, Connections and Report a problem. The "My Library" card is gone: pick your libraries in the Library's Filters.
+- **Admin → Server** (was System) opens on **Problems** (the Health page), then Integrations, Usage, Jobs and Switches. The admin tabs no longer use emoji. {admin}
+- Old links and bookmarks still open the right page.
+
 ## [2.1.87]
 
 ### 🛒 Before you ask the family to buy a book

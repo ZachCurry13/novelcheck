@@ -21,7 +21,7 @@ export async function renderABSClean(host) {
     host.innerHTML = `<p class="text-sm text-slate-300">Audiobooks are matched with Hardcover by ISBN, ASIN, then title and author.
       Certain matches get Hardcover's title, author, series and any missing details (ISBN, ASIN, narrator, genres,
       description, cover). Less certain ones wait below. Each is checked again after a month.</p>
-      ${r.hardcover ? "" : `<p class="mt-2 text-sm text-amber-300">Connect Hardcover first (Profile → Integrations): the cleanup uses that connection.</p>`}
+      ${r.hardcover ? "" : `<p class="mt-2 text-sm text-amber-300">Connect Hardcover first (Settings → Connections): the cleanup uses that connection.</p>`}
       <label class="toggle mt-2"><input type="checkbox" data-abs-auto ${r.auto ? "checked" : ""}> Fix certain matches by themselves</label>
       <p class="mt-2 text-xs text-slate-400">${esc(r.result || "Not run yet: it runs with the Hardcover ratings, every 6 hours.")}</p>
       <button type="button" data-abs-run class="btn-secondary mt-2 py-1 text-sm" ${r.busy ? "disabled" : ""}>${r.busy ? "Looking now…" : "Look now"}</button>

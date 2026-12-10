@@ -127,13 +127,13 @@ If TrueNAS doesn't offer the update, download it yourself, then restart the app 
 
 Or, from **System → Shell**: `sudo docker pull ghcr.io/zachcurry13/novelcheck:latest`, then step 2.
 
-The version you are running shows at the bottom of every page (and at the top right on a computer). Admins can turn the update check off under **Admin → System → Sign-in & Updates**.
+The version you are running shows at the bottom of every page (and at the top right on a computer). Admins can turn the update check off under **Admin → Server → Switches → Sign-in & Updates**.
 
 **Installed before version 1.26.1 with the pull policy "Always"?** That still works, but then TrueNAS must download NovelCheck on every start, including at boot, and the app may fail to start when the internet or GitHub is slow (for example "Timed out waiting for response"). To switch, **Edit** the app and set **Pull Policy** to **Only pull image if not present on host** (form), or change `pull_policy: always` to `pull_policy: missing` (YAML), then **Save**.
 
 ## Backups
 
-In NovelCheck: **Admin → System → Download novelcheck.db**. Keep that file somewhere safe. It contains passwords (scrambled) and your API keys.
+In NovelCheck: **Admin → Server → Switches → Download novelcheck.db**. Keep that file somewhere safe. It contains passwords (scrambled) and your API keys.
 
 ## Troubleshooting
 
@@ -145,7 +145,7 @@ In NovelCheck: **Admin → System → Download novelcheck.db**. Keep that file s
 | Can't open `http://…:30080` | Another app may already use port 30080. Edit the app and change `30080` to another number like `30081`. |
 | Forgot a password | Another admin can reset it under **Admin → People & Rules → Reset password**. Editors can reset kids' passwords the same way under **Manage**. |
 | Locked out of the only admin account | Open **Apps → novelcheck → Shell** (the icon on the container row, next to Logs) and type `novelcheck reset-password YOUR-USERNAME`. It prints a new password; sign in with it and change it under **Profile**. (`novelcheck users` lists the account names.) |
-| Asked to sign in every time | Make sure **Keep me signed in on this device** is ticked when you sign in. You then stay signed in as long as you use NovelCheck at least once every 30 days (admins can change this under **Admin → System → Sign-in & Updates**). Some things always need a separate sign-in: the iPhone home-screen app and Safari keep separate logins, each address you use (for example your TrueNAS IP and a Cloudflare address) needs its own sign-in, and private browsing windows forget you when closed. |
+| Asked to sign in every time | Make sure **Keep me signed in on this device** is ticked when you sign in. You then stay signed in as long as you use NovelCheck at least once every 30 days (admins can change this under **Admin → Server → Switches → Sign-in & Updates**). Some things always need a separate sign-in: the iPhone home-screen app and Safari keep separate logins, each address you use (for example your TrueNAS IP and a Cloudflare address) needs its own sign-in, and private browsing windows forget you when closed. |
 | Updated but the version number didn't change | TrueNAS restarted the copy it already had. Pull the new image and **Edit → Save** the app, as described in [Updating NovelCheck](#updating-novelcheck). |
 | The app doesn't start after a reboot, or TrueNAS says **Timed out waiting for response** | TrueNAS is trying to download NovelCheck at boot. Set the pull policy to **Only pull image if not present on host** as described at the end of [Updating NovelCheck](#updating-novelcheck). |
 | See what's going on | **Apps → novelcheck → Logs** (the icon on the container row). |

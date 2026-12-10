@@ -1,5 +1,6 @@
 // All highlights: every passage marked and note written in KOReader, across books, newest first, with a search box.
 import { get } from "./api.js";
+import { statsTabsHTML } from "./statstabs.js";
 import { esc } from "./ui.js";
 
 function listHTML(items) {
@@ -15,7 +16,7 @@ function listHTML(items) {
 }
 
 export async function renderHighlights(view) {
-  view.innerHTML = `<h1 class="mb-1 page-title">Highlights</h1>
+  view.innerHTML = `${statsTabsHTML("highlights")}<h1 class="mb-1 page-title">Highlights</h1>
     <input id="hl-q" class="input mb-2" placeholder="Search highlights, notes, titles…" aria-label="Search highlights">
     <div id="hl-list"><p class="text-slate-400">Loading…</p></div>`;
   const box = view.querySelector("#hl-list");

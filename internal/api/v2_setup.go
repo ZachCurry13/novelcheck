@@ -26,7 +26,7 @@ func (s *Server) setupSteps() []setupStep {
 		{"hardcover", "Connect Hardcover", "Hardcover gives NovelCheck ratings, genres, covers and the true titles. It is free; copy a token from your account.", s.Store.RatingsToken() != "", false, "#/settings?s=connections"},
 		{"family", "Add the people who will use it", "Each person gets their own Nightstand and rules; kids' accounts see only what you allow.", users > 1, false, "#/admin?tab=users"},
 		{"backup", "Make a backup", "A copy of NovelCheck's data is made every day; check one exists and keep a copy somewhere else too.", len(s.backupFiles()) > 0, true, "#/health"},
-		{"kindle", "Set up a Kindle or KOReader", "Optional: the Kindle app or the KOReader plugin sends what is on the e-reader and brings back your Nightstand.", len(s.Store.AllDevices()) > 0, true, "#/settings?s=kindle"},
+		{"kindle", "Set up a Kindle or KOReader", "Optional: the Kindle app or the KOReader plugin sends what is on the e-reader and brings back your Nightstand.", len(s.Store.AllDevices()) > 0, true, "#/kindle?tab=setup"},
 	}
 }
 

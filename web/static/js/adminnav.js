@@ -6,26 +6,27 @@
 import { canHere } from "./ui.js";
 import { tabStrip } from "./tabs.js";
 
-// [key, icon, label, shown when]: no rule = every parent. Five tabs; the pages of their own (Deep Scan, Integrations,
-// Usage) sit under the tab they belong to, in a second strip.
+// [key, label, shown when]: no rule = every parent. Five tabs, no emoji (2.1.88); the pages of their own (Deep
+// Scan, Problems, Integrations, Usage, Jobs) sit under the tab they belong to, in a second strip.
 const TABS = [
-  ["ai", "🤖", "AI & Scans", () => canHere("ai")],
-  ["users", "👪", "People & Rules"],
-  ["cleanup", "🧹", "Library", () => canHere("calibre")],
-  ["delivery", "📬", "E-readers & Delivery", () => canHere("calibre") || canHere("services") || canHere("system")],
-  ["system", "⚙️", "System", () => canHere("system")],
+  ["ai", "AI & Scans", () => canHere("ai")],
+  ["users", "People & Rules"],
+  ["cleanup", "Library", () => canHere("calibre")],
+  ["delivery", "E-readers & Delivery", () => canHere("calibre") || canHere("services") || canHere("system")],
+  ["system", "Server", () => canHere("system")],
 ];
 
 // SUBS are each tab's parts: [key, label, address, switches in place on the Admin page, shown when].
 const SUBS = {
   ai: [["ai", "AI settings", "#/admin?tab=ai", true], ["@deepscan", "Deep Scan", "#/deepscan", false, () => canHere("deep")]],
-  system: [["system", "Toggles", "#/admin?tab=system", true], ["@system", "Integrations and server check", "#/system", false], ["@usage", "Usage", "#/usage", false], ["@jobs", "Background jobs", "#/jobs", false]],
+  // Server (2.1.88; it was System, and Health was a page of its own): Problems first, so the tab answers "is it working?".
+  system: [["@health", "Problems", "#/health", false], ["@system", "Integrations", "#/system", false], ["@usage", "Usage", "#/usage", false], ["@jobs", "Jobs", "#/jobs", false], ["system", "Switches", "#/admin?tab=system", true]],
 };
-const parentOf = { "@deepscan": "ai", "@system": "system", "@usage": "system", "@jobs": "system" };
+const parentOf = { "@deepscan": "ai", "@health": "system", "@system": "system", "@usage": "system", "@jobs": "system" };
 
 const hrefOf = (k) => `#/admin?tab=${k}`;
 // tabsFor lists the tabs this person may open.
-export const tabsFor = () => TABS.filter(([, , , shown]) => !shown || shown());
+export const tabsFor = () => TABS.filter(([, , shown]) => !shown || shown());
 
 // adminPages are the pages of their own under the tabs (for search): [key, label, address].
 export const adminPages = () => Object.values(SUBS).flat().filter(([k, , , , shown]) => k.startsWith("@") && (!shown || shown())).map(([k, l, href]) => [k, l, href]);
@@ -40,7 +41,7 @@ const subStrip = (active) => {
 export function adminNavHTML(active) {
   return tabStrip({
     id: "admin-tabs", label: "Admin", active: parentOf[active] || active,
-    tabs: tabsFor().map(([k, , label]) => [k, label, hrefOf(k), true]),
+    tabs: tabsFor().map(([k, label]) => (k === "system" ? [k, label, "#/health", false] : [k, label, hrefOf(k), true])), // Server opens on Problems
   }) + `<div id="admin-subtabs">${subStrip(active)}</div>`;
 }
 
@@ -51,6 +52,9 @@ export function markAdminSection(root, tab) {
     b.setAttribute("aria-selected", String(b.dataset.tab === tab));
     b.classList.toggle("active", b.dataset.tab === tab);
   });
+  const server = root.querySelector('#admin-tabs a[href="#/health"]'); // Server is a link (it opens on Problems)
+  server?.classList.toggle("active", tab === "system");
+  server?.setAttribute("aria-selected", String(tab === "system"));
   const sub = root.querySelector("#admin-subtabs");
   if (sub) sub.innerHTML = subStrip(tab);
 }

@@ -3,6 +3,7 @@
 // from a reader that only syncs its place (an Xteink, the Kindle app): their time is guessed from your pace in that
 // book, and left out when there is no pace yet. The day is this device's own day.
 import { get } from "./api.js";
+import { statsTabsHTML } from "./statstabs.js";
 import { esc } from "./ui.js";
 import { coverImg } from "./covers.js";
 import { setBars } from "./progress.js";
@@ -56,7 +57,7 @@ export async function renderReadingLog(view) {
   const day = m ? new Date(+m[1], +m[2] - 1, +m[3]) : dayStart(new Date());
   const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1), prev = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1);
   const isToday = toKey(day) === toKey(new Date());
-  view.innerHTML = `<h1 class="mb-2 text-[1.375rem] leading-7">Reading log</h1>
+  view.innerHTML = `${statsTabsHTML("readinglog")}<h1 class="mb-2 text-[1.375rem] leading-7">Reading log</h1>
     <div class="mb-3 flex items-center justify-between gap-2">
       <a href="#/readinglog?day=${toKey(prev)}" class="btn-secondary px-4" aria-label="Day before">‹</a>
       <b class="text-center">${day.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</b>

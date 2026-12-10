@@ -1,4 +1,4 @@
-// Profile: who you are. Your name and role, a few numbers from your reading,
+// You, the top of the Family page (it was the Profile page until 2.1.88). Your name and role, a few numbers from your reading,
 // your reading taste and the content rules on this account. Everything you
 // can set, your password included, lives under Settings.
 import { $, esc, ageLabel } from "./ui.js";
@@ -17,7 +17,7 @@ export async function renderProfile(view, state) {
   const role = ROLES[u.role] || u.role;
   view.innerHTML = `
     <div class="mb-4 flex flex-wrap items-center gap-3"><span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-2xl font-semibold text-white" aria-hidden="true">${esc((u.username || "?").slice(0, 1).toUpperCase())}</span>
-      <div class="min-w-0"><h1 class="break-words page-title">${esc(u.username)}</h1>
+      <div class="min-w-0"><h2 class="break-words text-xl font-semibold">${esc(u.username)}</h2>
         <p class="text-sm text-slate-400">${esc(role)}${u.age_level ? ` · 👪 ${esc(ageLabel(u.age_level))}` : ""}</p></div>
       <a href="#/settings" class="btn-secondary ml-auto">Settings</a></div>
     <div class="grid gap-4 lg:grid-cols-2">

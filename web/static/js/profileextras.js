@@ -20,7 +20,7 @@ const PAGES = [
   ["library", "Library", () => true],
   ["discover", "Discover", (u) => on(u, "discover")],
   ["queue", "▶️ Nightstand", (u) => on(u, "queue")],
-  ["collections", "Collections", (u) => u.role !== "friend"],
+  ["collections", "Shelves", (u) => u.role !== "friend"],
   ["wishlist", "Wishlist", (u) => u.role !== "friend"],
   ["stats", "Reading stats", (u) => u.role === "friend"],
 ];

@@ -7,8 +7,9 @@ import { tabsFor, adminPages } from "./adminnav.js";
 const shown = (a) => !a.classList.contains("hidden") && !a.classList.contains("module-off");
 const label = (a) => [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
 
-const STATS = [["report", "Highlights", "report week month year"], ["books", "Books", "read finished"], ["calendar", "Calendar", "days month"],
+const STATS = [["report", "Summary", "report week month year"], ["books", "Books", "read finished"], ["calendar", "Calendar", "days month"],
   ["records", "Records and Wrapped", "personal bests awards play wrapped year in review"], ["trophies", "Trophies", "milestones achievements levels next up"]];
+const STATS_PAGES = [["highlights", "Highlights", "passages notes marked koreader quotes"], ["readinglog", "Reading log", "sittings day sessions"], ["challenges", "Reading challenges", "bingo board goal"]];
 
 // [section, name, extra words, managers only]
 const SETTINGS = [
@@ -17,7 +18,7 @@ const SETTINGS = [
   ["general", "Appearance: font", "opendyslexic dyslexia text"],
   ["general", "Appearance: motion", "reduce animation"],
   ["general", "Start page", "home first page opens"],
-  ["general", "“Start Reading” delivery", "send to kindle email koreader deliver"],
+  ["kindle", "“Start Reading” delivery", "send to kindle email koreader deliver"],
   ["general", "Notifications on this device", "push alerts bell"],
   ["account", "Change password", "sign in security"],
   ["account", "Sharing", "readers profile private reading now"],
@@ -29,7 +30,7 @@ const SETTINGS = [
   ["connections", "Libby libraries", "overdrive library card borrow"],
   ["connections", "Audiobookshelf", "audiobooks listen"],
 ];
-const SECTION = { general: "General", account: "Account", kindle: "Kindle & KOReader", connections: "Connections" };
+const SECTION = { general: "General", account: "Account", connections: "Connections" }; // "kindle" entries are on Kindle → Setup
 
 const PROFILE = [["My reading", "summary"], ["Your reading taste", "rate books likes"], ["Content rules on this account", "hidden filters peppers"]];
 
@@ -50,13 +51,16 @@ export function entries(user) {
   }
   add("What's new", "Page", "star", { href: "#/whatsnew" }, "release notes version changes");
   for (const [k, name, words] of STATS) add(name, "Stats", "bar_chart", { href: `#/stats?tab=${k}` }, words);
+  for (const [k, name, words] of STATS_PAGES) if (user.role !== "friend") add(name, "Stats", "bar_chart", { href: `#/${k}` }, words);
   for (const [s, name, words, managers] of SETTINGS) {
-    if (!managers || canManage(user)) add(name, `Settings → ${SECTION[s]}`, "settings", { href: `#/settings?s=${s}` }, words);
+    if (managers && !canManage(user)) continue;
+    if (s === "kindle") add(name, "Kindle → Setup", "settings", { href: "#/kindle?tab=setup" }, words);
+    else add(name, `Settings → ${SECTION[s]}`, "settings", { href: `#/settings?s=${s}` }, words);
   }
-  for (const [name, words] of PROFILE) add(name, "Profile", "person", { href: "#/profile" }, words);
+  for (const [name, words] of PROFILE) add(name, "Family", "group", { href: "#/family" }, words);
   if (canManage(user)) {
     const strip = (t) => t.replace(/^[^\p{L}]+/u, "");
-    for (const [k, , text] of tabsFor()) {
+    for (const [k, text] of tabsFor()) {
       add(strip(text), "Admin", "admin_panel_settings", { href: `#/admin?tab=${k}` }, ADMIN_WORDS[k] || "");
     }
     for (const [k, name, href] of adminPages()) add(name, "Admin", "admin_panel_settings", { href }, ADMIN_WORDS[k] || "");

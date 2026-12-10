@@ -1,4 +1,4 @@
-// "Phone notifications" on the Profile page: turn Web Push on or off for
+// "Phone notifications" on Settings → General: turn Web Push on or off for
 // this device (see internal/push). Parents get the 🔔 notices; everyone gets
 // "your book is on its way".
 import { get, post } from "./api.js";

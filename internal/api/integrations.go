@@ -140,7 +140,7 @@ func (s *Server) integrations(ctx context.Context) []IntegGroup {
 			}
 		}
 	}
-	plugin := row("plugin", "KOReader plugin "+kindleplugin.Version(), "info", "Bundled", s.pluginDevices(), "#/settings?s=kindle")
+	plugin := row("plugin", "KOReader plugin "+kindleplugin.Version(), "info", "Bundled", s.pluginDevices(), "#/kindle?tab=setup")
 	groups := []IntegGroup{{"NovelCheck", "The parts NovelCheck is made of. They are updated together, when you update the app.", []IntegRow{app, db, cf, plugin}}}
 
 	// The AIs.

@@ -8,7 +8,7 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-// One line per background job, for Admin → System → Background jobs. It only reads what each job already keeps; the
+// One line per background job, for Admin → Server → Jobs. It only reads what each job already keeps; the
 // smart library is the one job that can be paused here (it is a setting), the others have their own off switches.
 type jobLine struct {
 	ID       string `json:"id"`

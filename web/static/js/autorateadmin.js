@@ -37,7 +37,7 @@ export async function renderAutoRate(host, settings, ideasHost) {
         <option value="on" ${settings.collection_ideas === "on" ? "selected" : ""}>On</option>
         <option value="off" ${settings.collection_ideas === "off" ? "selected" : ""}>Off</option>
       </select>
-      <p class="mt-1 text-xs text-slate-400">The AI proposes up to 3 themed collections from your library, within the hours of automatic rating (When it runs); keep or drop them on the Collections page.</p>`;
+      <p class="mt-1 text-xs text-slate-400">The AI proposes up to 3 themed collections from your library, within the hours of automatic rating (When it runs); keep or drop them on Shelves → Collections.</p>`;
   }
   const sync = () => {
     const on = $("#auto-hours-on", host).checked;

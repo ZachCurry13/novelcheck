@@ -233,7 +233,7 @@ export async function openBook(id, state, onChange) {
       if (!confirm(`Delete "${b.title}" from Calibre for good? It goes to Calibre's recycle bin; its rating and cover stay in NovelCheck.`)) return;
       if (await attempt(() => post(`/api/books/${b.id}/delete-request`, { reason: "Main admin: delete the files" }))) { dlg.close(); location.hash = "#/deletions"; }
     } else if (act === "hide-book") {
-      if (await attempt(() => post("/api/me/left", { book_id: b.id, choice: "hide" }), "Removed from your library. Settings → Kindle & KOReader shows it again.")) { dlg.close(); onChange?.(); }
+      if (await attempt(() => post("/api/me/left", { book_id: b.id, choice: "hide" }), "Removed from your library. The Kindle page shows it again.")) { dlg.close(); onChange?.(); }
     } else if (act === "free") {
       const btn = e.target.closest("[data-act]");
       btn.disabled = true;
@@ -296,7 +296,7 @@ function removePanel(b, data, entries, owned, user) {
   const choice = (act, label, note, extra = "") => `<button type="button" data-act="${act}" ${extra} class="block w-full rounded-lg bg-slate-800/60 p-2 text-left hover:bg-slate-800">
     <span class="font-medium">${label}</span><span class="block text-xs text-slate-400">${note}</span></button>`;
   return `<div id="remove-panel" class="hidden space-y-2 rounded-lg border border-slate-700 p-3 text-sm"><p class="font-semibold">Remove “${esc(b.title)}”</p>
-    ${choice("hide-book", "From my library", "Only you stop seeing it. Settings → Kindle &amp; KOReader can show it again.")}
+    ${choice("hide-book", "From my library", "Only you stop seeing it. The Kindle page can show it again.")}
     ${lists.map((e) => choice("remove-from", `From “${esc(e.catalog_name)}”`, "It leaves that list; nothing is deleted.", `data-cat="${e.catalog_id}"`)).join("")}
     ${owned && !data.my_delete_request ? choice("request-delete", "Ask to delete it for good", "It's hidden from you at once; the main admin decides.") : ""}
     ${user.owner && owned ? choice("delete-files", "Delete its files (main admin)", "From Calibre; you confirm on the delete list.") : ""}

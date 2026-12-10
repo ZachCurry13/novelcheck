@@ -1,5 +1,5 @@
 // Admin → Integrations: the secret bug-report link, at the top where it is easy to find. It is the same link as the
-// card under Admin → System → Toggles → Diagnostics (one link, two places), so a new or extended link shows in both.
+// card under Admin → Server → Switches → Diagnostics (one link, two places), so a new or extended link shows in both.
 import { renderLink, handleDevLink } from "./devlink.js";
 
 export function bugLinkCard(view) {

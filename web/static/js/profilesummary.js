@@ -18,7 +18,7 @@ export async function renderReadingSummary(host, friend = false) {
       <a href="#/stats" class="btn-secondary inline-flex">Bring in my reading list</a>`
       : `<h2 class="text-lg font-semibold">My reading</h2>
       <p class="text-sm text-slate-400">Your reading time, streaks and calendar show up here once your Kindle's reading statistics sync.</p>
-      <a href="#/settings?s=kindle" class="btn-secondary inline-flex">Set up my Kindle</a>`;
+      <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Set up my Kindle</a>`;
     return;
   }
   const now = startOfDay(Date.now());

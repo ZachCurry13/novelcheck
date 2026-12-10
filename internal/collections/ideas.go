@@ -112,7 +112,7 @@ func (s *Service) MakeIdeas(ctx context.Context) error {
 		made = append(made, name)
 	}
 	if len(made) > 0 {
-		s.Store.NotifyRoutine("collection-ideas", fmt.Sprintf("💡 New collection ideas: %s. Keep the ones you like on the Collections page.",
+		s.Store.NotifyRoutine("collection-ideas", fmt.Sprintf("💡 New collection ideas: %s. Keep the ones you like under Shelves → Collections.",
 			strings.Join(made, ", ")), "#/collections")
 	}
 	return nil

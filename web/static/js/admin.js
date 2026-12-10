@@ -18,7 +18,7 @@ import { renderStats, perBookCost } from "./adminstats.js";
 import { adminNavHTML, markAdminSection, tabsFor } from "./adminnav.js";
 import { AREA_NAMES } from "./adminaccess.js";
 
-const TABS = [["ai", "AI & Scans"], ["users", "People & Rules"], ["cleanup", "Library"], ["delivery", "E-readers & Delivery"], ["system", "System"]];
+const TABS = [["ai", "AI & Scans"], ["users", "People & Rules"], ["cleanup", "Library"], ["delivery", "E-readers & Delivery"], ["system", "Server"]];
 
 // The open tab lives in the address (#/admin?tab=users) so a reload keeps it.
 const tabFromHash = () => new URLSearchParams(location.hash.split("?")[1] || "").get("tab");

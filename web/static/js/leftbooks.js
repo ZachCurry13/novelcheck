@@ -1,4 +1,4 @@
-// Settings → Kindle & KOReader: books that left your e-reader, waiting for your choice (keep it, remove it from your
+// The Kindle page: books that left your e-reader, waiting for your choice (keep it, remove it from your
 // library, or remove it and ask for it to be deleted for good), and the books you removed, with Show again.
 // Only the main admin deletes a book's files; its rating and cover always stay (api/leftbooks.go).
 import { get, post, del } from "./api.js";

@@ -27,7 +27,7 @@ export async function renderCleanupTab(host, state) {
     <div class="card space-y-2"><details id="cu-mem"><summary class="cursor-pointer font-semibold">Remembered ratings and covers (and how to forget them)</summary>
       <div id="cu-mem-body" class="mt-2"></div></details></div>
     <div class="card space-y-1"><p class="font-semibold">Kindle tools</p><p class="text-sm text-slate-400">The Kindle remote, matching, books that left an e-reader, unknown Kindle books and Kindle backups are all in one place now.</p>
-      <a href="#/settings?s=kindle" class="btn-secondary inline-flex">Open Settings → Kindle &amp; KOReader</a></div>
+      <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Open Kindle → Setup</a></div>
     <div class="card space-y-2"><details id="cu-up"><summary class="cursor-pointer font-semibold">⬆️ Upload e-books to Calibre and audiobooks to Audiobookshelf (experimental)</summary>
       <div id="cu-up-body" class="mt-2"></div></details></div></div>`;
   mountCleanup(host.querySelector("#cu-guided"));
@@ -47,7 +47,7 @@ export async function renderCleanupTab(host, state) {
     row("🖼️", "Covers reported as wrong", "Covers your family flagged.", s?.cover_reports, btn("cover-reports", "Review")),
     row("🗑️", "Delete requests", "Books your family asked to remove.", s?.pending_deletes, link("#/deletions", "Review")),
     row("🔄", "Read the Calibre library now", "Re-reads Calibre so NovelCheck matches what is there (it also happens by itself).", null, btn("sync", "Read now")),
-    row("📖", "Kindle books to match", "Books on your e-readers NovelCheck could not match. Each person does their own, under Settings.", null, link("#/settings?s=kindle", "Open Settings")),
+    row("📖", "Kindle books to match", "Books on your e-readers NovelCheck could not match. Each person does their own, under Kindle → Setup.", null, link("#/kindle?tab=setup", "Open Kindle setup")),
   ].join("");
   };
   await paintTools();

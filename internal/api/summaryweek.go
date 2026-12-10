@@ -81,7 +81,7 @@ func (s *Server) sendKidWeeks(p summaryPeriod, loc *time.Location, send func(int
 			if done != "" {
 				body += ", " + done
 			}
-			send(parent.ID, push.Message{Title: kid.Username + "'s week in reading", Body: body + ".", URL: "/#/readers", Tag: "kid-week-" + kid.Username, Kind: "reading"})
+			send(parent.ID, push.Message{Title: kid.Username + "'s week in reading", Body: body + ".", URL: "/#/family", Tag: "kid-week-" + kid.Username, Kind: "reading"})
 			sent++
 		}
 	}

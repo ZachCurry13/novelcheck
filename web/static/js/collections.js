@@ -14,7 +14,7 @@ export async function renderCollections(view, state) {
   const manager = canManage(state.user);
   view.innerHTML = `${shelfTabsHTML("collections")}
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2"><h1 class="page-title">Collections</h1><a href="#/smart" class="btn-ghost px-3 py-1 text-sm">🔎 Find that book</a></div>
+      <div class="flex items-center gap-2"><h1 class="page-title">Collections</h1></div>
       ${manager ? `<div class="flex flex-wrap gap-2"><button data-act="new" class="btn-secondary">＋ New collection</button>
         <button data-act="ai" class="btn-primary">Describe one for the AI</button></div>` : ""}
     </div>

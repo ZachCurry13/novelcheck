@@ -1,12 +1,13 @@
-// 👥 Readers: the people in the family who share their reading profile, with a
-// few numbers each; tap one for their reading stats (limited to what you may
-// see). Private until a person turns sharing on in Settings → Account.
+// Family (2.1.88; it took over the Readers and Profile pages): you at the top (profile.js), then the people in the
+// family who share their reading, with a few numbers each; tap one for their reading stats (limited to what you may
+// see). Private until a person turns sharing on in Settings → Account. A friend's account sees only the top part.
 import { get } from "./api.js";
 import { esc } from "./ui.js";
 import { ago } from "./progress.js";
 import { fmtDur, startOfDay } from "./statscalc.js";
 import { monthStart } from "./statsperiods.js";
 import { renderStats } from "./stats.js";
+import { renderProfile } from "./profile.js";
 
 const ROLES = { admin: "Parent", editor: "Parent", restricted: "Kid" };
 
@@ -29,7 +30,11 @@ export async function renderReaders(view, state) {
     month: Math.floor(monthStart(Date.now()) / 1000),
     year: Math.floor(new Date(now.getFullYear(), 0, 1).getTime() / 1000),
   });
-  view.innerHTML = `<h1 class="mb-1 page-title">Readers</h1><p class="mb-4 text-sm text-slate-400">Family members who share their reading. <a href="#/stats" class="underline">Your own stats</a></p><div id="readers" class="grid gap-3 sm:grid-cols-2"><p class="text-slate-400">Loading…</p></div>`;
+  const friend = state.user.role === "friend";
+  view.innerHTML = `<h1 class="mb-4 page-title">${friend ? "You" : "Family"}</h1><div id="me"></div>
+    ${friend ? "" : `<h2 class="mb-1 mt-8 text-xl font-semibold">Readers</h2><p class="mb-4 text-sm text-slate-400">Family members who share their reading. <a href="#/stats" class="underline">Your own stats</a></p><div id="readers" class="grid gap-3 sm:grid-cols-2"><p class="text-slate-400">Loading…</p></div>`}`;
+  await renderProfile(view.querySelector("#me"), state);
+  if (friend) return;
   const data = await get(`/api/readers?${q}`).catch(() => null);
   const host = view.querySelector("#readers");
   const list = data?.readers || [];

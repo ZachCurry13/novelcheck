@@ -7,6 +7,7 @@ import { renderLeftBooks } from "./leftbooks.js";
 import { renderKindleTasks } from "./kindletasks.js";
 import { pepperChip } from "./peppers.js";
 import { noCover } from "./covers.js";
+import { kindleTabsHTML, renderKindleSetup } from "./kindlesetup.js";
 
 const isApp = (d) => String(d.plugin_version || "").startsWith("app ");
 // A file name made readable: a store's tag in front ("_OceanofPDF.com_"), underscores for spaces and the file ending go.
@@ -46,8 +47,9 @@ function whatsOn(ds) {
   return "Only the KOReader plugin is on this Kindle. To use NovelCheck from the Kindle's home screen too, open KOReader's NovelCheck icon, then More > Settings > Install the Kindle app.";
 }
 
-export async function renderKindle(view) {
-  view.innerHTML = `<h1 class="page-title mb-1">Kindle</h1><div id="k-who"></div><div id="k-body"><p class="text-slate-400">Loading…</p></div>`;
+export async function renderKindle(view, state) {
+  if (new URLSearchParams(location.hash.split("?")[1] || "").get("tab") === "setup") return renderKindleSetup(view, state);
+  view.innerHTML = `${kindleTabsHTML("books")}<h1 class="page-title mb-1">Kindle</h1><div id="k-who"></div><div id="k-body"><p class="text-slate-400">Loading…</p></div>`;
   const people = await get("/api/admin/users").catch(() => []); // a parent can look at a kid's Kindle
   let user = sessionStorage.getItem("nc-kindle-user") || "";
   const who = view.querySelector("#k-who");
@@ -72,7 +74,7 @@ export async function renderKindle(view) {
     groups.set(g, [...(groups.get(g) || []), d]);
   }
   if (!groups.size) {
-    body.innerHTML = `<div class="card text-sm text-slate-300">No Kindle has reported yet. Install the KOReader plugin or the Kindle app from <a href="#/settings" class="underline">Settings</a>, then press Sync now on the Kindle.</div>`;
+    body.innerHTML = `<div class="card text-sm text-slate-300">No Kindle has reported yet. Install the KOReader plugin or the Kindle app from <a href="#/kindle?tab=setup" class="underline">Setup</a>, then press Sync now on the Kindle.</div>`;
     return;
   }
   const names = [...groups.keys()];

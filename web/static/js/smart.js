@@ -1,5 +1,6 @@
 // Find that book: search what happens in the books NovelCheck has read, or pick a theme (a holiday, a setting, a
 // trope). A theme lists only books where it is a real part of the story. Admins switch the background reading here.
+import { shelfTabsHTML } from "./shelftabs.js";
 import { get, put } from "./api.js";
 import { esc, attempt } from "./ui.js";
 import { coverImg } from "./covers.js";
@@ -16,7 +17,7 @@ function statusHTML(s, admin) {
 
 export async function renderSmart(view) {
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
-  view.innerHTML = `<h1 class="page-title mb-1">Find that book</h1>
+  view.innerHTML = `${shelfTabsHTML("smart")}<h1 class="page-title mb-1">Find that book</h1>
     <p class="mb-3 text-sm text-slate-400">Describe what happens, or pick what it's about. Only books NovelCheck has read are searched.</p>
     <div id="sm-status"></div>
     <form id="sm-form" class="mb-3 flex gap-2"><input name="q" class="input flex-1" placeholder="a girl finds a door in a tree" aria-label="What happens in the book"><button class="btn-primary">Search</button></form>

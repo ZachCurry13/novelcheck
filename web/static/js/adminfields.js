@@ -151,7 +151,7 @@ const help = (text) => `<p class="mt-1 text-xs text-slate-400">${text}</p>`;
 export const HELP = {
   vision_model: help("A model on your local AI that can read pictures. Pick Ollama above, press Find Ollama and download Gemma 3 4B; NovelCheck then uses it for photos by itself."),
   local_context_tokens: help("How much text your local AI takes at once. Ollama's default is 4096; Deep Scan cuts books into parts that fit it. If you raised it on the server (e.g. OLLAMA_CONTEXT_LENGTH=8192), enter the new size so parts can be bigger and scans faster."),
-  power_price_kwh: help("With the watts below, System → Usage counts what your own AI machines cost in electricity, and Deep Scan estimates show it. A plug-in power meter tells you a machine's watts while the AI works; count only the extra over idle. Saving watts or the price counts the calls already made again too, from how long each took."),
+  power_price_kwh: help("With the watts below, Server → Usage counts what your own AI machines cost in electricity, and Deep Scan estimates show it. A plug-in power meter tells you a machine's watts while the AI works; count only the extra over idle. Saving watts or the price counts the calls already made again too, from how long each took."),
   deep_read_model: help("Use a 7B or bigger model (e.g. qwen2.5:7b); small ones over-rate books. Not used when a separate machine is on."),
   suggest_mode: help("Free matching finds next-in-series, same authors and similar books. With AI, it picks the best 10 with a reason, once a day. Kids only get books you own."),
   smtp_password: help(`Gmail: your normal Google password won't work. Turn on 2-Step Verification,

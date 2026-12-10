@@ -1,6 +1,7 @@
 // Reading challenges (Stats → Challenges): the list, and making a new one, a board of squares (typed, or read off a
 // photo by the local AI) or a family goal (books or hours by a day). One board opens in js/challengeboard.js.
 import { get, post } from "./api.js";
+import { statsTabsHTML } from "./statstabs.js";
 import { esc, attempt, toast } from "./ui.js";
 import { shrinkPhoto } from "./photo.js";
 import { setBars } from "./progress.js";
@@ -38,7 +39,7 @@ const formHTML = () => {
 };
 
 export async function renderChallenges(view) {
-  view.innerHTML = `<h1 class="mb-1 page-title">Reading challenges</h1>
+  view.innerHTML = `${statsTabsHTML("challenges")}<h1 class="mb-1 page-title">Reading challenges</h1>
     <p class="mb-4 text-sm text-slate-400">Boards of squares like "a book with a map" that each of you fills with books, and family goals. NovelCheck suggests books for a square from what it knows about them: series, pages, genres, the cover's colors and what it found reading the book.</p>
     <div id="ch-list" class="mb-4 space-y-2"><p class="text-slate-400">Loading…</p></div>${formHTML()}`;
   const list = view.querySelector("#ch-list"), form = view.querySelector("#ch-new");

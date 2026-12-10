@@ -34,9 +34,9 @@ const EVERYONE = [
       <li>Your <b>bookshelf</b> at the bottom shows what you finished this year.</li>
     </ul>`],
   ["Readers and sharing",
-    "Your reading stats are private. To share them, use <b>Settings → Account → Sharing</b>; <b>Readers</b> then shows the family's reading. Highlights and notes are never shared. Parents can always see their kids' reading."],
+    "Your reading stats are private. To share them, use <b>Settings → Account → Sharing</b>; <b>Family</b> then shows the family's reading. Highlights and notes are never shared. Parents can always see their kids' reading."],
   ["Your profile",
-    "<b>Profile</b> has your reading and your content rules. <b>Settings</b> has the look, notifications, password, e-reader and accounts. Something wrong? <b>Report a problem</b> is at the bottom of every page."],
+    "<b>Family</b> has your reading and your content rules, and the family's. <b>Settings</b> has the look, notifications, password and accounts; <b>Kindle</b> has your e-reader. Something wrong? <b>Report a problem</b> is at the bottom of every page."],
   ["Put it on your phone",
     "<b>iPhone:</b> tap <b>Share</b>, then <b>Add to Home Screen</b>.<br><b>Android:</b> tap <b>Install app</b> (or ⋮ → <b>Add to Home screen</b>). It then opens like a regular app."],
 ];
@@ -60,10 +60,10 @@ const ADMIN = [
   ["Start Reading delivery (optional)",
     `<p class="mb-2">When someone presses <b>▶ Start Reading</b> on your Nightstand, NovelCheck can put the book on their e-reader:</p>
     <ul class="list-disc space-y-1 pl-5">
-      <li><b>Kindle</b>: fill in <b>Admin → E-readers & Delivery → SMTP / Send-to-Kindle</b> (for Gmail, an App Password) and press <b>Send test email</b>. Each reader adds that sender to their Amazon approved list; <b>Profile</b> shows how.</li>
+      <li><b>Kindle</b>: fill in <b>Admin → E-readers & Delivery → SMTP / Send-to-Kindle</b> (for Gmail, an App Password) and press <b>Send test email</b>. Each reader adds that sender to their Amazon approved list; <b>Kindle → Setup</b> shows how.</li>
       <li><b>KOReader</b>: nothing to set up here. Each reader opens <b>Settings → KOReader setup</b> for their private catalog address and QR code, and for reading sync, which marks books Reading and Finished on your Nightstand (parents can do it for kids from their account card).</li>
     </ul>
-    <p class="mt-2">Don't use either? Switch them off under <b>Admin → System → Features</b>.</p>`],
+    <p class="mt-2">Don't use either? Switch them off under <b>Admin → Server → Switches</b>.</p>`],
 ];
 
 // Admins other than the main admin: their areas instead of the setup steps.

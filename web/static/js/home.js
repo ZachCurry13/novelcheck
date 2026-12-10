@@ -16,7 +16,7 @@ function healthHTML(h) {
   const calm = h.level === "ok";
   return `<section class="card space-y-2"><div class="flex items-center justify-between gap-2">
     <h2 class="font-semibold ${LEVEL[h.level]}">${calm ? "Everything is working" : h.level === "bad" ? "Something needs fixing now" : "A few things need a look"}</h2>
-    <a href="#/health" class="btn-ghost py-1 text-sm">Health</a></div>
+    <a href="#/health" class="btn-ghost py-1 text-sm">Admin → Server</a></div>
     ${h.items.map((i) => `<p class="text-sm"><b class="${LEVEL[i.level]}">${esc(i.title)}</b> <span class="text-slate-400">${esc(i.detail || i.fix)}</span> ${i.link ? `<a href="${esc(i.link)}" class="underline">Go</a>` : ""}${i.remind ? ` <button type="button" data-remind='${esc(JSON.stringify(i.remind))}' class="btn-ghost py-0 text-xs underline">Send a reminder</button>` : ""}</p>`).join("")}</section>`;
 }
 

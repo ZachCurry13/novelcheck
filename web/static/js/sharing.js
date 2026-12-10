@@ -10,7 +10,7 @@ export async function renderSharingCard(host, user) {
   if (!me) return;
   const sh = me.sharing;
   host.innerHTML = `<h2 class="text-lg font-semibold">Sharing</h2>
-    <p class="text-sm text-slate-400">Your reading profile is <b>${sh.profile ? "shared with the family" : "private"}</b>. When it's shared, the family can see your reading time, books and charts on the <a href="#/readers" class="underline">Readers</a> page. Everyone only sees books they're allowed to see, never your highlights or notes, and not files that aren't in the library.</p>
+    <p class="text-sm text-slate-400">Your reading profile is <b>${sh.profile ? "shared with the family" : "private"}</b>. When it's shared, the family can see your reading time, books and charts on the <a href="#/family" class="underline">Family</a> page. Everyone only sees books they're allowed to see, never your highlights or notes, and not files that aren't in the library.</p>
     ${me.kid ? `<p class="text-sm text-slate-300">A parent decides whether your profile is shared.</p>` : `${toggle("Share my reading profile with the family", "data-me-profile", sh.profile)}
       ${toggle("Also show what I'm reading right now", "data-me-current", sh.current, "Only when my profile is shared.")}`}
     ${kids?.kids?.length ? `<div class="space-y-1 border-t border-slate-800 pt-2"><p class="label">Kids' profiles</p><p class="text-xs text-slate-500">You can always see your kids' reading. Sharing lets the other family members see it too.</p>

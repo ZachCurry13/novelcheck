@@ -1,4 +1,4 @@
-// Admin → System → Background jobs: one list of what NovelCheck is doing by itself, what is waiting, and what is off.
+// Admin → Server → Jobs: one list of what NovelCheck is doing by itself, what is waiting, and what is off.
 // The smart library can be paused here; the others show their state and where their own switch is.
 import { once } from "./inflight.js";
 import { adminNavHTML } from "./adminnav.js";

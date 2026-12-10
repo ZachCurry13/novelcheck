@@ -10,7 +10,7 @@ export function collectionLimitHTML(u, cols) {
       Only show books in these collections (content rules still apply)</label>
     ${cols.length ? `<div class="grid gap-1 sm:grid-cols-2">${cols.map((c) => `<label class="toggle min-h-[2.5rem]">
       <input type="checkbox" data-collection value="${c.id}" ${chosen.has(c.id) ? "checked" : ""}> ${esc(c.icon)} ${esc(c.name)} <span class="text-slate-500">(${c.books})</span></label>`).join("")}</div>`
-      : `<p class="text-xs text-slate-400">No collections yet. Make some on the <a href="#/collections" class="underline">Collections</a> page.</p>`}
+      : `<p class="text-xs text-slate-400">No collections yet. Make some on <a href="#/collections" class="underline">Shelves → Collections</a>.</p>`}
   </details>`;
 }
 

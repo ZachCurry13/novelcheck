@@ -28,5 +28,5 @@ The Popular, teen and kids' rows come from Open Library. They work, but they lea
 - Lists refresh daily. If Hardcover can't be read, the last lists stay up for two weeks.
 - **Discover books the AI rates per day** (default 30) limits how many new list books are rated each day, best-placed first, within your AI's hourly token cap. Until a book is rated, parents see "Not rated yet" and kids don't see it.
 - Discover books you don't own stay out of your Library. Tap ⭐ **Wishlist** to ask for one, or use the **Amazon** and **Open Library** links. (Kids' accounts don't get the Amazon link.)
-- Turn the whole tab off under **Admin → System → Features**.
+- Turn the whole tab off under **Admin → Server → Switches → Features**.
 - NovelCheck used New York Times best-seller lists until their API closed. An update removes the saved key and those lists.

@@ -1,12 +1,13 @@
-// Health (admins, 2.0): one list that says whether NovelCheck is working, worst first, each problem with what to do about it.
+// Admin → Server → Problems (was the Health page, admins, 2.0): one list that says whether NovelCheck is working, worst first, each problem with what to do about it.
 import { get, post } from "./api.js";
 import { esc, attempt, toast } from "./ui.js";
+import { adminNavHTML } from "./adminnav.js";
 
 const DOT = { ok: "text-emerald-300", info: "text-slate-400", warn: "text-amber-300", bad: "text-rose-300" };
 const WORD = { ok: "OK", info: "FYI", warn: "Look at", bad: "Fix now" };
 
 export async function renderHealth(view) {
-  view.innerHTML = `<a href="#/home" class="text-sm text-slate-400 underline">← Home</a><h1 class="page-title mb-1 mt-2">Health</h1>
+  view.innerHTML = `${adminNavHTML("@health")}<h1 class="page-title mb-1">Problems</h1>
     <p class="mb-4 max-w-3xl text-sm text-slate-400">Whether NovelCheck is working, from what it already knows (nothing is asked of outside services to draw this page). Fix the red ones first.</p><div id="health" class="space-y-2"><p class="text-slate-400">Looking…</p></div>
     <p class="mt-4 text-sm"><a href="#/system" class="underline">Connections and versions</a> · <a href="#/accuracy" class="underline">How accurate the ratings are</a></p>`;
   const d = await attempt(() => get("/api/admin/health"));
@@ -58,7 +59,7 @@ async function backups(view) {
       out.innerHTML = t.count ? `<p>This would remove <b>${t.count}</b> file${t.count === 1 ? "" : "s"} (${mb(t.bytes)}): Amazon's dictionary files, and files from a Kindle app backup whose identical copy is in the same Kindle's plugin backup. Nothing else is touched.</p>
         <ul class="max-h-48 space-y-1 overflow-y-auto text-xs text-slate-400">${t.items.map((i) => `<li>${esc(i.device)} · ${esc(i.path)} · ${mb(i.size)} · ${esc(i.why)}</li>`).join("")}</ul>
         ${t.can_delete ? `<button type="button" data-go class="btn-primary py-1 text-sm">Remove these ${t.count} files</button>` : `<p class="text-xs text-slate-400">Only the main admin can remove them.</p>`}` : `<p>Nothing to tidy.</p>`;
-      if (t.unlinked.length) out.innerHTML += `<p class="text-xs text-amber-300">Not checked for copies: ${t.unlinked.map(esc).join(", ")}. If it is the same Kindle as one with the KOReader plugin, link them (Settings → Kindle: "Same Kindle as…") and tidy again.</p>`;
+      if (t.unlinked.length) out.innerHTML += `<p class="text-xs text-amber-300">Not checked for copies: ${t.unlinked.map(esc).join(", ")}. If it is the same Kindle as one with the KOReader plugin, link them (Kindle → Setup: "Same Kindle as…") and tidy again.</p>`;
       out.querySelector("[data-go]")?.addEventListener("click", async (ev) => {
         ev.target.disabled = true;
         const r = await attempt(() => post("/api/admin/backups/tidy"));

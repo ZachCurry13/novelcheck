@@ -77,7 +77,7 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Get("/me/hardcover", s.handleHardcoverStatus)
 	r.Put("/me/hardcover", s.handleHardcoverConnect)
 	r.Post("/me/hardcover/sync", s.handleHardcoverSync)
-	r.Get("/me/kindle-tasks", s.handleKindleTasks) // the Kindle remote (Settings → Kindle & KOReader): your own Kindles
+	r.Get("/me/kindle-tasks", s.handleKindleTasks) // the Kindle remote (the Kindle page): your own Kindles
 	r.Post("/me/kindle-tasks", s.handleKindleTasks)
 	r.Delete("/me/kindle-tasks/{id}", s.handleKindleTaskCancel)
 	r.Put("/me/hardcover/push", s.handleHardcoverPush)
