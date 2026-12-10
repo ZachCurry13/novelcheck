@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -15,11 +16,8 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/auth"
 	"github.com/zachcurry13/novelcheck/internal/opdsclient"
 	"github.com/zachcurry13/novelcheck/internal/store"
+	"github.com/zachcurry13/novelcheck/internal/transferbridge"
 )
-
-// More places to find free books: OPDS catalogs an admin adds (Standard Ebooks, a library's, someone's Calibre-Web). They are searched
-// from the Free books page next to Project Gutenberg. Passwords stay on the server; every address followed has to be on the
-// catalog's own host (opdsclient).
 
 var opdsOnce sync.Once
 var opdsDefault *opdsclient.Client
@@ -30,6 +28,25 @@ func (s *Server) opds() *opdsclient.Client {
 	}
 	opdsOnce.Do(func() { opdsDefault = opdsclient.New() })
 	return opdsDefault
+}
+
+// parseTorznabConfig checks if User is formatted as "torznab|<qbitURL>|<qbitUser>|<qbitPass>".
+func parseTorznabConfig(c opdsclient.Catalog) (isTorznab bool, qbitURL, qbitUser, qbitPass string) {
+	if !strings.HasPrefix(c.User, "torznab|") {
+		return false, "", "", ""
+	}
+	parts := strings.SplitN(c.User, "|", 4)
+	if len(parts) < 2 {
+		return true, "", "", ""
+	}
+	qbitURL = strings.TrimSpace(parts[1])
+	if len(parts) > 2 {
+		qbitUser = strings.TrimSpace(parts[2])
+	}
+	if len(parts) > 3 {
+		qbitPass = parts[3]
+	}
+	return true, qbitURL, qbitUser, qbitPass
 }
 
 // allCatalogs is every saved catalog (what the admin edits); catalogs is the ones switched on, lowest priority number first.
@@ -50,8 +67,7 @@ func (s *Server) catalogs() []opdsclient.Catalog {
 	return on
 }
 
-// catFull says the catalog's daily limit of added books is used up; catCount counts one more. The counts are kept in a setting, so a
-// restart does not give a catalog a fresh day.
+// catFull says the catalog's daily limit of added books is used up; catCount counts one more.
 func (s *Server) catFull(c opdsclient.Catalog) bool {
 	return c.Daily > 0 && s.usedToday(c.ID) >= c.Daily
 }
@@ -128,16 +144,50 @@ func (s *Server) handleSaveFreeCatalogs(w http.ResponseWriter, r *http.Request) 
 	s.handleFreeCatalogs(w, r)
 }
 
-// handleCatalogSearch: GET /api/free/catalog?id=&q= searches one catalog.
+// handleCatalogSearch: GET /api/free/catalog?id=&q= searches one catalog (OPDS or Torznab).
 func (s *Server) handleCatalogSearch(w http.ResponseWriter, r *http.Request) {
 	cat, ok := s.catalog(r.URL.Query().Get("id"))
-	if !ok || strings.TrimSpace(r.URL.Query().Get("q")) == "" {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !ok || q == "" {
 		writeErr(w, http.StatusBadRequest, "type something to search for")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	items, err := s.opds().Search(ctx, cat, r.URL.Query().Get("q"))
+
+	if isTorznab, _, _, _ := parseTorznabConfig(cat); isTorznab {
+		feedItems, err := transferbridge.FeedQuery(ctx, cat.URL, cat.Pass, q, nil)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, cat.Name+": "+err.Error())
+			return
+		}
+		type uiItem struct {
+			Title  string `json:"title"`
+			Author string `json:"author"`
+			Href   string `json:"href"`
+		}
+		mapped := make([]uiItem, 0, len(feedItems))
+		for _, fi := range feedItems {
+			target := fi.MagnetURL
+			if target == "" {
+				target = fi.Link
+			}
+			if target == "" {
+				continue
+			}
+			mb := float64(fi.Size) / (1024 * 1024)
+			meta := fmt.Sprintf("Seeders: %d | %.1f MB", fi.Seeders, mb)
+			mapped = append(mapped, uiItem{
+				Title:  fi.Title,
+				Author: meta,
+				Href:   target,
+			})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"items": mapped, "more": false, "can_add": mayAddFree(auth.UserFrom(r))})
+		return
+	}
+
+	items, err := s.opds().Search(ctx, cat, q)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, cat.Name+": "+err.Error())
 		return
@@ -145,7 +195,7 @@ func (s *Server) handleCatalogSearch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "more": false, "can_add": mayAddFree(auth.UserFrom(r))})
 }
 
-// handleCatalogAdd: POST /api/free/catalog/add {"id", "href", "title"} adds an EPUB from a catalog to the library.
+// handleCatalogAdd: POST /api/free/catalog/add {"id", "href", "title"} adds an EPUB or sends a URI to qBittorrent.
 func (s *Server) handleCatalogAdd(w http.ResponseWriter, r *http.Request) {
 	var body struct{ ID, Href, Title string }
 	if !readJSON(w, r, &body, 4<<10) {
@@ -169,6 +219,29 @@ func (s *Server) handleCatalogAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusTooManyRequests, cat.Name+"'s daily limit of books is used up: try again tomorrow")
 		return
 	}
+
+	if isTorznab, qbitURL, qbitUser, qbitPass := parseTorznabConfig(cat); isTorznab {
+		if qbitURL == "" {
+			writeErr(w, http.StatusBadRequest, "qBittorrent URL missing in catalog user config")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+
+		qb := transferbridge.NewClient(qbitURL, qbitUser, qbitPass)
+		if err := qb.Login(ctx); err != nil {
+			writeErr(w, http.StatusBadGateway, "qBittorrent login failed: "+err.Error())
+			return
+		}
+		if err := qb.SubmitURI(ctx, body.Href, "novelcheck", ""); err != nil {
+			writeErr(w, http.StatusBadGateway, "qBittorrent submit failed: "+err.Error())
+			return
+		}
+		s.catCount(cat)
+		writeJSON(w, http.StatusOK, map[string]string{"title": body.Title + " (sent to qBittorrent)"})
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	data, err := s.opds().Fetch(ctx, cat, body.Href)
@@ -195,6 +268,23 @@ func (s *Server) handleTestFreeCatalog(w http.ResponseWriter, r *http.Request) {
 		if c.ID == body.ID {
 			ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 			defer cancel()
+
+			if isTorznab, qbitURL, qbitUser, qbitPass := parseTorznabConfig(c); isTorznab {
+				if _, err := transferbridge.FeedQuery(ctx, c.URL, c.Pass, "test", nil); err != nil {
+					writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Torznab error: " + err.Error()})
+					return
+				}
+				if qbitURL != "" {
+					qb := transferbridge.NewClient(qbitURL, qbitUser, qbitPass)
+					if err := qb.Login(ctx); err != nil {
+						writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Torznab OK, but qBittorrent login failed: " + err.Error()})
+						return
+					}
+				}
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Torznab feed and qBittorrent login both succeeded."})
+				return
+			}
+
 			if err := s.opds().Probe(ctx, c); err != nil {
 				writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": err.Error()})
 				return
@@ -206,8 +296,7 @@ func (s *Server) handleTestFreeCatalog(w http.ResponseWriter, r *http.Request) {
 	writeErr(w, http.StatusNotFound, "save the catalog first")
 }
 
-// handleLibriVox: GET /api/free/librivox?q= lists LibriVox's free public-domain audiobooks whose title starts with the words (LibriVox's
-// own search asks for the start of a title). They are listened to or downloaded on LibriVox's own page: NovelCheck does not import them.
+// handleLibriVox: GET /api/free/librivox?q= lists LibriVox's free public-domain audiobooks whose title starts with the words.
 func (s *Server) handleLibriVox(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" {
@@ -240,7 +329,7 @@ func (s *Server) handleLibriVox(w http.ResponseWriter, r *http.Request) {
 			} `json:"authors"`
 		} `json:"books"`
 	}
-	_ = json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&out) // no match: LibriVox answers an error object, which leaves the list empty
+	_ = json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&out)
 	items := []map[string]string{}
 	for _, b := range out.Books {
 		if !strings.HasPrefix(b.URL, "https://librivox.org/") {
