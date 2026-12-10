@@ -131,7 +131,13 @@ var (
 	tagRE     = regexp.MustCompile(`<[^>]*>`)
 	spaceRE   = regexp.MustCompile(`[ \t\r\f\v\x{00a0}]+`)
 	blankRE   = regexp.MustCompile(`\s*\n\s*`)
+	// Soft hyphens and zero-width characters: invisible on the page, but a local AI counts them as extra tokens (a
+	// passage with soft hyphens in its words is about 1.6 times as long), so parts sized by words overflow its context.
+	invisibleRE = regexp.MustCompile(`[\x{00ad}\x{200b}-\x{200d}\x{2060}\x{feff}]`)
 )
+
+// unescape turns entities into characters and drops the invisible ones.
+func unescape(s string) string { return invisibleRE.ReplaceAllString(html.UnescapeString(s), "") }
 
 // parseSection turns one XHTML file into plain text plus its first heading.
 func parseSection(doc string) Section {
@@ -146,10 +152,10 @@ func parseSection(doc string) Section {
 		}
 	}
 	text := tagRE.ReplaceAllString(blockRE.ReplaceAllString(doc, "\n"), "")
-	s.Text = strings.TrimSpace(blankRE.ReplaceAllString(spaceRE.ReplaceAllString(html.UnescapeString(text), " "), "\n"))
+	s.Text = strings.TrimSpace(blankRE.ReplaceAllString(spaceRE.ReplaceAllString(unescape(text), " "), "\n"))
 	return s
 }
 
 func clean(s string) string {
-	return strings.TrimSpace(spaceRE.ReplaceAllString(html.UnescapeString(s), " "))
+	return strings.TrimSpace(spaceRE.ReplaceAllString(unescape(s), " "))
 }

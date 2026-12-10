@@ -85,3 +85,12 @@ func TestMetaReadsTheFilesOwnTitle(t *testing.T) {
 		t.Fatalf("%q %q %v", title, author, err)
 	}
 }
+
+// Soft hyphens (often written &shy;) and zero-width characters are invisible but swell a local AI's token count, so
+// parts sized by words overflowed its context and lost their instructions.
+func TestInvisibleCharactersDropped(t *testing.T) {
+	s := parseSection("<html><body><h1>One</h1><p>beau&shy;ti\u00adful\u200b day\ufeff, word\u2060joiner</p></body></html>")
+	if s.Text != "One\nbeautiful day, wordjoiner" {
+		t.Fatalf("text = %q", s.Text)
+	}
+}

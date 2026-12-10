@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.89]
+
+### 🔧 Local AI reading books
+- **Book passages fit the local AI again.** Many converted ebooks hide soft hyphens inside words. They are invisible on the page, but a local AI counts them, so a passage came out much longer than NovelCheck planned. Ollama then cut it down by dropping the start, where the instructions are, and the AI answered without them ("fails often", "token repeat limit reached"). NovelCheck now removes soft hyphens and zero-width characters when it reads a book. This affects the smart library (recaps and themes) and Deep Scan. {admin}
+
 ## [2.1.88]
 
 ### 🧭 A tidier menu

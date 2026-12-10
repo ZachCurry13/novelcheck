@@ -3,7 +3,6 @@ package epub
 import (
 	"archive/zip"
 	"fmt"
-	"html"
 	"regexp"
 	"strings"
 )
@@ -122,7 +121,7 @@ func navEntries(doc string) []tocEntry {
 
 // tidy is an entry's plain text, without a "Book 1:" in front.
 func tidy(s string) string {
-	s = html.UnescapeString(anyTag.ReplaceAllString(s, " "))
+	s = unescape(anyTag.ReplaceAllString(s, " "))
 	s = strings.TrimSpace(spaces.ReplaceAllString(s, " "))
 	return strings.TrimSpace(leading.ReplaceAllString(s, ""))
 }
