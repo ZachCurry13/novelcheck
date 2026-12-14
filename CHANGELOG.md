@@ -8,6 +8,7 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🔧 Local AI reading books
 - **Book passages fit the local AI again.** Many converted ebooks hide soft hyphens inside words. They are invisible on the page, but a local AI counts them, so a passage came out much longer than NovelCheck planned. Ollama then cut it down by dropping the start, where the instructions are, and the AI answered without them ("fails often", "token repeat limit reached"). NovelCheck now removes soft hyphens and zero-width characters when it reads a book. This affects the smart library (recaps and themes) and Deep Scan. {admin}
+- **The smart library gives up on a book that keeps failing.** When the AI answered badly for the same book three times in a row, NovelCheck tried that one book again every five minutes, forever, and every book behind it waited. Now it notes the book as one it couldn't read and moves on to the next. An AI that is switched off, out of reach or busy never counts: the book waits for it. {admin}
 
 ## [2.1.88]
 

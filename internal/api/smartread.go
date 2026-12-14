@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +34,7 @@ func smartStatus(title string, done, of int, waiting string) {
 
 // SmartReadLoop runs the background reading.
 func (s *Server) SmartReadLoop(ctx context.Context) {
+	var bad stuck
 	for {
 		wait := time.Minute
 		if s.Store.SettingBool(store.KeySmartRead) && s.Deep != nil {
@@ -48,10 +48,10 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 			default:
 				if id, ok := s.Store.NextToRead(); ok {
 					if err := s.smartReadBook(ctx, id, ais); err != nil {
-						log.Printf("smart library: book %d: %v", id, err)
-						wait = 5 * time.Minute // most often the AI's computer is off: try again later
+						wait = s.smartFailed(id, err, &bad)
 						smartStatus("", 0, 0, "the AI to answer")
 					} else {
+						bad = stuck{}
 						wait = time.Second
 					}
 				} else {

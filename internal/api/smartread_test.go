@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/db"
 	"github.com/zachcurry13/novelcheck/internal/deepread"
 	"github.com/zachcurry13/novelcheck/internal/facts"
+	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -111,5 +113,53 @@ func TestSmartReadOnce(t *testing.T) {
 	}
 	if got := st.SearchParts([]string{"door", "tree"}, 10); len(got) != 1 || got[0] != id {
 		t.Fatalf("search: %v", got)
+	}
+}
+
+// A book the AI keeps answering badly is left after three tries, so the smart library moves on to the next one; an AI
+// that is switched off never makes a book give up.
+func TestSmartGivesUpOnABadBook(t *testing.T) {
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	st := store.New(d)
+	cal, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	bad, _ := st.UpsertBook("Loops", "A. Writer", "", "")
+	next, _ := st.UpsertBook("Fine", "B. Writer", "", "")
+	_ = st.AddCopy(cal, bad, "/x/loops.epub", "epub", "1")
+	_ = st.AddCopy(cal, next, "/x/fine.epub", "epub", "1")
+	s := &Server{Store: st}
+	first, _ := st.NextToRead()
+	other := bad
+	if first == bad {
+		other = next
+	}
+	var k stuck
+	off := errors.New("Post: dial tcp: connection refused") // not an AskError: the AI could not be reached
+	for i := 0; i < 5; i++ {
+		s.smartFailed(first, off, &k)
+	}
+	if again, _ := st.NextToRead(); again != first {
+		t.Fatal("a switched-off AI must not make a book give up")
+	}
+	answered := func() error {
+		_, err := llm.Ask(context.Background(), st, []store.AIConfig{{Name: "x", BaseURL: "http://127.0.0.1:1/v1", Models: []string{"m"}}}, 0, "s", "u", nil)
+		return err
+	}
+	if ae := new(llm.AskError); !errors.As(answered(), &ae) || ae.Reached {
+		t.Fatal("an unreachable AI is not a bad answer")
+	}
+	badAnswer := &llm.AskError{Reached: true}
+	for i := 0; i < 2; i++ {
+		s.smartFailed(first, badAnswer, &k)
+	}
+	if again, _ := st.NextToRead(); again != first {
+		t.Fatal("two bad answers are not enough to give up")
+	}
+	s.smartFailed(first, badAnswer, &k)
+	if again, ok := st.NextToRead(); !ok || again != other {
+		t.Fatalf("after three bad answers the next book is read: got %d, want %d", again, other)
 	}
 }
