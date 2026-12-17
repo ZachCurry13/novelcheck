@@ -14,17 +14,24 @@ func (s *Server) handleKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAddKey(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Name string }
+	var body struct {
+		Name        string
+		Diagnostics bool
+	}
 	if !readJSON(w, r, &body, 1<<10) {
 		return
 	}
+	if body.Diagnostics && auth.UserFrom(r).Role != "admin" {
+		writeErr(w, http.StatusForbidden, "only an admin can make a key that reads the server's errors")
+		return
+	}
 	key := auth.KeyPrefix + auth.RandomToken(32)
-	k, err := s.Store.AddAPIKey(auth.UserFrom(r).ID, body.Name, auth.DigestKey(key))
+	k, err := s.Store.AddAPIKey(auth.UserFrom(r).ID, body.Name, auth.DigestKey(key), body.Diagnostics)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": k.ID, "name": k.Name, "key": key})
+	writeJSON(w, http.StatusOK, map[string]any{"id": k.ID, "name": k.Name, "key": key, "diagnostics": k.Diag})
 }
 
 func (s *Server) handleDeleteKey(w http.ResponseWriter, r *http.Request) {

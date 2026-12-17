@@ -12,18 +12,19 @@ type APIKey struct {
 	Name     string `db:"name" json:"name"`
 	Created  int64  `db:"created_at" json:"created_at"`
 	LastUsed int64  `db:"last_used" json:"last_used"`
+	Diag     bool   `db:"diagnostics" json:"diagnostics"`
 }
 
 const maxAPIKeys = 10
 
 func (s *Store) APIKeys(userID int64) []APIKey {
 	out := []APIKey{}
-	_ = s.DB.Select(&out, `SELECT id, name, created_at, last_used FROM api_keys WHERE user_id = ? ORDER BY id`, userID)
+	_ = s.DB.Select(&out, `SELECT id, name, created_at, last_used, diagnostics FROM api_keys WHERE user_id = ? ORDER BY id`, userID)
 	return out
 }
 
 // AddAPIKey keeps the digest of a new key (the caller made the key and shows it once).
-func (s *Store) AddAPIKey(userID int64, name, digest string) (APIKey, error) {
+func (s *Store) AddAPIKey(userID int64, name, digest string, diag bool) (APIKey, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 60 {
 		return APIKey{}, errors.New("a key needs a name of 1 to 60 characters, like \"home dashboard\"")
@@ -32,12 +33,12 @@ func (s *Store) AddAPIKey(userID int64, name, digest string) (APIKey, error) {
 		return APIKey{}, errors.New("that is the most keys one person can have (10)")
 	}
 	now := time.Now().Unix()
-	res, err := s.DB.Exec(`INSERT INTO api_keys (user_id, name, digest, created_at) VALUES (?, ?, ?, ?)`, userID, name, digest, now)
+	res, err := s.DB.Exec(`INSERT INTO api_keys (user_id, name, digest, created_at, diagnostics) VALUES (?, ?, ?, ?, ?)`, userID, name, digest, now, diag)
 	if err != nil {
 		return APIKey{}, err
 	}
 	id, _ := res.LastInsertId()
-	return APIKey{ID: id, Name: name, Created: now}, nil
+	return APIKey{ID: id, Name: name, Created: now, Diag: diag}, nil
 }
 
 func (s *Store) DeleteAPIKey(userID, id int64) bool {
@@ -46,12 +47,13 @@ func (s *Store) DeleteAPIKey(userID, id int64) bool {
 	return err == nil && n > 0
 }
 
-// UserByAPIKey is the person a key (by its digest) belongs to, and notes that it was used.
-func (s *Store) UserByAPIKey(digest string) (*User, error) {
+// UserByAPIKey is the person a key (by its digest) belongs to, whether it may read diagnostics, and notes that it was used.
+func (s *Store) UserByAPIKey(digest string) (u *User, diag bool, err error) {
 	var id, uid int64
-	if err := s.DB.QueryRow(`SELECT id, user_id FROM api_keys WHERE digest = ?`, digest).Scan(&id, &uid); err != nil {
-		return nil, err
+	if err = s.DB.QueryRow(`SELECT id, user_id, diagnostics FROM api_keys WHERE digest = ?`, digest).Scan(&id, &uid, &diag); err != nil {
+		return nil, false, err
 	}
 	_, _ = s.DB.Exec(`UPDATE api_keys SET last_used = ? WHERE id = ?`, time.Now().Unix(), id)
-	return s.UserByID(uid)
+	u, err = s.UserByID(uid)
+	return u, diag && u != nil && u.Role == "admin", err
 }

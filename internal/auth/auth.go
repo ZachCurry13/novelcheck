@@ -226,11 +226,19 @@ const KeyPrefix = "ncak_"
 // DigestKey is what is kept of a key.
 func DigestKey(key string) string { return hashToken(key) }
 
+// diagnosticPaths are the only admin pages a diagnostics key can read: what is failing, never anything that changes.
+var diagnosticPaths = map[string]bool{"/api/admin/server-errors": true, "/api/admin/diagnostics": true, "/api/admin/health": true}
+
 // keyUser is the person a read-only key ("Authorization: Bearer ncak_...") stands for. A key reads and never changes
-// anything, and never reaches the admin pages, even for an admin's own key.
+// anything, and never reaches the admin pages, even for an admin's own key, except that a diagnostics key (an admin's
+// only) reads diagnosticPaths.
 func (m *Manager) keyUser(r *http.Request) *store.User {
 	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !strings.HasPrefix(key, KeyPrefix) || (r.Method != http.MethodGet && r.Method != http.MethodHead) || strings.HasPrefix(r.URL.Path, "/api/admin") {
+	if !strings.HasPrefix(key, KeyPrefix) || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		return nil
+	}
+	admin := strings.HasPrefix(r.URL.Path, "/api/admin")
+	if admin && !diagnosticPaths[r.URL.Path] {
 		return nil
 	}
 	for _, p := range []string{"/api/me/kosync", "/api/me/keys", "/api/auth"} { // what could be used to act as the person
@@ -238,8 +246,8 @@ func (m *Manager) keyUser(r *http.Request) *store.User {
 			return nil
 		}
 	}
-	u, err := m.Store.UserByAPIKey(hashToken(key))
-	if err != nil {
+	u, diag, err := m.Store.UserByAPIKey(hashToken(key))
+	if err != nil || (admin && !diag) {
 		return nil
 	}
 	return u

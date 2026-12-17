@@ -44,3 +44,36 @@ func TestReadOnlyKey(t *testing.T) {
 		t.Errorf("a deleted key: %d", c)
 	}
 }
+
+// A diagnostics key (an admin's only) also reads the server's errors and health, and nothing else under admin.
+func TestDiagnosticsKey(t *testing.T) {
+	srv, _ := setupWith(t, nil)
+	admin := login(t, srv, "admin", "adminpass1")
+	_, plain := admin.do("POST", "/api/me/keys", map[string]any{"name": "plain"}, true)
+	_, diag := admin.do("POST", "/api/me/keys", map[string]any{"name": "logs", "diagnostics": true}, true)
+	try := func(key, method, path string) int {
+		req, _ := http.NewRequest(method, srv.URL+path, nil)
+		req.Header.Set("Authorization", "Bearer "+key)
+		req.Header.Set("X-NovelCheck", "1")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	pk, dk := plain["key"].(string), diag["key"].(string)
+	for _, p := range []string{"/api/admin/server-errors", "/api/admin/diagnostics", "/api/admin/health"} {
+		if c := try(dk, "GET", p); c != 200 {
+			t.Errorf("diagnostics key %s: %d", p, c)
+		}
+		if c := try(pk, "GET", p); c != 401 {
+			t.Errorf("plain key %s: %d, want 401", p, c)
+		}
+	}
+	for _, c := range []struct{ m, p string }{{"DELETE", "/api/admin/server-errors"}, {"GET", "/api/admin/jobs"}, {"GET", "/api/admin/users"}, {"GET", "/api/me/keys"}} {
+		if got := try(dk, c.m, c.p); got != 401 {
+			t.Errorf("%s %s with a diagnostics key: %d, want 401", c.m, c.p, got)
+		}
+	}
+}

@@ -77,7 +77,7 @@ export async function renderSettings(view, state) {
     } else {
       renderHardcover($("#hardcover-card", view));
       renderReadwise($("#readwise-card", view));
-      renderKeys($("#keys-card", view));
+      renderKeys($("#keys-card", view), state);
       renderLibbyCard($("#libby-card", view));
       if (u.role !== "friend") renderABSCard($("#abs-card", view)); // the family's audiobook server
     }

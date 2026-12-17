@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.90]
+
+### 🛠 Fixing problems without copy and paste
+- **A key that can read the server's errors.** In Settings → Connections, an admin can tick "Can also read the server's errors and health" when making a read-only key. That key can read the recent errors, the health check and the diagnostics text, so a helper or script can find out what is failing without you pasting logs. It still changes and deletes nothing, can't open any other admin page, and existing keys are unchanged. Revoke it by deleting it. {admin}
+
 ## [2.1.89]
 
 ### 🔧 Local AI reading books
