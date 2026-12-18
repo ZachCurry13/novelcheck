@@ -58,3 +58,12 @@ func TestMeasure(t *testing.T) {
 		t.Fatalf("words %d easy %.1f hard %.1f", w, easy, hard)
 	}
 }
+
+// A small model may list people as plain names; that is read, not thrown away as an error.
+func TestParsePeopleAsPlainNames(t *testing.T) {
+	passage := "Mira walked with Orin through the wood."
+	p, err := Parse(`{"recap": "Mira and Orin walk.", "people": ["Mira", {"name": "Orin", "who": "the keeper"}], "heavy": []}`, passage)
+	if err != nil || len(p.People) != 2 || p.People[0].Name != "Mira" || p.People[1].Who != "the keeper" {
+		t.Fatalf("%+v %v", p, err)
+	}
+}

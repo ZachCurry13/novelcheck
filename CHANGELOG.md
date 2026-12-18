@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.91]
+
+### 🔧 Fewer errors from the local AI
+- **A plain list of names is accepted.** Smaller local models sometimes list the people in a passage as plain names instead of names with a short description, and every such answer was thrown away as an error (the "same error" alerts for the smart library on two different books). Now the names are kept. {admin}
+
 ## [2.1.90]
 
 ### 🛠 Fixing problems without copy and paste

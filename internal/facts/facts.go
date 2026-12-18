@@ -22,6 +22,17 @@ type Person struct {
 	Who  string `json:"who"`
 }
 
+// UnmarshalJSON also takes a bare name ("Mira"), which small models often give instead of {"name", "who"}.
+func (p *Person) UnmarshalJSON(b []byte) error {
+	var name string
+	if json.Unmarshal(b, &name) == nil {
+		*p = Person{Name: name}
+		return nil
+	}
+	type plain Person
+	return json.Unmarshal(b, (*plain)(p))
+}
+
 // Part is what the AI found reading one part (its themes are read separately, see themes.go).
 type Part struct {
 	Recap  string   `json:"recap"`
