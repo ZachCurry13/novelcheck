@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.95]
+
+### 🤖 Set up a Gemini skill in one paste
+- **Copy as a skill request.** The Agent connection card has a new button that copies one message you paste into a Gemini chat: it asks Gemini to create a "NovelCheck helper" skill from the prompt, which Gemini saves on its Skills page. Whether a Gemini skill can make the web requests the helper needs, with the key, has not been tried; if it can't, Gemini says so. {admin}
+
 ## [2.1.94]
 
 ### 🔌 A connector for AI apps that can't make web requests

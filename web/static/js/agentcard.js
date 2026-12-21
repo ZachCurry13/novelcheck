@@ -11,6 +11,11 @@ Send the key on every call as the header "Authorization: Bearer ${key}", and nev
 First read ${location.origin}/api/agent/guide (with that header) and follow it exactly: it tells you how to check a book and what to tell me.
 Then, when I send a photo of a book cover or a title, check it with the app as the guide says, and tell me the result.`;
 
+// For an AI app that makes skills from a chat request (Gemini's Skills): one message that asks it to create the skill.
+const skillRequest = (prompt) => `Create a skill called "NovelCheck helper". Use everything below the line as its instructions. It should run when I send a photo of a book cover, a book title, or ask you to deep scan books. If you can't make web requests with the key, say so and tell me what you can't do; never guess a rating.
+---
+${prompt}`;
+
 export function renderAgentCard(host) {
   let prompt = "", link = "";
   const draw = () => {
@@ -19,13 +24,15 @@ export function renderAgentCard(host) {
       ${prompt ? `<div class="rounded-lg bg-slate-800 p-3 text-sm space-y-2"><p>Copy this now. The key is not shown again.</p>
         <pre class="whitespace-pre-wrap break-all font-mono text-xs select-all">${esc(prompt)}</pre>
         <button type="button" data-copy="prompt" class="btn-secondary px-3 py-1 text-sm">Copy the prompt</button>
+        <button type="button" data-copy="skill" class="btn-secondary px-3 py-1 text-sm">Copy as a skill request (Gemini)</button>
         <p class="pt-2">Or, for an AI app that can't make web requests but can add a connector, use this connector address (it contains the key, so keep it private):</p>
         <p class="break-all font-mono text-xs select-all">${esc(link)}</p>
         <button type="button" data-copy="link" class="btn-secondary px-3 py-1 text-sm">Copy the connector address</button></div>` : ""}
       <details class="text-sm text-slate-400"><summary class="cursor-pointer">How to set it up in an AI app</summary>
         <ol class="mt-2 list-decimal space-y-1 pl-5">
           <li>Make the key and copy the prompt above. The key is shown once.</li>
-          <li>Paste the prompt into the AI app's standing instructions, so you don't paste it every time: a Project's instructions in Claude or ChatGPT, a custom GPT's instructions, or a Gem in Gemini. In a Claude skill, make the prompt the skill's text. Or paste it at the start of a chat.</li>
+          <li>In Gemini, use "Copy as a skill request" and paste it into a chat: Gemini creates the skill and saves it on its Skills page, and you use it by typing / and its name. Whether a skill can reach the web with the key is not confirmed.</li>
+          <li>Or paste the prompt into the AI app's standing instructions, so you don't paste it every time: a Project's instructions in Claude or ChatGPT, a custom GPT's instructions, or a Gem in Gemini. In a Claude skill, make the prompt the skill's text. Or paste it at the start of a chat.</li>
           <li>Send the app a photo of a book cover, or type a title. It reads the guide from NovelCheck, rates the book and tells you the result here. The book is saved in Check a book under Looked up.</li>
           <li>If the app says it can't reach the web, use the connector address instead: in the app's settings add a custom connector (an MCP server) and paste the address, with no sign-in. Claude: Settings, Connectors, Add custom connector. ChatGPT: Settings, Apps or Connectors, add a custom one (it may need developer mode or a paid plan). Gemini: the web version's connected apps, add a custom app. Each app differs and may change, and a Gem may not be able to use it.</li>
           <li>Each person makes their own key, so their limits apply. Delete a key below under Read-only keys to stop an app using it.</li>
@@ -39,7 +46,7 @@ export function renderAgentCard(host) {
       const r = await attempt(() => post("/api/me/keys", { name: "agent helper", agent: true, days: +host.querySelector("[data-days]").value }));
       if (r) { prompt = promptFor(r.key); link = `${location.origin}/mcp/${r.key}`; draw(); document.dispatchEvent(new Event("keys-changed")); }
     } else if (e.target.closest("[data-copy]")) {
-      try { await navigator.clipboard.writeText(e.target.closest("[data-copy]").dataset.copy === "link" ? link : prompt); e.target.textContent = "Copied"; } catch { /* select-all on the text is the fallback */ }
+      try { await navigator.clipboard.writeText(e.target.closest("[data-copy]").dataset.copy === "link" ? link : e.target.closest("[data-copy]").dataset.copy === "skill" ? skillRequest(prompt) : prompt); e.target.textContent = "Copied"; } catch { /* select-all on the text is the fallback */ }
     }
   };
 }
