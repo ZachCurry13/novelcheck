@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.101]
+
+### 🤖 A Deep Scan by an AI app takes fewer steps
+- **Bigger parts.** An AI app now reads a book in parts of about 16,000 words instead of 8,000, so a novel takes about 5 to 7 steps instead of 13. Gemini stops after about ten tool calls in one turn, so more books should finish in one go. How well the bigger parts judge a book is not measured yet. A scan an AI app already started under the old size starts again from the first part. Your server's own AI is not affected. {admin}
+- **Finished books are skipped.** When you ask an AI app to deep scan several books ("my top 5 on my nightstand"), it now leaves out the ones already deep scanned and tells you, unless you name a book or ask for it again. {admin}
+
 ## [2.1.100]
 
 ### 🤖 A rating by an AI app says which one

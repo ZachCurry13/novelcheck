@@ -40,7 +40,8 @@ type agentPending struct {
 // ErrAgentAnswer is an answer that can't be used; the helper may fix it and send it again.
 var ErrAgentAnswer = errors.New("answer can't be used")
 
-// agentParts splits the book for a helper: bigger parts than a local model takes, as for any cloud AI.
+// agentParts splits the book for a helper: much bigger parts than a local model takes. Progress saved under another part
+// size no longer matches (agentSaved compares labels), so that scan starts again from the first part.
 func (r *Runner) agentParts(bookID int64) ([]Part, string, error) {
 	path, ok := r.EPUBFor(bookID)
 	if !ok {
@@ -50,7 +51,7 @@ func (r *Runner) agentParts(bookID int64) ([]Part, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return Split(sections, CloudWordsPerPart), path, nil
+	return Split(sections, AgentWordsPerPart), path, nil
 }
 
 // AgentNext starts a Deep Scan for the helper, or goes on with the one it has, and says what to do next. Anyone who may
