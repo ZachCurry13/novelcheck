@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.97]
+
+### 🤖 Guided setup for the Agent connection
+- **Steps for your AI app.** The Agent connection card now walks through three steps: make a connector address, pick Gemini, Claude, ChatGPT or Another one for that app's steps, then use it. For Gemini there is a short skill message to paste that has no key in it and only tells Gemini to use the NovelCheck connector (the address holds the key). The older paste-in prompt, the ChatGPT custom GPT buttons and the copy-and-paste page moved under "Extra". The steps come from each app's help pages and were not all tried; the same setup works for the RecipeBank app's Gemini connection. {admin}
+
 ## [2.1.96]
 
 ### 🤖 More ways to use an AI app, including copy and paste
