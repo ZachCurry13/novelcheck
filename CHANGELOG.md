@@ -8,7 +8,7 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🤖 A Deep Scan by an AI app takes fewer steps
 - **Bigger parts.** An AI app now reads a book in parts of about 16,000 words instead of 8,000, so a novel takes about 5 to 7 steps instead of 13. Gemini stops after about ten tool calls in one turn, so more books should finish in one go. How well the bigger parts judge a book is not measured yet. A scan an AI app already started under the old size starts again from the first part. Your server's own AI is not affected. {admin}
-- **Finished books are skipped.** When you ask an AI app to deep scan several books ("my top 5 on my nightstand"), it now leaves out the ones already deep scanned and tells you, unless you name a book or ask for it again. {admin}
+- **Finished books are skipped, unless they are worth redoing.** When you ask an AI app to deep scan several books ("my top 5 on my nightstand"), it leaves out the ones already deep scanned and tells you. It scans again one that a small local AI read (14 billion parameters or fewer, judged by the size in the model's name) or that was not a sure result, and replaces the old result. The scan follows the same Deep Scan rules as before. {admin}
 
 ## [2.1.100]
 

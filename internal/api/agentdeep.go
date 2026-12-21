@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/zachcurry13/novelcheck/internal/auth"
@@ -53,8 +55,10 @@ func (s *Server) agentFind(u *store.User, query, list string, limit int) agentOu
 			break
 		}
 		_, epub := s.Deep.EPUBFor(b.ID)
+		scanned := strings.HasPrefix(b.AnalysisModel, store.DeepModelPrefix)
 		out = append(out, map[string]any{"book_id": b.ID, "title": b.Title, "author": b.Author, "spice_level": b.SpiceLevel,
-			"deep_scanned": strings.HasPrefix(b.AnalysisModel, store.DeepModelPrefix), "can_deep_scan": epub})
+			"deep_scanned": scanned, "scanned_by": strings.TrimPrefix(b.AnalysisModel, store.DeepModelPrefix), "confidence": b.Confidence,
+			"recheck_suggested": scanned && recheckSuggested(b.AnalysisModel, b.Confidence), "can_deep_scan": epub})
 	}
 	return agentOut{http.StatusOK, map[string]any{"books": out}}
 }
@@ -109,4 +113,21 @@ func (s *Server) handleAgentDeepAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	out := s.agentDeepAnswer(auth.UserFrom(r), body.BookID, body.Stage, body.Answer, body.App)
 	writeJSON(w, out.Status, out.Body)
+}
+
+var modelSize = regexp.MustCompile(`(?i)(?:^|[:\-_ ])(\d+(?:\.\d+)?)b(?:$|[^a-z])`)
+
+// recheckSuggested says a Deep Scan is worth doing again: the AI wasn't sure of it, or a small local model (14B parameters
+// or fewer, by the size in its name) read it. A scan by an AI app or a bigger model is left alone.
+// shortcut: the size comes from the model's name ("qwen2.5:7b"); a name without one counts as big enough.
+func recheckSuggested(model, confidence string) bool {
+	if confidence == "low" || confidence == "medium" {
+		return true
+	}
+	m := modelSize.FindStringSubmatch(strings.TrimPrefix(model, store.DeepModelPrefix))
+	if m == nil {
+		return false
+	}
+	n, _ := strconv.ParseFloat(m[1], 64)
+	return n > 0 && n <= 14
 }
