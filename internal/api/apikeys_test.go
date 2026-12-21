@@ -114,6 +114,15 @@ func TestAgentKey(t *testing.T) {
 			t.Errorf("guide: %d", c)
 		}
 	}
+	if c, _ := send(pk, "POST", "/api/agent/deep/next", `{"book_id":1}`); c != 401 {
+		t.Errorf("plain key starting a deep scan: %d, want 401", c)
+	}
+	if c, _ := send(ak, "POST", "/api/agent/deep/next", `{"book_id":1}`); c == 401 {
+		t.Errorf("agent key starting a deep scan was refused as signed out")
+	}
+	if c, out := send(ak, "GET", "/api/agent/books?q=nothing-here", ""); c != 200 || out["books"] == nil {
+		t.Errorf("finding books: %d %v", c, out)
+	}
 	c, out := send(ak, "POST", "/api/agent/check", `{"title":"Fresh Book","author":"A. Writer"}`)
 	id, _ := out["book_id"].(float64)
 	if c != 200 || out["rated"] != false || id == 0 || !strings.Contains(out["rules"].(string), "spice") {

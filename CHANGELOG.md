@@ -8,6 +8,7 @@ becomes the release notes for that version and is shown in the app under
 
 ### 🔌 A connector for AI apps that can't make web requests
 - **Connector address for the Agent connection.** Some AI apps (Gemini, ChatGPT, Claude's chat) can't make a web request with a key but can add a custom connector. The Agent card now also shows a connector address (it contains the key, so keep it private) with the same two steps as tools: look up a book, then send the rating the app made itself. The result is saved under Looked up exactly as before, and the rules are read from your server each time. The address is kept out of the server's request log. It works only in an app that supports custom connectors; each app's steps are in the card and were not tried. {admin}
+- **Deep Scan by your AI app.** Tell the helper "deep scan the books I'm reading", "deep scan the next five on my nightstand" or "deep scan <title>". It finds the book in NovelCheck, then reads it one part at a time with the same Deep Scan instructions and the same second looks your server's AI gets (in bigger parts, as for any cloud AI), and sends its answers back. NovelCheck checks each answer, keeps the progress so a stopped scan goes on where it left off, and saves the result like any Deep Scan (shown as read by the agent). A big raise still waits for a parent's review. Your server's own AI does none of the reading. Only a parent can start one; the book's text goes to the AI app, so it only happens when you ask for it. {admin}
 
 ## [2.1.93]
 

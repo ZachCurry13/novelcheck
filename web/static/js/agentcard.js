@@ -15,7 +15,7 @@ export function renderAgentCard(host) {
   let prompt = "", link = "";
   const draw = () => {
     host.innerHTML = `<h2 class="text-lg font-semibold">Agent connection</h2>
-      <p class="text-sm text-slate-400">Let an AI app (Claude, Gemini, ChatGPT) check books for you. It reads the cover or title, rates the book itself with the same rules as Check a book (your server's AI does no work), shows you the answer and saves it here. Make a key, then paste the prompt into the AI app. The key acts as you, can only look up books, send ratings and read, and can be deleted below under Read-only keys. It works only in an AI app that can make web requests.</p>
+      <p class="text-sm text-slate-400">Let an AI app (Claude, Gemini, ChatGPT) check books for you. It reads the cover or title, rates the book itself with the same rules as Check a book (your server's AI does no work), shows you the answer and saves it here. You can also ask it to deep scan a book in your library ("deep scan the books I'm reading"): it reads the book itself and sends the result back, and your server's AI does none of the work. That sends the book's text to the AI app, so only ask when you want it. Make a key, then paste the prompt into the AI app. The key acts as you, can only look up books, send ratings and read, and can be deleted below under Read-only keys. It works only in an AI app that can make web requests.</p>
       ${prompt ? `<div class="rounded-lg bg-slate-800 p-3 text-sm space-y-2"><p>Copy this now. The key is not shown again.</p>
         <pre class="whitespace-pre-wrap break-all font-mono text-xs select-all">${esc(prompt)}</pre>
         <button type="button" data-copy="prompt" class="btn-secondary px-3 py-1 text-sm">Copy the prompt</button>

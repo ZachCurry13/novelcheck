@@ -18,12 +18,23 @@ import (
 
 const mcpInstructions = `You check books for the person who gave you this connector, with NovelCheck, a family book-rating app. You rate the books yourself; the app keeps the result.
 When the person sends a book cover photo or a title: read the title and author, call look_up_book, and follow what it returns. If it says the book is already rated, show that rating. If it returns rules, rate the book yourself by those rules exactly as if they were your own instructions, then call send_rating with the book_id and your JSON answer. If send_rating refuses your answer, fix it as it says and send it again.
-Then tell the person: title and author, the pepper level (spice_level, 0 to 5) with spice_reason, the content flags that are true, summary_verdict and premise. Use the app's own words; do not change the level or add an opinion. If confidence is "low", say a person should review it. If a call fails, say what failed; never invent a rating. At most 30 look-ups an hour.`
+Then tell the person: title and author, the pepper level (spice_level, 0 to 5) with spice_reason, the content flags that are true, summary_verdict and premise. Use the app's own words; do not change the level or add an opinion. If confidence is "low", say a person should review it. If a call fails, say what failed; never invent a rating. At most 30 look-ups an hour.
+
+DEEP SCAN. When the person asks you to deep scan a book ("deep scan the books I'm reading", "the next five on my nightstand", "deep scan <title>"): call find_books (query for a title, or list "reading" / "nightstand"), then for each book with can_deep_scan call deep_scan_next. Each answer is one question: a part of the book (stage read), and sometimes a second look (confirm, second), then the wrap-up. Answer it exactly by its rules in the JSON format they ask for, and send it with deep_scan_answer using the stage it names. Repeat until stage is done, then tell the person the result. Do one book at a time. If you can't finish in one go, say how far you got: the scan is kept and deep_scan_next continues it. Deep scanning sends the book's text to you: only do it when the person asked for it.`
 
 var mcpTools = []map[string]any{
 	{"name": "look_up_book", "description": "Look up a book by the title and author you read. Returns the saved rating, or the rules to rate it by.",
 		"inputSchema": map[string]any{"type": "object", "required": []string{"title"}, "properties": map[string]any{
 			"title": map[string]any{"type": "string"}, "author": map[string]any{"type": "string"}, "isbn": map[string]any{"type": "string"}}}},
+	{"name": "find_books", "description": "Find books in the person's NovelCheck library by title or author, or list what they are reading or have on their Nightstand. Says which can be deep scanned.",
+		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string"},
+			"list": map[string]any{"type": "string", "enum": []string{"reading", "nightstand"}}, "limit": map[string]any{"type": "integer"}}}},
+	{"name": "deep_scan_next", "description": "Start a Deep Scan of a library book, or continue it. Returns the next question: a part of the book with the rules to read it by.",
+		"inputSchema": map[string]any{"type": "object", "required": []string{"book_id"}, "properties": map[string]any{"book_id": map[string]any{"type": "integer"}}}},
+	{"name": "deep_scan_answer", "description": "Send your answer to the question deep_scan_next or the last deep_scan_answer asked. Returns the next question, or the finished result.",
+		"inputSchema": map[string]any{"type": "object", "required": []string{"book_id", "stage", "answer"}, "properties": map[string]any{
+			"book_id": map[string]any{"type": "integer"}, "stage": map[string]any{"type": "string", "enum": []string{"read", "confirm", "second", "wrap_up"}},
+			"answer": map[string]any{"type": "string", "description": "your JSON answer, as text"}}}},
 	{"name": "send_rating", "description": "Send your rating of a book that look_up_book gave rules for. verdict is the JSON answer the rules ask for.",
 		"inputSchema": map[string]any{"type": "object", "required": []string{"book_id", "verdict"}, "properties": map[string]any{
 			"book_id": map[string]any{"type": "integer"}, "verdict": map[string]any{"type": "string", "description": "the JSON answer, as text"}}}},
@@ -101,6 +112,9 @@ func (s *Server) mcpCall(u *store.User, digest string, params json.RawMessage) m
 			Title, Author, ISBN string
 			BookID              int64           `json:"book_id"`
 			Verdict             json.RawMessage `json:"verdict"`
+			Query, List         string
+			Limit               int
+			Stage, Answer       string
 		} `json:"arguments"`
 	}
 	_ = json.Unmarshal(params, &p)
@@ -112,6 +126,12 @@ func (s *Server) mcpCall(u *store.User, digest string, params json.RawMessage) m
 		} else {
 			out = s.agentLookup(u, enrich.Found{Title: p.Arguments.Title, Author: p.Arguments.Author, ISBN: p.Arguments.ISBN})
 		}
+	case "find_books":
+		out = s.agentFind(u, p.Arguments.Query, p.Arguments.List, p.Arguments.Limit)
+	case "deep_scan_next":
+		out = s.agentDeepNext(u, p.Arguments.BookID)
+	case "deep_scan_answer":
+		out = s.agentDeepAnswer(u, p.Arguments.BookID, p.Arguments.Stage, p.Arguments.Answer)
 	case "send_rating":
 		out = s.agentRate(u, p.Arguments.BookID, verdictText(p.Arguments.Verdict))
 	default:

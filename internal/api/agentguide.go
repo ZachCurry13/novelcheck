@@ -29,6 +29,19 @@ app's own rules, show the result here in the chat, and send it to the app so it 
    A 409 means the book got a rating meanwhile: look it up again with step 1 and use that.
    The app keeps the book under Looked up in Check a book on its own.
 
+## Deep scan: reading a whole book (only when your person asks for it)
+Deep scanning sends the book's text to you, so only do it when your person asked ("deep scan the books I'm reading",
+"the next five on my nightstand", "deep scan <title>"). Do one book at a time.
+1. Find the books: GET /api/agent/books?q=TITLE, or ?list=reading or ?list=nightstand. Use the ones with can_deep_scan.
+2. Start or continue a book: POST /api/agent/deep/next with {"book_id": ID}. The answer is one question: "stage" says what
+   it is, "rules" are the instructions to follow as if they were your own, "question" is the passage and what to answer.
+3. Answer it: POST /api/agent/deep/answer with {"book_id": ID, "stage": the stage you were given, "answer": your JSON
+   answer as text}. The reply is the next question. Stages are read (a part of the book), then sometimes confirm and
+   second (a second look at a part that may be spicy), and at the end wrap_up. Keep answering until the stage is "done".
+4. A 422 says what is wrong with your answer: send it again, fixed. A 409 says why the scan can't go on: tell your person.
+5. If you cannot finish, say how far you got. The scan is kept, and /api/agent/deep/next goes on from there.
+When it is done, tell your person the level, reason and summary. If "held" is true, a parent must review it in the app.
+
 ## Telling your person
 - Say the title and author, then the pepper level (spice_level, 0 to 5) with spice_reason, then the content flags that
   are true, and summary_verdict and premise. Use the app's own words; do not change the level or add an opinion.
@@ -36,7 +49,7 @@ app's own rules, show the result here in the chat, and send it to the app so it 
 - If a call fails, say what failed. Never invent a rating.
 
 ## Limits
-- You may only look up books, send ratings, and read. You cannot change anything else in the app.
+- You may only look up books, send ratings, read the library, and read books for a Deep Scan your person asked for. You cannot change anything else in the app.
 - You may look up at most 30 books an hour. On 429, wait and tell your person; do not retry in a loop.
 - Do not store or repeat the key anywhere.
 `

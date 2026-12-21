@@ -196,7 +196,7 @@ func (s *Store) FinishDeepRead(id int64, status, notes, errMsg string, newLevel 
 
 // ResumeDeepReads puts scans interrupted by a restart back in the queue.
 func (s *Store) ResumeDeepReads() {
-	_, _ = s.DB.Exec(`UPDATE deep_reads SET status = 'queued', parts_done = 0 WHERE status = 'reading'`)
+	_, _ = s.DB.Exec(`UPDATE deep_reads SET status = 'queued', parts_done = 0 WHERE status = 'reading' AND source != 'agent'`)
 }
 
 // DeepCandidates lists books waiting on your Nightstand (in reading-list order,

@@ -39,7 +39,7 @@ func TestMCPConnector(t *testing.T) {
 		t.Errorf("a notification: %d, want 202", c)
 	}
 	_, out = rpc(ak, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
-	if tools, _ := out["result"].(map[string]any)["tools"].([]any); len(tools) != 2 {
+	if tools, _ := out["result"].(map[string]any)["tools"].([]any); len(tools) != 5 {
 		t.Fatalf("tools: %v", out)
 	}
 	call := func(name, args string) (map[string]any, bool) {
@@ -61,6 +61,14 @@ func TestMCPConnector(t *testing.T) {
 	body, bad = call("send_rating", `{"book_id":`+itoa(int64(id))+`,"verdict":`+string(verdict)+`}`)
 	if bad || body["rated"] != true {
 		t.Fatalf("send rating: %v", body)
+	}
+	body, _ = call("find_books", `{"query":"Fresh"}`)
+	books, _ := body["books"].([]any)
+	if len(books) != 1 || books[0].(map[string]any)["can_deep_scan"] != false {
+		t.Fatalf("find books: %v", body)
+	}
+	if body, bad := call("deep_scan_next", `{"book_id":`+itoa(int64(id))+`}`); !bad || !strings.Contains(body["error"].(string), "EPUB") {
+		t.Errorf("a book with no EPUB can't be deep scanned, and says why: %v", body)
 	}
 	if body, _ := call("look_up_book", `{"title":"Fresh Book","author":"A. Writer"}`); body["rated"] != true {
 		t.Errorf("a rated book comes back as it is: %v", body)

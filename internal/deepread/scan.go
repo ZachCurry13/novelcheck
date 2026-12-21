@@ -125,6 +125,11 @@ func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
 	a, notes := combine(parts, results)
 	a.Model = store.DeepModelPrefix + model
 	a.SpiceReason, a.SummaryVerdict = r.wrapUp(ctx, book, *a.SpiceLevel, notes)
+	return r.conclude(d, book, a, notes, results, prev)
+}
+
+// conclude saves a finished scan's combined rating: held for an admin after a big raise, else applied.
+func (r *Runner) conclude(d *store.DeepRead, book *store.Book, a store.Analysis, notes []Note, results []llm.PartResult, prev *int) error {
 	if a.SummaryVerdict == "" {
 		a.SummaryVerdict = book.SummaryVerdict
 	}

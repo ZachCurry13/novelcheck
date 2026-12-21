@@ -241,6 +241,9 @@ const (
 	agentRatingPath = "/api/agent/ratings"
 )
 
+// agentPostPaths is every POST an agent key may make: the rating of a book, and the steps of a Deep Scan it reads.
+var agentPostPaths = map[string]bool{agentCheckPath: true, agentRatingPath: true, "/api/agent/deep/next": true, "/api/agent/deep/answer": true}
+
 // agentChecksPerHour caps what one agent key can start, so a looping helper can't run up the AI's cost.
 const agentChecksPerHour = 30
 
@@ -274,7 +277,7 @@ func AgentLimited(digest string) bool {
 func (m *Manager) keyUser(r *http.Request) (u *store.User, limited bool) {
 	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
-	check := r.Method == http.MethodPost && (r.URL.Path == agentCheckPath || r.URL.Path == agentRatingPath)
+	check := r.Method == http.MethodPost && agentPostPaths[r.URL.Path]
 	if !strings.HasPrefix(key, KeyPrefix) || !(read || check) {
 		return nil, false
 	}

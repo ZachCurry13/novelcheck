@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -28,6 +29,8 @@ type Runner struct {
 	CalibreDir string // the read-only mount; EPUBs must be inside it
 	wake       chan struct{}
 	waiting    atomic.Bool // scans wait for the Deep Scan machine
+	agentMu    sync.Mutex
+	agentPend  map[int64]*agentPending // a helper's part waiting for its second look, by scan id (lost on restart: the part is asked again)
 	// OnWrongFile is asked when a file's own title does not fit the book it is filed under. It reads the file's first pages and says:
 	// FileIs (it renamed the book to what the file really is, returning the new title and author), FileAgrees (the pages say it is the
 	// right book, only the metadata is odd) or FileUnsure (nothing was settled: the scan stops or warns as before). Nil = FileUnsure.
