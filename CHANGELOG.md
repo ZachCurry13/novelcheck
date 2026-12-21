@@ -428,7 +428,7 @@ becomes the release notes for that version and is shown in the app under
 - **A Kindle that reports an empty list is accepted.** KOReader writes an empty list in a way the server did not understand, so that Kindle's report failed (the "E-a427" error). It now counts as received and the stored list is left alone.
 - **Friends no longer get a notifications error.** The bell is hidden for friend accounts, and the free-copy button is only offered to people who can add books.
 
-### 👪 From Karrin's feedback
+### 👪 From a reader's feedback
 - **The wishlist is private to each person.** Everyone sees only their own wishes. Only an admin sees everyone's and can approve, decline or mark them as got (a parent account used to see and decide them all).
 - **The AI & Scans tab is for admins who were given the AI area.** Parent accounts no longer see it in Admin. They keep People & Rules.
 - **No home address to set on a person's Kindle page.** The admin sets it once under Admin → Integrations and every Kindle picks it up by itself, so the box is gone from Settings → Kindle. {admin}
@@ -592,7 +592,7 @@ becomes the release notes for that version and is shown in the app under
 - **The arrow at the bottom left (like the rest of KOReader) now works in NovelCheck's lists:** More goes back to the card, a submenu such as Organize goes back to More, and Check a book results, "Which book did you mean?" and the Nightstand go back to the card.
 
 ### 🔧 From the log
-- **A Kindle report with a tab or line break inside a file name is no longer refused as "bad request"** (Jenna's Kindle had five of these in a row after the plugin was installed). If something else is wrong with a report, the bug log now says what. {admin}
+- **A Kindle report with a tab or line break inside a file name is no longer refused as "bad request"** (one Kindle had five of these in a row after the plugin was installed). If something else is wrong with a report, the bug log now says what. {admin}
 
 ## [2.1.32]
 
@@ -684,7 +684,7 @@ becomes the release notes for that version and is shown in the app under
 ## [2.1.21]
 
 ### 🔧 One Kindle, one line
-- **One Kindle shows once.** Your Kindle appeared twice on Health because the KOReader plugin ("Zach Paperwhite") and the Kindle app ("Kindle (Amazon reader)") report it under different names and nothing tied them together. When a person has exactly one of each that isn't linked yet, they are now joined by themselves at the next sync; with more than one it would be a guess, so nothing is joined (Settings → Kindle: "Same Kindle as…"). Health also groups linked reports into one line. {admin}
+- **One Kindle shows once.** Your Kindle appeared twice on Health because the KOReader plugin ("Sam Paperwhite") and the Kindle app ("Kindle (Amazon reader)") report it under different names and nothing tied them together. When a person has exactly one of each that isn't linked yet, they are now joined by themselves at the next sync; with more than one it would be a guess, so nothing is joined (Settings → Kindle: "Same Kindle as…"). Health also groups linked reports into one line. {admin}
 - **Home says what is wrong with a Kindle,** not only what to do about it ("Kindle app 1.16.0 is out of date; has no backup in NovelCheck"). {admin}
 
 ## [2.1.20]
@@ -819,7 +819,7 @@ becomes the release notes for that version and is shown in the app under
 - **NovelCheck → Settings → Install the Kindle app** (plugin 1.66.0). On a jailbroken Kindle that already has the plugin, this downloads the Kindle app, signed in as you, and puts the NovelCheck "book" in the library. No computer or phone needed. Close KOReader and open the book called NovelCheck. {admin}
 
 ### 🔧 From your list
-- **Health: one line per Kindle.** Jenna's name showed four times because each Kindle's problems (out of date, no backup, not reporting) were separate lines, and she has an old Kindle entry that never reports. Now each Kindle is one line with everything about it, and a Kindle that hasn't reported for two weeks has **Forget this Kindle** (main admin; its backup files stay). {admin}
+- **Health: one line per Kindle.** A reader's name showed four times because each Kindle's problems (out of date, no backup, not reporting) were separate lines, and she has an old Kindle entry that never reports. Now each Kindle is one line with everything about it, and a Kindle that hasn't reported for two weeks has **Forget this Kindle** (main admin; its backup files stay). {admin}
 - **Duplicates: "These are different books: split them, and remember it."** After ticking "Not a copy", this button makes those entries a book of their own for good. Before, the choice was forgotten and the same two copies were listed again. Nothing is removed from Calibre; Calibre is read again afterwards. {admin}
 - **Genres come from Hardcover, not the AI.** The AI no longer fills in genres by itself, and the Admin banner now offers **Look them up on Hardcover now** instead of "Fill in with AI". Books with no genre are looked at on Hardcover again once (a few hundred every few hours, by itself). {admin}
 - **Find covers is clearer.** The Fix titles and covers window now says in words what the cover finder is doing (and updates while it works), and what it found last time. {admin}
@@ -1031,7 +1031,7 @@ Still without a cover afterwards: comics and free-comic-day issues, junk files i
 
 ### 🔗 The plugin and the app are one Kindle
 - **Settings → Kindle & KOReader → Your e-readers** now lists each Kindle once, with the KOReader plugin and the Kindle app under it. **Same Kindle as…** links them by hand; NovelCheck offers the link when it sees a plugin and an app that aren't linked, and links them by itself when their names match.
-- **Name the Kindle when you download the app** ("Zach Paperwhite", the name its plugin uses): the app reports as "Zach Paperwhite (Amazon reader)", so the two are linked from the start.
+- **Name the Kindle when you download the app** ("Sam Paperwhite", the name its plugin uses): the app reports as "Sam Paperwhite (Amazon reader)", so the two are linked from the start.
 - The Kindle list says when a Kindle's **app is out of date** (as it already did for the plugin).
 
 ### 🧹 Removing extra Calibre copies, again

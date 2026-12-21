@@ -186,7 +186,7 @@ func cleanJSONStrings(b []byte) []byte {
 }
 
 // deviceBookList is the books an e-reader reports. KOReader's JSON writes an empty Lua table as {} rather than [], so a Kindle with
-// nothing to report sent "books": {} and the whole report was refused as "bad request" (karrin's Kindle, three times): an object is
+// nothing to report sent "books": {} and the whole report was refused as "bad request" (one Kindle, three times): an object is
 // read as no books.
 type deviceBookList []store.DeviceBook
 

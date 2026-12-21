@@ -17,7 +17,7 @@ func TestWrongBookStaysUnlinked(t *testing.T) {
 	}
 	defer conn.Close()
 	st := store.New(conn)
-	u, _ := st.CreateUser("rachel", "x", "admin")
+	u, _ := st.CreateUser("robin", "x", "admin")
 	wrong, _ := st.UpsertBook("The Faraway Inn", "Sarah Beth Durst", "", "")
 	st.SetDocBook("asin:B0HOLIDAZE", wrong) // how a wrong link can come about
 	report := []store.DeviceBook{{MD5: "asin:B0HOLIDAZE", Filename: "In a Holidaze [B0HOLIDAZE]", Title: "In a Holidaze", Author: "Christina Lauren", Format: "cloud"}}

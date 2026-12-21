@@ -41,7 +41,7 @@ func TestUpsertDropsBoldMarks(t *testing.T) {
 func seed(t *testing.T, s *store.Store) (cal, kindle int64, ids map[string]int64) {
 	t.Helper()
 	cal, _ = s.EnsureCatalog(store.CalibreCatalogName, "calibre")
-	kindle, _ = s.EnsureCatalog("Jenna's Kindle", "drive")
+	kindle, _ = s.EnsureCatalog("Alex's Kindle", "drive")
 	ids = map[string]int64{}
 	add := func(title string, cat int64, a *store.Analysis) {
 		id, err := s.UpsertBook(title, "Author "+title, "", "")

@@ -23,7 +23,7 @@ func TestServerErrorsAndResolve(t *testing.T) {
 	if res.StatusCode != 404 && !strings.HasPrefix(id, "E-") { // a 404 is "not found", not kept
 		t.Fatalf("a failed request carries its code: %d %q", res.StatusCode, id)
 	}
-	st.LogError(store.ServerError{Code: "E-abcd", Method: "POST", Path: "/kosync/plugin/device", Status: 500, Username: "zach", Detail: "FOREIGN KEY constraint failed"})
+	st.LogError(store.ServerError{Code: "E-abcd", Method: "POST", Path: "/kosync/plugin/device", Status: 500, Username: "sam", Detail: "FOREIGN KEY constraint failed"})
 	_, out := admin.do("POST", "/api/admin/bug-link", map[string]string{}, true)
 	path := out["url"].(string)
 	path = path[strings.Index(path, "/bugs/"):]

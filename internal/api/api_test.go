@@ -131,7 +131,7 @@ func TestEndToEnd(t *testing.T) {
 
 	// Drive import into a new catalog.
 	res, out := admin.do("POST", "/api/import/drive", map[string]any{
-		"catalog_name": "Jenna's Kindle",
+		"catalog_name": "Alex's Kindle",
 		"books": []map[string]string{
 			{"title": "Clean Book", "author": "A. Writer", "format": "azw3", "path": "documents/Clean.azw3"},
 			{"title": "Spicy Book", "author": "B. Writer", "format": "epub", "path": "documents/Spicy.epub"},

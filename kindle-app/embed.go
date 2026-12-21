@@ -84,7 +84,7 @@ func Zip(server, user, code, name string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// deviceName is what the Kindle's reports are called: the name given at download ("Zach Paperwhite") with
+// deviceName is what the Kindle's reports are called: the name given at download ("Sam Paperwhite") with
 // " (Amazon reader)", so NovelCheck can tell it from the KOReader plugin's report of the same Kindle. No name: "Kindle".
 func deviceName(name string) string {
 	name = strings.TrimSpace(strings.Map(func(r rune) rune {

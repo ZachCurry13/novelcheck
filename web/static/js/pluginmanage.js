@@ -37,10 +37,10 @@ export const whichHTML = `<div class="space-y-1 rounded bg-slate-800/60 p-2 text
     </ul></div>`;
 
 // kindleAppHTML offers the Kindle app (kindle-app/) set up for the person zipUrl belongs to. Naming the Kindle
-// ("Zach Paperwhite", the name its KOReader plugin uses) lets NovelCheck see the app and the plugin as one Kindle.
+// ("Sam Paperwhite", the name its KOReader plugin uses) lets NovelCheck see the app and the plugin as one Kindle.
 export const kindleAppHTML = (zipUrl) => `<div class="space-y-2 border-t border-slate-800 pt-2 text-sm"><p class="font-semibold">Kindle app (no KOReader)</p>
     <label class="block text-xs text-slate-400">Name of this Kindle (the same name as its KOReader plugin, if it has one)
-      <input data-app-name class="input mt-1" maxlength="40" placeholder="Zach Paperwhite"></label>
+      <input data-app-name class="input mt-1" maxlength="40" placeholder="Sam Paperwhite"></label>
     <a href="${esc(zipUrl)}" data-app-zip download class="btn-primary inline-flex">⬇ Download the Kindle app</a>
     <p class="text-xs text-slate-500">Already connected to this account; nothing to type on the Kindle. Keep the file private.</p>
     <ol class="list-decimal space-y-1 pl-5 text-slate-300">

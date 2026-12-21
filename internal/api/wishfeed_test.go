@@ -292,7 +292,7 @@ func TestJoinKindleLibraries(t *testing.T) {
 	srv, st := setup(t)
 	admin := login(t, srv, "admin", "adminpass1")
 	u, _ := st.UserByName("admin")
-	amazon, _ := st.CreateOwnedCatalog("Zach's Amazon Kindle library", "drive", u.ID, true)
+	amazon, _ := st.CreateOwnedCatalog("Sam's Amazon Kindle library", "drive", u.ID, true)
 	store1, _ := st.CreateOwnedCatalog("admin's Kindle store", "drive", u.ID, true)
 	a, _ := st.UpsertBook("Book A", "Au", "", "")
 	b, _ := st.UpsertBook("Book B", "Au", "", "")

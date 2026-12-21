@@ -1,6 +1,6 @@
 // Kindle → Setup → Your e-readers: the KOReader plugin and the Kindle app on one Kindle are listed
 // together. Each report (the plugin's, the app's) says which Kindle it belongs to ("Same Kindle as…"); names that
-// match ("Zach Paperwhite" and "Zach Paperwhite (Amazon reader)") are linked by NovelCheck by itself.
+// match ("Sam Paperwhite" and "Sam Paperwhite (Amazon reader)") are linked by NovelCheck by itself.
 import { put } from "./api.js";
 import { esc, attempt } from "./ui.js";
 import { ago } from "./progress.js";

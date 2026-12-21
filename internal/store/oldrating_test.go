@@ -10,7 +10,7 @@ func TestOldRating(t *testing.T) {
 	}{
 		{Book{Status: "analyzed", RulesVersion: RulesVersion - 1, AnalysisModel: "gemini"}, true},
 		{Book{Status: "analyzed", RulesVersion: RulesVersion, AnalysisModel: "gemini"}, false},
-		{Book{Status: "analyzed", RulesVersion: 0, AnalysisModel: "manual: zach"}, false},
+		{Book{Status: "analyzed", RulesVersion: 0, AnalysisModel: "manual: sam"}, false},
 		{Book{Status: "analyzed", RulesVersion: 0, AnalysisModel: DeepModelPrefix + "llama"}, false},
 		{Book{Status: "pending", RulesVersion: 0}, false},
 	} {

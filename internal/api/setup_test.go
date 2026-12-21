@@ -49,10 +49,10 @@ func TestFirstRunSetup(t *testing.T) {
 	if _, out := c.do("GET", "/api/setup", nil, false); out["needed"] != true {
 		t.Fatalf("setup should be needed: %v", out)
 	}
-	if res, _ := c.do("POST", "/api/setup", map[string]string{"username": "zach", "password": "short"}, true); res.StatusCode != 400 {
+	if res, _ := c.do("POST", "/api/setup", map[string]string{"username": "sam", "password": "short"}, true); res.StatusCode != 400 {
 		t.Fatalf("weak password accepted: %d", res.StatusCode)
 	}
-	res, u := c.do("POST", "/api/setup", map[string]string{"username": "zach", "password": "goodpass123"}, true)
+	res, u := c.do("POST", "/api/setup", map[string]string{"username": "sam", "password": "goodpass123"}, true)
 	if res.StatusCode != 201 || u["role"] != "admin" {
 		t.Fatalf("setup: %d %v", res.StatusCode, u)
 	}

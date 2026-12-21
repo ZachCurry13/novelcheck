@@ -149,8 +149,8 @@ func (s *Store) LinkDevice(userID int64, device, kindle string) error {
 // AppDeviceSuffix is what the Kindle app adds to the Kindle's name, so its reports never replace the plugin's.
 const AppDeviceSuffix = " (Amazon reader)"
 
-// AutoLink links the Kindle app's report and the plugin's when their names say it: "Zach Paperwhite" (plugin) and
-// "Zach Paperwhite (Amazon reader)" (app, named when it was downloaded).
+// AutoLink links the Kindle app's report and the plugin's when their names say it: "Sam Paperwhite" (plugin) and
+// "Sam Paperwhite (Amazon reader)" (app, named when it was downloaded).
 func (s *Store) AutoLink(userID int64, device string) {
 	s.linkTheOnlyPair(userID)
 	base := strings.TrimSuffix(device, AppDeviceSuffix)
@@ -171,7 +171,7 @@ func (s *Store) AutoLink(userID int64, device string) {
 }
 
 // linkTheOnlyPair joins an app and a plugin report that no name ties together ("Kindle (Amazon reader)", from an app
-// installed without a name, and "Zach Paperwhite") when the person has exactly one of each that is not linked yet: one
+// installed without a name, and "Sam Paperwhite") when the person has exactly one of each that is not linked yet: one
 // person with one app and one plugin has one Kindle. With more than one of either it is a guess, so nothing is joined.
 func (s *Store) linkTheOnlyPair(userID int64) {
 	var rows []struct {

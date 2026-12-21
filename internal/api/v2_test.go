@@ -200,7 +200,7 @@ func TestTidyBackups(t *testing.T) {
 	srv, st := setupWith(t, func(s *api.Server) { s.Cfg.DataDir = data })
 	admin := login(t, srv, "admin", "adminpass1")
 	u, _ := st.UserByName("admin")
-	const appName, pluginName = "Zach Paperwhite (Amazon reader)", "Zach Paperwhite"
+	const appName, pluginName = "Sam Paperwhite (Amazon reader)", "Sam Paperwhite"
 	for _, d := range []string{appName, pluginName} {
 		_, _ = st.SaveDeviceBooks(u.ID, d, []store.DeviceBook{{Filename: "x.epub", Title: "X"}})
 	}
@@ -286,7 +286,7 @@ func TestKindleAppPage(t *testing.T) {
 		}
 	}
 	admin := login(t, srv, "admin", "adminpass1")
-	req, _ := http.NewRequest("GET", srv.URL+"/api/me/kindle-app.zip?name=Jenna%27s+Paperwhite", nil)
+	req, _ := http.NewRequest("GET", srv.URL+"/api/me/kindle-app.zip?name=Alex%27s+Paperwhite", nil)
 	res, err := admin.http.Do(req)
 	if err != nil || res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Type"), "zip") {
 		t.Fatalf("the zip: %v %v", err, res)
@@ -374,7 +374,7 @@ func TestOneKindleTwoReportsIsOneLine(t *testing.T) {
 	srv, st := setupWith(t, func(s *api.Server) { s.Cfg.DataDir = t.TempDir() })
 	admin := login(t, srv, "admin", "adminpass1")
 	u, _ := st.UserByName("admin")
-	st.SaveDeviceInfo(u.ID, "Zach Paperwhite", "1.0.0")
+	st.SaveDeviceInfo(u.ID, "Sam Paperwhite", "1.0.0")
 	st.SaveDeviceInfo(u.ID, "Kindle (Amazon reader)", "app 1.0.0")
 	st.AutoLink(u.ID, "Kindle (Amazon reader)") // what a report does
 	_, h := admin.do("GET", "/api/admin/health", nil, false)

@@ -22,7 +22,7 @@ func TestNudgeOncePerVersion(t *testing.T) {
 	defer d.Close()
 	st := store.New(d)
 	s := &Server{Store: st}
-	u, err := st.CreateUser("jenna", "hash", store.RoleEditor)
+	u, err := st.CreateUser("alex", "hash", store.RoleEditor)
 	if err != nil {
 		t.Fatal(err)
 	}

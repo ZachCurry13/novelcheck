@@ -95,11 +95,11 @@ func TestTheOnlyPairIsOneKindle(t *testing.T) {
 	st := newStore(t)
 	u1, _ := st.CreateUser("one", "h", "admin")
 	u2, _ := st.CreateUser("two", "h", "admin")
-	st.SaveDeviceInfo(u1.ID, "Zach Paperwhite", "1.66.0")
+	st.SaveDeviceInfo(u1.ID, "Sam Paperwhite", "1.66.0")
 	st.SaveDeviceInfo(u1.ID, "Kindle (Amazon reader)", "app 1.19.0")
 	st.AutoLink(u1.ID, "Kindle (Amazon reader)")
 	l := st.DeviceLinks(u1.ID)
-	if l["Zach Paperwhite"] != "Zach Paperwhite" || l["Kindle (Amazon reader)"] != "Zach Paperwhite" {
+	if l["Sam Paperwhite"] != "Sam Paperwhite" || l["Kindle (Amazon reader)"] != "Sam Paperwhite" {
 		t.Fatalf("links: %v", l)
 	}
 	st.SaveDeviceInfo(u2.ID, "Dad's Kindle", "1.66.0")

@@ -30,8 +30,8 @@ function loginHTML(error = "") {
 function downloadHTML(me) {
   const name = recall("nc-kindle-name") || "";
   host.innerHTML = `${head}<p class="text-slate-300">Signed in as <b>${esc(me.username)}</b>. <button id="out" class="underline">Not you? Sign out</button></p>
-    <section class="card space-y-3"><label class="block text-sm">What is this Kindle called? <span class="text-slate-400">(like “Jenna's Paperwhite”; if it also has the KOReader plugin, use the plugin's name so NovelCheck sees them as one Kindle)</span>
-      <input id="kname" class="input mt-1" maxlength="40" placeholder="Jenna's Paperwhite" value="${esc(name)}"></label>
+    <section class="card space-y-3"><label class="block text-sm">What is this Kindle called? <span class="text-slate-400">(like “Alex's Paperwhite”; if it also has the KOReader plugin, use the plugin's name so NovelCheck sees them as one Kindle)</span>
+      <input id="kname" class="input mt-1" maxlength="40" placeholder="Alex's Paperwhite" value="${esc(name)}"></label>
       <a id="zip" class="btn-primary inline-flex" href="#">⬇ Download the Kindle app</a>
       <p class="text-xs text-slate-400">Set up for <b>${esc(me.username)}</b>: there is nothing to type on the Kindle. Keep the file private: it works as your sign-in.</p></section>
     <section class="card space-y-2 text-sm text-slate-300"><h2 class="font-semibold">Before you start</h2>

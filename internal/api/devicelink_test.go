@@ -32,21 +32,21 @@ func TestPluginAndAppAreOneKindle(t *testing.T) {
 		}
 		res.Body.Close()
 	}
-	report("Zach Paperwhite", "1.64.0")
-	report("Zach Paperwhite (Amazon reader)", "app 1.3.2")
+	report("Sam Paperwhite", "1.64.0")
+	report("Sam Paperwhite (Amazon reader)", "app 1.3.2")
 	_, rs := admin.do("GET", "/api/me/reading-sync", nil, false)
 	links, _ := rs["links"].(map[string]any)
-	if links["Zach Paperwhite"] != "Zach Paperwhite" || links["Zach Paperwhite (Amazon reader)"] != "Zach Paperwhite" {
+	if links["Sam Paperwhite"] != "Sam Paperwhite" || links["Sam Paperwhite (Amazon reader)"] != "Sam Paperwhite" {
 		t.Fatalf("named alike: linked by themselves: %v", rs["links"])
 	}
 	report("Kindle (Amazon reader)", "app 1.3.2")
-	if res, _ := admin.do("PUT", "/api/me/device-link", map[string]any{"device": "Kindle (Amazon reader)", "kindle": "Zach Paperwhite"}, true); res.StatusCode != 200 {
+	if res, _ := admin.do("PUT", "/api/me/device-link", map[string]any{"device": "Kindle (Amazon reader)", "kindle": "Sam Paperwhite"}, true); res.StatusCode != 200 {
 		t.Fatalf("link by hand: %d", res.StatusCode)
 	}
 	if res, _ := admin.do("PUT", "/api/me/device-link", map[string]any{"device": "Kindle (Amazon reader)", "kindle": ""}, true); res.StatusCode != 200 {
 		t.Fatal("unlink")
 	}
-	if res, _ := wife.do("PUT", "/api/me/device-link", map[string]any{"device": "Zach Paperwhite", "kindle": "Mine now"}, true); res.StatusCode != 400 {
+	if res, _ := wife.do("PUT", "/api/me/device-link", map[string]any{"device": "Sam Paperwhite", "kindle": "Mine now"}, true); res.StatusCode != 400 {
 		t.Fatalf("someone else's e-reader can't be linked: %d", res.StatusCode)
 	}
 }
