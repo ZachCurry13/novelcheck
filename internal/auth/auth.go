@@ -235,8 +235,11 @@ func DigestKey(key string) string { return hashToken(key) }
 // diagnosticPaths are the only admin pages a diagnostics key can read: what is failing, never anything that changes.
 var diagnosticPaths = map[string]bool{"/api/admin/server-errors": true, "/api/admin/diagnostics": true, "/api/admin/health": true}
 
-// checkPath is the one thing an agent key may start; its answer is read with GET /api/check/jobs/{id}.
-const checkPath = "/api/check"
+// The two things an agent key may do besides read: look a book up (counted against the hourly cap) and send a rating.
+const (
+	agentCheckPath  = "/api/agent/check"
+	agentRatingPath = "/api/agent/ratings"
+)
 
 // agentChecksPerHour caps what one agent key can start, so a looping helper can't run up the AI's cost.
 const agentChecksPerHour = 30
@@ -266,12 +269,12 @@ func agentLimited(digest string) bool {
 
 // keyUser is the person a read-only key ("Authorization: Bearer ncak_...") stands for. A key reads and never changes
 // anything, and never reaches the admin pages, even for an admin's own key, except that a diagnostics key (an admin's
-// only) reads diagnosticPaths and an agent key may also start a book check (POST /api/check). limited says an agent
-// key is over its hourly cap.
+// only) reads diagnosticPaths and an agent key may also POST to agentCheckPath and agentRatingPath. limited says an
+// agent key is over its hourly cap.
 func (m *Manager) keyUser(r *http.Request) (u *store.User, limited bool) {
 	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
-	check := r.Method == http.MethodPost && r.URL.Path == checkPath
+	check := r.Method == http.MethodPost && (r.URL.Path == agentCheckPath || r.URL.Path == agentRatingPath)
 	if !strings.HasPrefix(key, KeyPrefix) || !(read || check) {
 		return nil, false
 	}
@@ -289,5 +292,5 @@ func (m *Manager) keyUser(r *http.Request) (u *store.User, limited bool) {
 	if err != nil || (admin && !diag) || (check && !agent) {
 		return nil, false
 	}
-	return u, check && agentLimited(digest)
+	return u, r.URL.Path == agentCheckPath && agentLimited(digest)
 }

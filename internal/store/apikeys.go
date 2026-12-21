@@ -14,18 +14,19 @@ type APIKey struct {
 	LastUsed int64  `db:"last_used" json:"last_used"`
 	Diag     bool   `db:"diagnostics" json:"diagnostics"`
 	Agent    bool   `db:"agent" json:"agent"`
+	Expires  int64  `db:"expires_at" json:"expires_at"` // 0 = never
 }
 
 const maxAPIKeys = 10
 
 func (s *Store) APIKeys(userID int64) []APIKey {
 	out := []APIKey{}
-	_ = s.DB.Select(&out, `SELECT id, name, created_at, last_used, diagnostics, agent FROM api_keys WHERE user_id = ? ORDER BY id`, userID)
+	_ = s.DB.Select(&out, `SELECT id, name, created_at, last_used, diagnostics, agent, expires_at FROM api_keys WHERE user_id = ? ORDER BY id`, userID)
 	return out
 }
 
 // AddAPIKey keeps the digest of a new key (the caller made the key and shows it once).
-func (s *Store) AddAPIKey(userID int64, name, digest string, diag, agent bool) (APIKey, error) {
+func (s *Store) AddAPIKey(userID int64, name, digest string, diag, agent bool, expires int64) (APIKey, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 60 {
 		return APIKey{}, errors.New("a key needs a name of 1 to 60 characters, like \"home dashboard\"")
@@ -34,12 +35,12 @@ func (s *Store) AddAPIKey(userID int64, name, digest string, diag, agent bool) (
 		return APIKey{}, errors.New("that is the most keys one person can have (10)")
 	}
 	now := time.Now().Unix()
-	res, err := s.DB.Exec(`INSERT INTO api_keys (user_id, name, digest, created_at, diagnostics, agent) VALUES (?, ?, ?, ?, ?, ?)`, userID, name, digest, now, diag, agent)
+	res, err := s.DB.Exec(`INSERT INTO api_keys (user_id, name, digest, created_at, diagnostics, agent, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`, userID, name, digest, now, diag, agent, expires)
 	if err != nil {
 		return APIKey{}, err
 	}
 	id, _ := res.LastInsertId()
-	return APIKey{ID: id, Name: name, Created: now, Diag: diag, Agent: agent}, nil
+	return APIKey{ID: id, Name: name, Created: now, Diag: diag, Agent: agent, Expires: expires}, nil
 }
 
 func (s *Store) DeleteAPIKey(userID, id int64) bool {
@@ -52,7 +53,7 @@ func (s *Store) DeleteAPIKey(userID, id int64) bool {
 // and notes that it was used.
 func (s *Store) UserByAPIKey(digest string) (u *User, diag, agent bool, err error) {
 	var id, uid int64
-	if err = s.DB.QueryRow(`SELECT id, user_id, diagnostics, agent FROM api_keys WHERE digest = ?`, digest).Scan(&id, &uid, &diag, &agent); err != nil {
+	if err = s.DB.QueryRow(`SELECT id, user_id, diagnostics, agent FROM api_keys WHERE digest = ? AND (expires_at = 0 OR expires_at > ?)`, digest, time.Now().Unix()).Scan(&id, &uid, &diag, &agent); err != nil {
 		return nil, false, false, err
 	}
 	_, _ = s.DB.Exec(`UPDATE api_keys SET last_used = ? WHERE id = ?`, time.Now().Unix(), id)

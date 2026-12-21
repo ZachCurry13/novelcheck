@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -79,39 +80,67 @@ func TestDiagnosticsKey(t *testing.T) {
 	}
 }
 
-// An agent key may also start a book check and read its answer, and nothing else that changes anything; the guide is
-// readable by any key.
+// An agent key looks a book up and sends a rating (the helper's AI does the rating, not the server's), and nothing else
+// that changes anything; the guide is readable by any key; a key can expire.
 func TestAgentKey(t *testing.T) {
-	srv, _ := setupWith(t, nil)
+	srv, st := setupWith(t, nil)
 	admin := login(t, srv, "admin", "adminpass1")
 	_, plain := admin.do("POST", "/api/me/keys", map[string]any{"name": "plain"}, true)
 	_, agent := admin.do("POST", "/api/me/keys", map[string]any{"name": "helper", "agent": true}, true)
-	try := func(key, method, path string) int {
-		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(`{"query":""}`))
+	send := func(key, method, path, body string) (int, map[string]any) {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+key)
 		req.Header.Set("X-NovelCheck", "1")
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		res.Body.Close()
-		return res.StatusCode
+		defer res.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		return res.StatusCode, out
 	}
 	pk, ak := plain["key"].(string), agent["key"].(string)
-	if c := try(ak, "POST", "/api/check?async=1"); c != 202 {
-		t.Errorf("agent key starting a check: %d", c)
+	if c, _ := send(pk, "POST", "/api/agent/check", `{"title":"Fresh Book","author":"A. Writer"}`); c != 401 {
+		t.Errorf("plain key looking a book up: %d, want 401", c)
 	}
-	if c := try(pk, "POST", "/api/check?async=1"); c != 401 {
-		t.Errorf("plain key starting a check: %d, want 401", c)
-	}
-	for _, c := range []struct{ m, p string }{{"POST", "/api/books/1/wish"}, {"PUT", "/api/me/password"}, {"POST", "/api/admin/rerate"}} {
-		if got := try(ak, c.m, c.p); got != 401 {
+	for _, c := range []struct{ m, p string }{{"POST", "/api/check?async=1"}, {"POST", "/api/books/1/wish"}, {"PUT", "/api/me/password"}, {"POST", "/api/admin/rerate"}} {
+		if got, _ := send(ak, c.m, c.p, `{}`); got != 401 {
 			t.Errorf("%s %s with an agent key: %d, want 401", c.m, c.p, got)
 		}
 	}
 	for _, k := range []string{pk, ak} {
-		if c := try(k, "GET", "/api/agent/guide"); c != 200 {
+		if c, _ := send(k, "GET", "/api/agent/guide", ""); c != 200 {
 			t.Errorf("guide: %d", c)
 		}
+	}
+	c, out := send(ak, "POST", "/api/agent/check", `{"title":"Fresh Book","author":"A. Writer"}`)
+	id, _ := out["book_id"].(float64)
+	if c != 200 || out["rated"] != false || id == 0 || !strings.Contains(out["rules"].(string), "spice") {
+		t.Fatalf("a new book comes back with the rules: %d %v", c, out)
+	}
+	if c, _ := send(ak, "POST", "/api/agent/ratings", `{"book_id":`+itoa(int64(id))+`,"verdict":"nonsense"}`); c != 422 {
+		t.Errorf("an unusable rating: %d, want 422", c)
+	}
+	verdict := `{"spice_level": 2, "spice_reason": "passionate kissing", "confidence": "high", "summary_verdict": "Kissing only.", "premise": "Two rivals."}`
+	c, out = send(ak, "POST", "/api/agent/ratings", `{"book_id":`+itoa(int64(id))+`,"verdict":`+verdict+`}`)
+	book, _ := out["book"].(map[string]any)
+	if c != 200 || book["status"] != "analyzed" || book["spice_level"] != float64(2) {
+		t.Fatalf("a good rating is saved: %d %v", c, out)
+	}
+	if c, _ := send(ak, "POST", "/api/agent/ratings", `{"book_id":`+itoa(int64(id))+`,"verdict":`+verdict+`}`); c != 409 {
+		t.Errorf("a second rating: %d, want 409", c)
+	}
+	if c, out := send(ak, "POST", "/api/agent/check", `{"title":"Fresh Book","author":"A. Writer"}`); c != 200 || out["rated"] != true {
+		t.Errorf("a rated book comes back as it is: %d %v", c, out)
+	}
+	_ = st
+	_, gone := admin.do("POST", "/api/me/keys", map[string]any{"name": "short", "days": 30}, true)
+	if c, _ := send(gone["key"].(string), "GET", "/api/books", ""); c != 200 {
+		t.Errorf("a key before it expires: %d", c)
+	}
+	st.DB.MustExec(`UPDATE api_keys SET expires_at = 1 WHERE name = 'short'`)
+	if c, _ := send(gone["key"].(string), "GET", "/api/books", ""); c != 401 {
+		t.Errorf("an expired key: %d, want 401", c)
 	}
 }

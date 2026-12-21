@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.93]
+
+### 🤖 The agent rates the book, not your server
+- **The AI app does the rating.** The Agent connection from 2.1.92 sent the photo or title to your server's own AI. Now the helper reads the title and author itself, asks NovelCheck for the rating rules (your pepper scale, content list, custom filters and language), rates the book with its own AI, shows you the answer in the chat and sends it back. NovelCheck checks the answer the way it checks your local AI's, and keeps the book under Looked up like any check. A book that already has a rating is shown as it is and never changed by a helper. The rules are read from your server every time, so a rule change needs no new key. Your server's AI does no work. Make a new prompt from the card if you made one in 2.1.92 (the old key still works, with the new steps). {admin}
+- **Keys can expire.** When you make a key you can pick Never expires (the default), 30 days, 90 days or 1 year. Expired keys stop working on their own, and the list shows the date. Existing keys never expire. {admin}
+
 ## [2.1.92]
 
 ### 🤖 Agent connection
