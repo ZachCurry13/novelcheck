@@ -580,3 +580,4 @@ All non-GET API calls require the header `X-NovelCheck: 1`.
 
 
 346. **v2.1.97 Guided agent setup.** `agentcard.js` + `agentsteps.js`: step 1 makes the key and shows the connector address once (`/mcp/<key>`); step 2 picks Gemini, Claude, ChatGPT or Another one and shows that app's steps (the address is added on a computer as a custom connector, via an email to oneself from a phone); Gemini gets a key-free skill message (`skillMessage`) that names the connector tools. The key-holding prompt, the ChatGPT GPT instructions, schema and key, and the paste page are under "Extra". Replaces the 2.1.95 skill request, which asked Gemini to make web requests with a key (Gemini can't).
+347. **v2.1.98 Connector "what can you do".** `mcpInstructions` gains a WHAT YOU CAN DO paragraph in plain words (checking, deep scanning, example phrases, asks first); `TestMCPConnector` checks it is there.

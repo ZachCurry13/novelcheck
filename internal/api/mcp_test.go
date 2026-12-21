@@ -32,7 +32,7 @@ func TestMCPConnector(t *testing.T) {
 	ak := agent["key"].(string)
 	c, out := rpc(ak, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`)
 	res, _ := out["result"].(map[string]any)
-	if c != 200 || res["protocolVersion"] != "2025-06-18" || !strings.Contains(res["instructions"].(string), "look_up_book") {
+	if c != 200 || res["protocolVersion"] != "2025-06-18" || !strings.Contains(res["instructions"].(string), "look_up_book") || !strings.Contains(res["instructions"].(string), "WHAT YOU CAN DO") {
 		t.Fatalf("initialize: %d %v", c, out)
 	}
 	if c, _ := rpc(ak, `{"jsonrpc":"2.0","method":"notifications/initialized"}`); c != 202 {

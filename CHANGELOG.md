@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.98]
+
+### 🤖 The AI app can say what it can do
+- Ask the AI app "what can you do?" after adding the connector and its instructions now include a plain-language answer: it checks a book from a cover photo or title, and can deep scan books in your library (with example phrases such as "deep scan my top 5 on my nightstand"), and it asks before a deep scan. {admin}
+
 ## [2.1.97]
 
 ### 🤖 Guided setup for the Agent connection
