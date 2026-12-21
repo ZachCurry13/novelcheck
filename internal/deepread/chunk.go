@@ -15,10 +15,7 @@ import (
 // models take much more at once.
 const (
 	LocalWordsPerPart = 2000 // the most, with a big enough context
-	CloudWordsPerPart = 8000
-	// AgentWordsPerPart is for an AI app reading a book through the connector: it can make only about ten tool calls a turn,
-	// so fewer, bigger parts finish a novel in one go. Its quality against 8,000 is not measured.
-	AgentWordsPerPart = 16000
+	CloudWordsPerPart = 8000 // also for an AI app (agent.go): the checks count parts, so its parts must not be bigger
 	minWordsPerPart   = 300
 	answerRoom        = 600 // max_tokens of a part's answer
 	marginTokens      = 300 // the part's heading, and estimates being rough

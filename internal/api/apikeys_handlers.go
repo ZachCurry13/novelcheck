@@ -28,6 +28,10 @@ func (s *Server) handleAddKey(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "only an admin can make a key that reads the server's errors")
 		return
 	}
+	if body.Agent && !auth.UserFrom(r).CanManage() {
+		writeErr(w, http.StatusForbidden, "only an admin or an editor can make a key for an AI app")
+		return
+	}
 	if body.Days < 0 || body.Days > 3650 {
 		writeErr(w, http.StatusBadRequest, "days must be 0 (never) to 3650")
 		return

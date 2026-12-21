@@ -94,7 +94,7 @@ const routes = {
   series: renderSeries,
   events: renderEvents,
 };
-const managerRoutes = new Set(["check", "import", "shelf", "admin", "duplicates", "accuracy"]);
+const managerRoutes = new Set(["check", "aiapp", "import", "shelf", "admin", "duplicates", "accuracy"]);
 // A friend's account (an adult from outside the family) reaches only these.
 const friendRoutes = new Set(["library", "discover", "events", "queue", "check", "stats", "wrapped", "profile", "family", "settings", "whatsnew"]);
 // Admin pages and the area each needs (the main admin gives areas).

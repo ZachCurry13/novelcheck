@@ -3,7 +3,7 @@
 // are looked up, rated by the AI, and kept under "Looked up".
 import { get, post, del, qs } from "./api.js";
 import { postCheck } from "./checkasync.js";
-import { $, esc, attempt, classChip, flagChips, ageChip } from "./ui.js";
+import { $, esc, attempt, classChip, flagChips, ageChip, canManage } from "./ui.js";
 import { PEPPERS, whyChip, openPepperGuide } from "./peppers.js";
 import { loadFlags, customChips } from "./customflags.js";
 import { loadContent, contentLine } from "./content.js";
@@ -26,7 +26,7 @@ export async function renderCheck(view, state) {
         <button id="snap" class="btn-tonal py-4 text-lg"><span class="ms" aria-hidden="true">photo_camera</span>Photo of the cover</button>
       </div>
       <button id="pick" class="btn-ghost w-full text-sm">Or choose a photo you already took</button>
-      <a href="#/aiapp" class="btn-ghost block w-full text-center text-sm">Rate with my AI app (copy and paste)</a>
+      ${canManage(state.user) ? `<a href="#/aiapp" class="btn-ghost block w-full text-center text-sm">Rate with my AI app (copy and paste)</a>` : ""}
       <dialog id="scan-dialog" class="dialog"></dialog>
       <input id="photo" type="file" accept="image/*" capture="environment" class="hidden">
       <input id="library-photo" type="file" accept="image/*" multiple class="hidden">
@@ -196,7 +196,7 @@ export async function renderCheck(view, state) {
     if (isbn) check({ query: isbn }, "Looking up the barcode…");
   });
   loadRecent(view, state);
-  import("./wanttoread.js").then((m) => m.wantCard($("#want", view), state));
+  if (state.user.role !== "friend") import("./wanttoread.js").then((m) => m.wantCard($("#want", view), state)); // it compares with the family's library
 }
 
 const status = (text) => `<p class="card flex items-center gap-3 text-sm text-slate-300"><span class="animate-pulse text-xl">⏳</span><span>${text}</span></p>`;

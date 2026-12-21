@@ -1,7 +1,7 @@
 // Kindle page (main menu): one Kindle at a time (the KOReader plugin's and the Kindle app's reports together),
 // its books with cover, spice level and progress, the ones that left it, and what you can ask it to do.
 import { get, post } from "./api.js";
-import { esc, attempt } from "./ui.js";
+import { esc, attempt, canManage } from "./ui.js";
 import { ago } from "./progress.js";
 import { renderLeftBooks } from "./leftbooks.js";
 import { renderKindleTasks } from "./kindletasks.js";
@@ -50,7 +50,7 @@ function whatsOn(ds) {
 export async function renderKindle(view, state) {
   if (new URLSearchParams(location.hash.split("?")[1] || "").get("tab") === "setup") return renderKindleSetup(view, state);
   view.innerHTML = `${kindleTabsHTML("books")}<h1 class="page-title mb-1">Kindle</h1><div id="k-who"></div><div id="k-body"><p class="text-slate-400">Loading…</p></div>`;
-  const people = await get("/api/admin/users").catch(() => []); // a parent can look at a kid's Kindle
+  const people = canManage(state.user) ? await get("/api/admin/users").catch(() => []) : []; // a parent can look at a kid's Kindle
   let user = sessionStorage.getItem("nc-kindle-user") || "";
   const who = view.querySelector("#k-who");
   if (Array.isArray(people) && people.length > 1) {
@@ -116,7 +116,7 @@ export async function renderKindle(view, state) {
     });
     if (!user) renderLeftBooks(body.querySelector("#k-left")); // the books that left are shown for your own Kindle
     const plugin = ds.find((d) => !isApp(d));
-    renderKindleTasks(body.querySelector("#k-tasks"), (plugin || ds[0]).name, user);
+    renderKindleTasks(body.querySelector("#k-tasks"), (plugin || ds[0]).name, user, people);
   }
   paint();
   }

@@ -23,6 +23,9 @@ func migrate(d *sqlx.DB) error {
 	if err := addColumn(d, "api_keys", "agent", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
+	if err := addColumn(d, "api_keys", "connector", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
 	if err := addColumn(d, "api_keys", "expires_at", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
@@ -143,6 +146,12 @@ func migrate(d *sqlx.DB) error {
 		return err
 	}
 	if err := ratingMemory(d); err != nil {
+		return err
+	}
+	if err := hideOldSecrets(d); err != nil {
+		return err
+	}
+	if err := nameOldAgent(d); err != nil {
 		return err
 	}
 	return dropNYT(d)

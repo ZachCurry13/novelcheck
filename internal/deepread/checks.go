@@ -29,25 +29,44 @@ func (r *Runner) confirm(ctx context.Context, book *store.Book, p Part, res llm.
 		if err != nil {
 			return res, err
 		}
-		res.Level = llm.ConfirmedLevel(res.Level, c, llm.VerifyOpenings(p.Text, c.SexSentences))
-		if c.Evidence != "" {
-			res.Evidence = c.Evidence
-		}
-		res.Scene = c.Scene
+		res = confirmed(res, c, p.Text)
 		if res.Level >= 4 {
 			s, _, err := ask(ctx, r, book.ID, llm.DeepSecondSystem, llm.DeepSecondUser(book.Title, book.Author, p.Label, p.Text), llm.ParseSecond)
 			if err != nil {
 				return res, err
 			}
-			if !s.Described {
-				res.Level = 3 // the second opinion sees it led up to, hinted at or cut away
-			}
+			res = seconded(res, s)
 		}
 	}
+	return settled(res), nil
+}
+
+// The rules of those looks, the same for the server's own AI and for an AI app (agentanswer.go).
+
+// confirmed is a part's answer after the second look.
+func confirmed(res llm.PartResult, c llm.Confirmation, text string) llm.PartResult {
+	res.Level = llm.ConfirmedLevel(res.Level, c, llm.VerifyOpenings(text, c.SexSentences))
+	if c.Evidence != "" {
+		res.Evidence = c.Evidence
+	}
+	res.Scene = c.Scene
+	return res
+}
+
+// seconded is a part's answer after the second opinion: 3 at most when it sees the sex led up to, hinted at or cut away.
+func seconded(res llm.PartResult, s llm.SecondOpinion) llm.PartResult {
+	if !s.Described {
+		res.Level = 3
+	}
+	return res
+}
+
+// settled is a part's answer once its looks are done: the sexual-content flags only stand at 3 or more.
+func settled(res llm.PartResult) llm.PartResult {
 	if res.Level < 3 {
 		res.Nudity, res.SoloActs, res.HeavyInnuendo = false, false, false
 	}
-	return res, nil
+	return res
 }
 
 // combine turns the checked parts into one rating, plus notes for parents.

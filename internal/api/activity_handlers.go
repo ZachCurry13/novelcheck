@@ -26,7 +26,8 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		"hours_open":   analyzer.RateHoursOpen(s.Store, time.Now()),
 		"deep_waiting": s.Deep != nil && s.Deep.Waiting(),
 	}
-	if d := s.Store.ReadingDeepScan(); d != nil {
+	if ds := s.Store.ReadingDeepScans(); len(ds) > 0 {
+		d := ds[0]
 		out["deep"] = map[string]any{"id": d.ID, "book_id": d.BookID, "title": d.Title, "part": d.PartsDone + 1, "parts": d.PartsTotal}
 	}
 	writeJSON(w, http.StatusOK, out)

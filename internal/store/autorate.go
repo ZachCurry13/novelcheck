@@ -35,14 +35,12 @@ func (s *Store) WaitingToRate() int {
 	return n
 }
 
-// ReadingDeepScan is the Deep Scan being read right now, or nil.
-func (s *Store) ReadingDeepScan() *DeepRead {
-	var d DeepRead
-	if err := s.DB.Get(&d, `SELECT `+deepCols+` FROM deep_reads d JOIN books b ON b.id = d.book_id
-		WHERE d.status = 'reading' ORDER BY d.updated_at DESC LIMIT 1`); err != nil {
-		return nil
-	}
-	return &d
+// ReadingDeepScans are the Deep Scans being read right now, the latest step first. One an AI app paused is not being read.
+func (s *Store) ReadingDeepScans() []DeepRead {
+	var ds []DeepRead
+	_ = s.DB.Select(&ds, `SELECT `+deepCols+` FROM deep_reads d JOIN books b ON b.id = d.book_id
+		WHERE d.status = 'reading' AND (d.source != 'agent' OR d.updated_at > datetime('now', '-10 minutes')) ORDER BY d.updated_at DESC`)
+	return ds
 }
 
 // BooksByIDs returns the listed books the viewer may see, for refreshing

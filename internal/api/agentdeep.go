@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -49,6 +50,7 @@ func (s *Server) agentFind(u *store.User, query, list string, limit int) agentOu
 			books = append(books, &found[i])
 		}
 	}
+	may := u.Can(store.AreaDeep)
 	out := []map[string]any{}
 	for _, b := range books {
 		if len(out) == limit {
@@ -56,11 +58,18 @@ func (s *Server) agentFind(u *store.User, query, list string, limit int) agentOu
 		}
 		_, epub := s.Deep.EPUBFor(b.ID)
 		scanned := strings.HasPrefix(b.AnalysisModel, store.DeepModelPrefix)
-		out = append(out, map[string]any{"book_id": b.ID, "title": b.Title, "author": b.Author, "spice_level": b.SpiceLevel,
-			"deep_scanned": scanned, "scanned_by": strings.TrimPrefix(b.AnalysisModel, store.DeepModelPrefix), "confidence": b.Confidence,
-			"recheck_suggested": scanned && recheckSuggested(b.AnalysisModel, b.Confidence), "can_deep_scan": epub})
+		row := map[string]any{"book_id": b.ID, "title": b.Title, "author": b.Author, "spice_level": b.SpiceLevel, "confidence": b.Confidence,
+			"deep_scanned": scanned, "recheck_suggested": scanned && recheckSuggested(b.AnalysisModel, b.Confidence), "can_deep_scan": epub && may}
+		if scanned {
+			row["scanned_by"] = strings.TrimPrefix(b.AnalysisModel, store.DeepModelPrefix)
+		}
+		out = append(out, row)
 	}
-	return agentOut{http.StatusOK, map[string]any{"books": out}}
+	body := map[string]any{"books": out}
+	if !may {
+		body["note"] = "this person's account may not start Deep Scans: only an admin who may start them can"
+	}
+	return agentOut{http.StatusOK, body}
 }
 
 // agentDeepOut turns a scan step or its error into an answer for the helper.
@@ -78,8 +87,17 @@ func (s *Server) agentDeepNext(u *store.User, bookID int64) agentOut {
 	return agentDeepOut(s.Deep.AgentNext(u, bookID))
 }
 
-func (s *Server) agentDeepAnswer(u *store.User, bookID int64, stage, answer, app string) agentOut {
-	return agentDeepOut(s.Deep.AgentAnswer(u, bookID, stage, answer, app))
+// agentAnswer is a helper's answer to a Deep Scan question. Answer is JSON, or text holding it.
+type agentAnswer struct {
+	BookID int64           `json:"book_id"`
+	Stage  string          `json:"stage"`
+	Part   int             `json:"part"`
+	Answer json.RawMessage `json:"answer"`
+	App    string          `json:"app"`
+}
+
+func (s *Server) agentDeepAnswer(u *store.User, a agentAnswer) agentOut {
+	return agentDeepOut(s.Deep.AgentAnswer(u, a.BookID, a.Stage, a.Part, verdictText(a.Answer), a.App))
 }
 
 // GET /api/agent/books?q=&list=reading|nightstand
@@ -100,18 +118,13 @@ func (s *Server) handleAgentDeepNext(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out.Status, out.Body)
 }
 
-// POST /api/agent/deep/answer {"book_id", "stage", "answer"}
+// POST /api/agent/deep/answer {"book_id", "stage", "part", "answer", "app"}
 func (s *Server) handleAgentDeepAnswer(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		BookID int64  `json:"book_id"`
-		Stage  string `json:"stage"`
-		Answer string `json:"answer"`
-		App    string `json:"app"`
-	}
+	var body agentAnswer
 	if !readJSON(w, r, &body, 96<<10) {
 		return
 	}
-	out := s.agentDeepAnswer(auth.UserFrom(r), body.BookID, body.Stage, body.Answer, body.App)
+	out := s.agentDeepAnswer(auth.UserFrom(r), body)
 	writeJSON(w, out.Status, out.Body)
 }
 

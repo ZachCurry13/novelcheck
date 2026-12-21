@@ -33,7 +33,7 @@ STRICT RULES:
 1. NO EXPLICIT/GRAPHIC LANGUAGE: describe things modestly (e.g., "an explicit scene", "solo acts", "heavy innuendo").
 2. NO MAJOR SPOILERS in the note.
 3. JSON ONLY.
-4. If this text is not part of the book named below (a preview or excerpt of another book, an advertisement, a list of other titles), write "other book" in "romance", level 0, and mark nothing.
+4. If ALL of this text is something other than the book named below (a preview or excerpt of another book, an advertisement, a list of other titles), write "other book" in "romance", level 0, and mark nothing. If only some of it is, leave that out and judge the rest.
 
 1. Pepper levels (0-5). Give the highest level that occurs in THIS PART:
 ` + PepperLevels + `
@@ -106,6 +106,35 @@ func ParsePart(out string) (PartResult, error) {
 	return PartResult{Level: level, Evidence: evidence, Note: ShortNote(raw.Note), Nudity: raw.Nudity, SoloActs: raw.SoloActs,
 		HeavyInnuendo: raw.HeavyInnuendo, PlayfulFantasy: raw.PlayfulFantasy, DarkOccult: raw.DarkOccult || raw.DemonicPresence,
 		DemonicPresence: raw.DemonicPresence, Content: contentFrom(raw.Content, raw.LGBTQ), CustomFlags: customFlagsFrom(raw.Custom), Digest: shortDigest(raw.Digest)}, nil
+}
+
+// ParseParts reads the answers for up to n parts that were asked together: a JSON list with one answer per part, in order.
+// A single answer counts for the first part.
+func ParseParts(out string, n int) ([]PartResult, error) {
+	start, end := strings.Index(out, "["), strings.LastIndex(out, "]")
+	if obj := strings.Index(out, "{"); start < 0 || end < start || obj >= 0 && obj < start {
+		one, err := ParsePart(out)
+		if err != nil {
+			return nil, err
+		}
+		return []PartResult{one}, nil
+	}
+	var raw []json.RawMessage
+	if err := json.Unmarshal([]byte(out[start:end+1]), &raw); err != nil {
+		return nil, fmt.Errorf("invalid JSON: %w", err)
+	}
+	if len(raw) == 0 || len(raw) > n {
+		return nil, fmt.Errorf("%d answers for %d parts", len(raw), n)
+	}
+	res := make([]PartResult, 0, len(raw))
+	for i, one := range raw {
+		r, err := ParsePart(string(one))
+		if err != nil {
+			return nil, fmt.Errorf("answer %d of %d: %w", i+1, len(raw), err)
+		}
+		res = append(res, r)
+	}
+	return res, nil
 }
 
 // ShortNote keeps a part note to one tidy line of at most 200 characters.

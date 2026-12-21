@@ -2,7 +2,7 @@
 // General (look, notifications), Account (password, family device and PIN) and Connections (Hardcover, Libby,
 // Readwise, keys). Your e-reader is on Kindle → Setup; who you are on Family; Admin keeps the technical settings.
 import { put } from "./api.js";
-import { $, attempt } from "./ui.js";
+import { $, attempt, canManage } from "./ui.js";
 import { renderPushCard } from "./push.js";
 import { renderSummaryPrefs } from "./summaryprefs.js";
 import { renderNoticePrefs } from "./noticeprefs.js";
@@ -44,7 +44,7 @@ const accountHTML = (u) => `<form id="password" class="card space-y-3">
   ${u.role === "friend" ? "" : `<div id="sharing-card" class="card space-y-3 lg:col-span-2"></div>
   ${familyCardHTML(u)}`}`;
 
-const connectionsHTML = () => `<div id="hardcover-card" class="card space-y-2"></div><div id="readwise-card" class="card space-y-2"></div><div id="agent-card" class="card space-y-2"></div><div id="keys-card" class="card space-y-2"></div><div id="libby-card" class="card space-y-2"></div><div id="abs-card" class="card space-y-2" hidden></div>`;
+const connectionsHTML = (u) => `<div id="hardcover-card" class="card space-y-2"></div>${u.role === "friend" ? "" : `<div id="readwise-card" class="card space-y-2"></div>${canManage(u) ? `<div id="agent-card" class="card space-y-2"></div>` : ""}<div id="keys-card" class="card space-y-2"></div>`}<div id="libby-card" class="card space-y-2"></div><div id="abs-card" class="card space-y-2" hidden></div>`;
 
 export async function renderSettings(view, state) {
   const u = state.user;
@@ -53,7 +53,7 @@ export async function renderSettings(view, state) {
   const draw = () => {
     view.innerHTML = `<h1 class="mb-3 page-title">Settings</h1>
       ${tabStrip({ id: "settings-tabs", attr: "data-section", label: "Settings", active: section, tabs: Object.entries(SECTIONS) })}
-      <div class="grid gap-4 lg:grid-cols-2">${{ general: () => generalHTML(u), account: () => accountHTML(u), connections: connectionsHTML, developer: () => `<div id="dev-tab" class="contents"></div>` }[section]()}</div>`;
+      <div class="grid gap-4 lg:grid-cols-2">${{ general: () => generalHTML(u), account: () => accountHTML(u), connections: () => connectionsHTML(u), developer: () => `<div id="dev-tab" class="contents"></div>` }[section]()}</div>`;
     bind();
   };
   const bind = () => {
@@ -77,11 +77,12 @@ export async function renderSettings(view, state) {
       renderDevTab($("#dev-tab", view), u, { admin: false }); // the logs, bug reports and server tools are in Admin → Server
     } else {
       renderHardcover($("#hardcover-card", view));
-      renderReadwise($("#readwise-card", view));
-      renderAgentCard($("#agent-card", view));
-      renderKeys($("#keys-card", view), state);
       renderLibbyCard($("#libby-card", view));
-      if (u.role !== "friend") renderABSCard($("#abs-card", view)); // the family's audiobook server
+      if (u.role === "friend") return; // the server refuses a friend the rest
+      renderReadwise($("#readwise-card", view));
+      if (canManage(u)) renderAgentCard($("#agent-card", view), u); // an AI app's ratings count for the whole family
+      renderKeys($("#keys-card", view), state);
+      renderABSCard($("#abs-card", view)); // the family's audiobook server
     }
   };
   view.onclick = (e) => {

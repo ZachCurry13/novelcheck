@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS book_digests (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- The parts of a Deep Scan already read (JSON list of {label, result, digest}), so a scan stopped by a restart goes on from the last
+-- The parts of a Deep Scan already read (JSON list of {label, words, result, digest}), so a scan stopped by a restart goes on from the last
 -- finished part instead of starting the book again. Removed when the scan ends.
 CREATE TABLE IF NOT EXISTS deep_progress (
     deep_id    INTEGER PRIMARY KEY REFERENCES deep_reads(id) ON DELETE CASCADE,
@@ -324,7 +324,7 @@ CREATE TABLE IF NOT EXISTS deep_reads (
     model        TEXT NOT NULL DEFAULT '',
     notes        TEXT NOT NULL DEFAULT '',
     error        TEXT NOT NULL DEFAULT '',
-    source       TEXT NOT NULL DEFAULT 'admin', -- admin | request | batch | auto (a chosen user's Nightstand)
+    source       TEXT NOT NULL DEFAULT 'admin', -- admin | request | batch | auto (a chosen user's Nightstand) | agent (read by an AI app)
     prev_level   INTEGER,                       -- peppers before the scan (the blurb rating); NULL = unrated
     new_level    INTEGER,                       -- peppers the full text earned
     checks       INTEGER NOT NULL DEFAULT 1,    -- version of Deep Scan's checks it was made with (store.DeepChecks)
@@ -1228,6 +1228,7 @@ CREATE TABLE IF NOT EXISTS api_keys (
     created_at INTEGER NOT NULL,
     last_used  INTEGER NOT NULL DEFAULT 0,
     diagnostics INTEGER NOT NULL DEFAULT 0, -- 1: may also read the server's errors and health (an admin's key only)
-    agent INTEGER NOT NULL DEFAULT 0, -- 1: an agent key: may also check and rate books through /api/agent
-    expires_at INTEGER NOT NULL DEFAULT 0 -- unix seconds; 0 = never
+    agent INTEGER NOT NULL DEFAULT 0, -- 1: an agent key (a parent's only): an AI app may also check, rate and deep scan books
+    expires_at INTEGER NOT NULL DEFAULT 0, -- unix seconds; 0 = never
+    connector INTEGER NOT NULL DEFAULT 0 -- the version of the connector's tool list the AI app has; 0 = not used yet
 );

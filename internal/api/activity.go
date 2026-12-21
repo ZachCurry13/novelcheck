@@ -146,14 +146,39 @@ func (s *Server) activitySection(line func(string, ...any)) {
 	line("%s", txt)
 }
 
-// safeAddress is a request's path and query with anything secret taken out: the token in an OPDS address
-// (/opds/<token>/…) and query values whose name says token, code, key, password, secret or signature.
-func safeAddress(u *url.URL) string {
-	p := u.Path
-	if parts := strings.Split(p, "/"); len(parts) > 2 && parts[1] == "opds" && parts[2] != "book" && parts[2] != "" {
-		parts[2] = "(token)"
-		p = strings.Join(parts, "/")
+// safePath is a path with the secret in it taken out: an AI app's key (/mcp/<key>), a private OPDS address
+// (/opds/<token>/…), a bug link (/bugs/<token>) or a wish feed (/feed/wishes/<token>).
+func safePath(p string) string {
+	parts, i := strings.Split(p, "/"), 2
+	if strings.HasPrefix(p, "/feed/wishes/") {
+		i = 3
+	} else if len(parts) < 3 || parts[1] != "mcp" && parts[1] != "bugs" && parts[1] != "opds" ||
+		parts[1] == "opds" && (parts[2] == "book" || strings.HasPrefix(parts[2], "search")) {
+		return p
 	}
+	if parts[i] == "" {
+		return p
+	}
+	parts[i] = "(token)"
+	return strings.Join(parts, "/")
+}
+
+// hideSecrets keeps such a secret out of the request log: the router still sees the real path.
+func hideSecrets(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := r.URL.EscapedPath(); safePath(p) != p {
+			r2 := *r // the headers stay shared: they carry the signed-in name to the recorder
+			r2.RequestURI = safePath(p)
+			r = &r2
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// safeAddress is a request's path and query with anything secret taken out: what safePath hides, and query values whose
+// name says token, code, key, password, secret or signature.
+func safeAddress(u *url.URL) string {
+	p := safePath(u.Path)
 	if u.RawQuery == "" {
 		return p
 	}

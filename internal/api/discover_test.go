@@ -33,3 +33,11 @@ func TestDiscoverAPI(t *testing.T) {
 		t.Fatalf("switched off: %d", res.StatusCode)
 	}
 }
+
+// Nothing to show is an empty list: with null the page broke instead of saying so.
+func TestDiscoverWithNothingToShow(t *testing.T) {
+	srv, _ := setup(t)
+	if _, out := login(t, srv, "admin", "adminpass1").do("GET", "/api/discover", nil, false); out["rows"] == nil {
+		t.Fatalf("rows: %v", out)
+	}
+}

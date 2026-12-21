@@ -21,9 +21,17 @@ func TestHomeForEachKindOfPerson(t *testing.T) {
 	admin := login(t, srv, "admin", "adminpass1")
 	admin.do("POST", "/api/admin/users", map[string]any{"username": "kid", "password": "kidpass12"}, true)
 	kid := login(t, srv, "kid", "kidpass12")
+	for title, name := range map[string]string{"On The Shelf": store.CalibreCatalogName, "Seen In A Shop": store.LookedUpCatalog} {
+		id, _ := st.UpsertBook(title, "A. Writer", "", "")
+		cat, _ := st.EnsureCatalog(name, "custom")
+		_ = st.AddCopy(cat, id, "", "list", "")
+	}
 	_, ah := admin.do("GET", "/api/home", nil, false)
 	if ah["inbox"] == nil || ah["health"] == nil || ah["requests"] == nil {
 		t.Fatalf("an admin gets the inbox, health and asks: %v", ah)
+	}
+	if fresh, _ := ah["new_books"].([]any); len(fresh) != 1 || fresh[0].(map[string]any)["title"] != "On The Shelf" {
+		t.Fatalf("a book only looked up is not new in the library: %v", ah["new_books"])
 	}
 	_, kh := kid.do("GET", "/api/home", nil, false)
 	if kh["inbox"] != nil || kh["health"] != nil || kh["requests"] != nil || kh["next_up"] == nil {
@@ -32,7 +40,6 @@ func TestHomeForEachKindOfPerson(t *testing.T) {
 	if res, _ := kid.do("GET", "/api/admin/health", nil, false); res.StatusCode != http.StatusForbidden {
 		t.Fatalf("health is for admins: %d", res.StatusCode)
 	}
-	_ = st
 }
 
 // A kid asks for a book; a parent says yes: the book is OK for kids and on the kid's Nightstand. A book not in the library is approved and waits.
@@ -85,6 +92,9 @@ func TestDisagreeAndAccuracy(t *testing.T) {
 	admin := login(t, srv, "admin", "adminpass1")
 	admin.do("POST", "/api/admin/users", map[string]any{"username": "kid", "password": "kidpass12"}, true)
 	kid := login(t, srv, "kid", "kidpass12")
+	if _, acc := admin.do("GET", "/api/admin/accuracy", nil, false); acc["models"] == nil {
+		t.Fatalf("no levels yet is an empty list, or the page breaks: %v", acc)
+	}
 	id, _ := st.UpsertBook("Fourth Wing", "Rebecca Yarros", "", "")
 	lvl := 3
 	_ = st.SaveAnalysis(id, store.Analysis{SpiceLevel: &lvl, Model: "test-model"})
@@ -413,11 +423,20 @@ func TestOlderAppIsOnlyANote(t *testing.T) {
 
 // "Running now": admins see what the server is doing; kids cannot ask.
 func TestRunningNow(t *testing.T) {
-	srv, _ := setup(t)
+	srv, st := setup(t)
 	admin := login(t, srv, "admin", "adminpass1")
 	_, r := admin.do("GET", "/api/admin/running", nil, false)
 	if list, ok := r["running"].([]any); !ok || len(list) != 0 {
 		t.Fatalf("nothing runs on a fresh server: %v", r)
+	}
+	for title, how := range map[string]string{"By The Server": "admin", "Left By An AI App": "agent"} {
+		id, _ := st.UpsertBook(title, "A. Writer", "", "")
+		st.DB.MustExec(`INSERT INTO deep_reads (book_id, status, source, updated_at) VALUES (?, 'reading', ?, datetime('now', '-1 hour'))`, id, how)
+	}
+	admin.do("POST", "/api/home/snooze", map[string]any{"id": "setup"}, true) // a change, so the page is worked out again
+	_, r = admin.do("GET", "/api/admin/running", nil, false)
+	if list, _ := r["running"].([]any); len(list) != 1 || list[0].(map[string]any)["title"] != "Deep Scan: By The Server" {
+		t.Fatalf("a scan its AI app left an hour ago is not running: %v", r)
 	}
 	admin.do("POST", "/api/admin/users", map[string]any{"username": "kid4", "password": "kidpass12"}, true)
 	kid := login(t, srv, "kid4", "kidpass12")

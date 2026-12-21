@@ -49,19 +49,26 @@ func (s *Server) agentLookup(u *store.User, f enrich.Found) agentOut {
 		return agentErr(http.StatusNotFound, "no such book")
 	}
 	noteCheckRun(checkRun{At: start, User: u.Username, What: "agent", Title: b.Title, Lookup: time.Since(start)})
-	if u.IsFriend() { // her check: nothing about the family's copies or wishes
-		s.Store.NoteFriendCheck(u, id)
-		store.HideFamily(u, b)
-	}
 	if b.Status == "analyzed" {
-		return agentOut{http.StatusOK, map[string]any{"rated": true, "book": b}}
+		return agentOut{http.StatusOK, map[string]any{"rated": true, "book": agentBook(b)}}
 	}
+	s.agentAsked.Store(id, true)
 	flags, _ := s.Store.CustomFlags()
 	return agentOut{http.StatusOK, map[string]any{"rated": false, "book_id": id, "title": b.Title, "author": b.Author,
 		"rules": llm.SystemPromptFor(s.Store.Setting(store.KeyLanguage), flags), "question": llm.UserPrompt(b.Title, b.Author, b.Blurb)}}
 }
 
-// agentRate saves a helper's rating of book id; text is the JSON answer the rules ask for. A book already rated keeps its rating.
+// agentBook is what an AI app is told about a rated book: its rating, and nothing about the family (who approved it, which
+// copies there are).
+func agentBook(b *store.Book) map[string]any {
+	return map[string]any{"id": b.ID, "title": b.Title, "author": b.Author, "spice_level": b.SpiceLevel, "spice_reason": b.SpiceReason,
+		"nudity": b.Nudity, "solo_acts": b.SoloActs, "heavy_innuendo": b.HeavyInnuendo, "playful_fantasy": b.PlayfulFantasy,
+		"dark_occult": b.DarkOccult, "demonic_presence": b.DemonicPresence, "content": b.Content, "custom_flags": b.CustomFlags,
+		"summary_verdict": b.SummaryVerdict, "premise": b.Premise, "confidence": b.Confidence, "analysis_model": b.AnalysisModel}
+}
+
+// agentRate saves a helper's rating of book id; text is the JSON answer the rules ask for. A book already rated keeps its
+// rating, except one the server's own AI made after the rules were handed out: automatic rating works on a looked-up book too.
 func (s *Server) agentRate(u *store.User, id int64, text, app string) agentOut {
 	v, err := llm.ParseVerdict(text)
 	if err != nil {
@@ -71,18 +78,18 @@ func (s *Server) agentRate(u *store.User, id int64, text, app string) agentOut {
 	if err != nil {
 		return agentErr(http.StatusNotFound, "no book with book_id "+strconv.FormatInt(id, 10))
 	}
-	if b.Status == "analyzed" {
+	if _, asked := s.agentAsked.Load(b.ID); b.Status == "analyzed" && (!asked || store.KeepsRating(b)) {
 		return agentErr(http.StatusConflict, "that book already has a rating; look it up again to read it")
 	}
 	if err := s.Store.SaveAnalysis(b.ID, v.ToAnalysis(store.AgentLabel(app))); err != nil {
 		return agentErr(http.StatusInternalServerError, "could not save the rating")
 	}
+	s.agentAsked.Delete(b.ID)
 	noteCheckRun(checkRun{At: time.Now(), User: u.Username, What: "agent rating", Title: b.Title})
-	b, _ = s.Store.BookByID(b.ID, nil)
-	if u.IsFriend() {
-		store.HideFamily(u, b)
+	if b, err = s.Store.BookByID(b.ID, nil); err != nil {
+		return agentErr(http.StatusNotFound, "the book was deleted meanwhile")
 	}
-	return agentOut{http.StatusOK, map[string]any{"rated": true, "book": b}}
+	return agentOut{http.StatusOK, map[string]any{"rated": true, "book": agentBook(b)}}
 }
 
 // handleAgentCheck: POST /api/agent/check {"title","author","isbn"}.

@@ -15,13 +15,19 @@ type APIKey struct {
 	Diag     bool   `db:"diagnostics" json:"diagnostics"`
 	Agent    bool   `db:"agent" json:"agent"`
 	Expires  int64  `db:"expires_at" json:"expires_at"` // 0 = never
+	Outdated bool   `db:"outdated" json:"outdated"`     // the AI app using it has an older list of the connector's tools
 }
 
 const maxAPIKeys = 10
 
+// ConnectorVersion goes up when the connector's tools change. An AI app may keep the list it read when the connector was
+// added, so a key whose app still uses an older list gets a note to add the connector again (api_keys.connector).
+const ConnectorVersion = 2
+
 func (s *Store) APIKeys(userID int64) []APIKey {
 	out := []APIKey{}
-	_ = s.DB.Select(&out, `SELECT id, name, created_at, last_used, diagnostics, agent, expires_at FROM api_keys WHERE user_id = ? ORDER BY id`, userID)
+	_ = s.DB.Select(&out, `SELECT id, name, created_at, last_used, diagnostics, agent, expires_at, connector > 0 AND connector < ? AS outdated
+		FROM api_keys WHERE user_id = ? ORDER BY id`, ConnectorVersion, userID)
 	return out
 }
 
@@ -49,8 +55,20 @@ func (s *Store) DeleteAPIKey(userID, id int64) bool {
 	return err == nil && n > 0
 }
 
-// UserByAPIKey is the person a key (by its digest) belongs to, what extra it may do (diagnostics: an admin's key only),
-// and notes that it was used.
+// NoteConnector notes which list of tools the AI app with this key has: today's when it just read the list, else an older
+// one (it called a tool without having read the list since it changed). It says whether that list is older than today's.
+func (s *Store) NoteConnector(digest string, listed bool) (old bool) {
+	v := 1
+	if listed {
+		v = ConnectorVersion
+	}
+	_, _ = s.DB.Exec(`UPDATE api_keys SET connector = ? WHERE digest = ? AND connector < ?`, v, digest, v)
+	_ = s.DB.Get(&old, `SELECT connector < ? FROM api_keys WHERE digest = ?`, ConnectorVersion, digest)
+	return old
+}
+
+// UserByAPIKey is the person a key (by its digest) belongs to, what extra it may do (diagnostics: an admin's key only;
+// agent: a parent's, as an AI app's rating counts for the whole family), and notes that it was used.
 func (s *Store) UserByAPIKey(digest string) (u *User, diag, agent bool, err error) {
 	var id, uid int64
 	if err = s.DB.QueryRow(`SELECT id, user_id, diagnostics, agent FROM api_keys WHERE digest = ? AND (expires_at = 0 OR expires_at > ?)`, digest, time.Now().Unix()).Scan(&id, &uid, &diag, &agent); err != nil {
@@ -58,5 +76,5 @@ func (s *Store) UserByAPIKey(digest string) (u *User, diag, agent bool, err erro
 	}
 	_, _ = s.DB.Exec(`UPDATE api_keys SET last_used = ? WHERE id = ?`, time.Now().Unix(), id)
 	u, err = s.UserByID(uid)
-	return u, diag && u != nil && u.Role == RoleAdmin, agent, err
+	return u, diag && u != nil && u.Role == RoleAdmin, agent && u != nil && u.CanManage(), err
 }

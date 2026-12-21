@@ -19,7 +19,7 @@ var friendRoutes = []struct {
 	{"GET", regexp.MustCompile(`^/api/me$`)},
 	{"DELETE", regexp.MustCompile(`^/api/me/view-as$`)}, // an admin viewing as her goes back to their own account
 	{"PUT", regexp.MustCompile(`^/api/me/(password|pin|guide-seen|start-page|appearance)$`)},
-	{"", regexp.MustCompile(`^/api/me/searches$`)},
+	{"", regexp.MustCompile(`^/api/me/(searches|library-default)$`)}, // the default can only name libraries the friend can see
 	{"POST", regexp.MustCompile(`^/api/me/bug-report$`)},
 	{"", regexp.MustCompile(`^/api/activity/(status|events)$`)},
 	{"GET", regexp.MustCompile(`^/api/me/reading-stats$`)},
@@ -42,8 +42,6 @@ var friendRoutes = []struct {
 	{"DELETE", regexp.MustCompile(`^/api/queue/\d+$`)},
 	{"POST", regexp.MustCompile(`^/api/check$`)},
 	{"GET", regexp.MustCompile(`^/api/check/jobs/[0-9a-f]+$`)},
-	{"GET", regexp.MustCompile(`^/api/agent/guide$`)},
-	{"POST", regexp.MustCompile(`^/api/agent/(check|ratings)$`)},
 }
 
 // friendGuard refuses a friend everything outside friendRoutes.

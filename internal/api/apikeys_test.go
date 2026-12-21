@@ -134,7 +134,7 @@ func TestAgentKey(t *testing.T) {
 	verdict := `{"spice_level": 2, "spice_reason": "passionate kissing", "confidence": "high", "summary_verdict": "Kissing only.", "premise": "Two rivals."}`
 	c, out = send(ak, "POST", "/api/agent/ratings", `{"book_id":`+itoa(int64(id))+`,"verdict":`+verdict+`}`)
 	book, _ := out["book"].(map[string]any)
-	if c != 200 || book["status"] != "analyzed" || book["spice_level"] != float64(2) {
+	if c != 200 || out["rated"] != true || book["spice_level"] != float64(2) {
 		t.Fatalf("a good rating is saved: %d %v", c, out)
 	}
 	if c, _ := send(ak, "POST", "/api/agent/ratings", `{"book_id":`+itoa(int64(id))+`,"verdict":`+verdict+`}`); c != 409 {

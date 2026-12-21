@@ -240,6 +240,12 @@ func TestLibraryDefault(t *testing.T) {
 	if _, out := admin.do("PUT", "/api/me/library-default", map[string]any{"catalogs": []int64{}}, true); len(out["catalogs"].([]any)) != 0 {
 		t.Fatalf("clear: %v", out)
 	}
+	// A friend's Library has the same button; the family's library can't be named there.
+	admin.do("POST", "/api/admin/users", map[string]any{"username": "pal", "password": "palpass1234", "role": "friend"}, true)
+	pal := login(t, srv, "pal", "palpass1234")
+	if res, out := pal.do("PUT", "/api/me/library-default", map[string]any{"catalogs": []int64{cal}, "medium": "digital"}, true); res.StatusCode != 200 || out["medium"] != "digital" || len(out["catalogs"].([]any)) != 0 {
+		t.Fatalf("a friend's default: %d %v", res.StatusCode, out)
+	}
 }
 
 // Digital shows books with an e-book or audiobook copy, Physical the books on the shelf (a paper copy).

@@ -12,7 +12,9 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-func tinyEPUB(t *testing.T, path string) {
+func tinyEPUB(t *testing.T, path string) { epubOf(t, path, strings.Repeat("word ", 900)) }
+
+func epubOf(t *testing.T, path, text string) {
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	f, err := os.Create(path)
 	if err != nil {
@@ -22,7 +24,7 @@ func tinyEPUB(t *testing.T, path string) {
 	for name, body := range map[string]string{
 		"META-INF/container.xml": `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`,
 		"c.opf":                  `<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>`,
-		"a.xhtml":                "<html><body><h1>Chapter 1</h1><p>" + strings.Repeat("word ", 900) + "</p></body></html>",
+		"a.xhtml":                "<html><body><h1>Chapter 1</h1><p>" + text + "</p></body></html>",
 	} {
 		w, _ := zw.Create(name)
 		_, _ = w.Write([]byte(body))
@@ -123,5 +125,35 @@ func TestDeepScanWorkflow(t *testing.T) {
 	}
 	if changes[d.Title] != "2→4" {
 		t.Fatalf("queue banner for %q: %v", d.Title, changes)
+	}
+}
+
+// What happens in a scene is for parents: a kid who may open the book gets where and how high, as the page shows it.
+func TestScenesStayWithParents(t *testing.T) {
+	srv, st := setupWith(t, nil)
+	admin := login(t, srv, "admin", "adminpass1")
+	id, _ := st.UpsertBook("Some Book", "A", "", "")
+	two := 2
+	_ = st.SaveAnalysis(id, store.Analysis{SpiceLevel: &two, Model: "gpt"})
+	_ = st.SetApproved(id, true, "admin") // a parent's OK: a kid can open it
+	st.DB.MustExec(`INSERT INTO deep_reads (book_id, status, source, notes) VALUES (?, 'done', 'admin',
+		'[{"label":"Chapter 2","level":3,"note":"Anna undresses.","scene":"A love scene."},{"label":"Preview","level":0,"note":"about 900 words","left_out":true}]')`, id)
+	admin.do("POST", "/api/admin/users", map[string]string{"username": "kid", "password": "password12"}, true)
+	notes := func(c *client) string {
+		res, out := c.do("GET", "/api/books/"+itoa(id)+"/deep-scan", nil, false)
+		if res.StatusCode != 200 {
+			t.Fatalf("%d %v", res.StatusCode, out)
+		}
+		return out["latest"].(map[string]any)["notes"].(string)
+	}
+	if got := notes(admin); !strings.Contains(got, "Anna undresses.") || !strings.Contains(got, "A love scene.") {
+		t.Errorf("a parent sees it all: %s", got)
+	}
+	got := notes(login(t, srv, "kid", "password12"))
+	if strings.Contains(got, "undresses") || strings.Contains(got, "love scene") {
+		t.Errorf("sent to a kid's account: %s", got)
+	}
+	if !strings.Contains(got, `"Chapter 2","level":3`) || !strings.Contains(got, "about 900 words") {
+		t.Errorf("a kid still gets where and how high: %s", got)
 	}
 }

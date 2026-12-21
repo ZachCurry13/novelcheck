@@ -48,7 +48,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	out["next_up"] = next
 	fresh := []homeBook{}
-	if books, _, err := s.Store.ListBooks(store.BookFilter{Sort: "recent", Limit: 8}, u); err == nil {
+	if books, _, err := s.Store.ListBooks(store.BookFilter{Sort: "recent", Owned: true, Limit: 8}, u); err == nil {
 		for _, b := range books {
 			fresh = append(fresh, homeBook{ID: b.ID, Title: b.Title, Author: b.Author, Level: b.SpiceLevel})
 		}

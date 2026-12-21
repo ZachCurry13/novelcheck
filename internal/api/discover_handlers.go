@@ -31,13 +31,13 @@ func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 	}
 	// A friend sees every listed book: none of them is left out as "the family has it".
 	rows, owned := discover.Compose(items, newIn, family, u, u.IsFriend() || r.URL.Query().Get("owned") == "1")
-	if rows == nil {
-		rows = []discover.Row{}
-	}
 	if u.IsFriend() {
 		owned = 0
 	} else {
 		rows = append(s.seasonRows(u), rows...)
+	}
+	if rows == nil { // the page needs a list, also when nothing suits the person
+		rows = []discover.Row{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"rows":       rows,

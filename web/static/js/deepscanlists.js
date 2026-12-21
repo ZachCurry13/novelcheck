@@ -7,7 +7,7 @@ import { coverImg } from "./covers.js";
 import { deepChangeLine, when, aboutText } from "./deepscan.js";
 import { PEPPERS, levelBadge, levelTally, kindOf } from "./peppers.js";
 
-const SOURCE = { admin: "started by an admin", request: "requested", batch: "Nightstand batch", auto: "automatic" };
+const SOURCE = { admin: "started by an admin", request: "requested", batch: "Nightstand batch", auto: "automatic", agent: "started in an AI app" };
 
 export const isOpen = (d) => ["requested", "queued", "reading"].includes(d.status);
 
@@ -78,12 +78,12 @@ export function openRow(d, place) {
   const waiting = d.status !== "reading";
   return `<li class="card space-y-2" data-scan="${d.id}" data-book="${d.book_id}" ${waiting ? "data-sortable" : ""}>
     <div class="flex items-start gap-2">${waiting ? `<span class="drag-handle -ml-2" title="Drag to change the order" aria-label="Drag to change the order">⠿</span>` : ""}
-      <div class="min-w-0 flex-1"><span class="text-xs font-semibold ${waiting ? "text-slate-400" : "text-indigo-300"}">${waiting ? (place === 1 ? "Next" : `#${place} in line`) : "Reading now"}</span><br>
+      <div class="min-w-0 flex-1"><span class="text-xs font-semibold ${waiting ? "text-slate-400" : "text-indigo-300"}">${waiting ? (place === 1 ? "Next" : `#${place} in line`) : d.source === "agent" ? "An AI app is reading it" : "Reading now"}</span><br>
       ${title(d)} <span class="text-sm text-slate-400">${esc(d.author || "")}</span></div></div>
     <p class="text-xs text-slate-400">${esc(SOURCE[d.source] || d.source)}${d.requested_by ? ` by ${esc(d.requested_by)}` : ""}
       · ${fmtNum(d.words)} words${d.reason ? ` · “${esc(d.reason)}”` : ""}</p>
     ${d.status === "reading" ? `<div class="space-y-1"><div class="meter-track bg-slate-800"><div class="meter-fill bg-indigo-500" data-pct="${pct}"></div></div>
-      <p class="text-xs text-slate-400">Part ${d.parts_done + 1} of ${d.parts_total} (${pct}%)</p></div>`
+      <p class="text-xs text-slate-400">${d.source === "agent" ? `${d.parts_done} of ${d.parts_total} parts done` : `Part ${d.parts_done + 1} of ${d.parts_total}`} (${pct}%)</p></div>`
       : `<p class="text-xs text-slate-400">${d.status === "requested" ? "Waiting for your approval" : "Waiting to start"}</p>`}
     <div class="flex flex-wrap gap-2">
       ${d.status === "requested" ? `<button data-act="approve" class="btn-primary py-1.5 text-sm">Approve</button><button data-act="decline" class="btn-ghost py-1.5 text-sm">Decline</button>`

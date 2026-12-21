@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -87,5 +88,55 @@ func TestMoveLGBTQ(t *testing.T) {
 	var n int
 	if _ = d.Get(&n, `SELECT COUNT(*) FROM book_content`); n != 0 {
 		t.Fatal("the move ran twice")
+	}
+}
+
+// A book an AI app rated before v2.1.100 says "AI app", not "agent"; other ratings keep their name.
+func TestOldAgentIsNamed(t *testing.T) {
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, m := range []string{"agent", "deep: agent", "qwen3:8b", "manual: agent"} {
+		d.MustExec(`INSERT INTO books (norm_key, title, analysis_model) VALUES (?, 'T', ?)`, i, m)
+	}
+	d.MustExec(`INSERT INTO deep_reads (book_id, status, source, model) VALUES (1, 'reading', 'agent', 'agent')`)
+	d.Close()
+	if d, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var got []string
+	if err := d.Select(&got, `SELECT analysis_model FROM books UNION ALL SELECT model || '/' || source FROM deep_reads`); err != nil {
+		t.Fatal(err)
+	}
+	if want := "[AI app deep: AI app qwen3:8b manual: agent AI app/agent]"; fmt.Sprint(got) != want {
+		t.Errorf("got %v, want %s", got, want)
+	}
+}
+
+// Secrets that got into the error log as part of an address before v2.1.102 are taken out on the next start.
+func TestOldSecretsLeaveTheErrorLog(t *testing.T) {
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"/mcp/ncak_secret", "/opds/secret/book/5/x.epub", "/opds/book/5/x.epub", "/bugs/secret/resolve", "/feed/wishes/secret", "/api/books/5"} {
+		d.MustExec(`INSERT INTO error_log (code, method, path, status) VALUES ('E-1', 'GET', ?, 500)`, p)
+	}
+	d.Close()
+	if d, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var got []string
+	if err := d.Select(&got, `SELECT path FROM error_log ORDER BY id`); err != nil {
+		t.Fatal(err)
+	}
+	want := "[/mcp/(token) /opds/(token) /opds/book/5/x.epub /bugs/(token) /feed/wishes/(token) /api/books/5]"
+	if fmt.Sprint(got) != want {
+		t.Errorf("got %v, want %s", got, want)
 	}
 }

@@ -13,7 +13,7 @@ type DeepRead struct {
 	Title         string `db:"title" json:"title"`
 	Author        string `db:"author" json:"author"`
 	Status        string `db:"status" json:"status"` // requested | queued | reading | done | error | declined | cancelled
-	Source        string `db:"source" json:"source"` // admin | request | batch | auto
+	Source        string `db:"source" json:"source"` // admin | request | batch | auto | agent (read by an AI app)
 	RequestedBy   string `db:"requested_by" json:"requested_by"`
 	Reason        string `db:"reason" json:"reason"`
 	ApprovedBy    string `db:"approved_by" json:"approved_by"`
@@ -22,7 +22,7 @@ type DeepRead struct {
 	PartsDone     int    `db:"parts_done" json:"parts_done"`
 	EstTokens     int    `db:"est_tokens" json:"est_tokens"`
 	Model         string `db:"model" json:"model"`
-	Notes         string `db:"notes" json:"notes"` // JSON: [{"label": "Chapter 12", "level": 4, "note": "…"}]
+	Notes         string `db:"notes" json:"notes"` // JSON: deepread.Note list, [{"label": "Chapter 12", "level": 4, "note": "…"}]
 	Error         string `db:"error" json:"error"`
 	PrevLevel     *int   `db:"prev_level" json:"prev_level"`
 	NewLevel      *int   `db:"new_level" json:"new_level"`
@@ -74,6 +74,7 @@ func (s *Store) RequestDeepRead(bookID int64, source, by, reason string, approve
 	status, approver := "requested", ""
 	if approved {
 		status, approver = "queued", by
+		s.DropAgentScans(bookID, AgentScanIdle)
 	}
 	res, err := s.DB.Exec(`INSERT INTO deep_reads (book_id, status, source, requested_by, reason, approved_by, words, parts_total, est_tokens, position)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM deep_reads))`,

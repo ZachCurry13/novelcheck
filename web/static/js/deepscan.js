@@ -67,6 +67,11 @@ function foundHTML(notes, parents, rated = null) {
     Every part the AI noted (${notes.length})</summary><div class="mt-1">${list}</div></details>`;
 }
 
+// leftOutHTML tells what the scan did not read at the end of the file (a sample of another book), and lets a parent read it.
+// i is the note's place among the scan's notes.
+const leftOutHTML = (n, i, parents) => `<p class="text-xs text-slate-400">Left out at the end, as it isn't this book: “${esc(n.label)}”, ${esc(n.note)}.
+  ${parents ? `<button type="button" data-read="${i}" class="font-semibold text-sky-300 underline">Read it</button>` : ""}</p>`;
+
 // renderDeepSection fills host (in the book window) and wires its buttons.
 export async function renderDeepSection(host, bookId, user, title = "") {
   const info = await get(`/api/books/${bookId}/deep-scan`).catch(() => null);
@@ -76,13 +81,17 @@ export async function renderDeepSection(host, bookId, user, title = "") {
   const admin = can(user, "deep"); // starts and stops scans; anyone else asks
   let body = "";
   if (d?.status === "reading") {
-    body = `<p class="text-sm">Reading part ${d.parts_done + 1} of ${d.parts_total}…</p>`;
+    body = d.source === "agent"
+      ? `<p class="text-sm">An AI app is reading this book: ${d.parts_done} of ${d.parts_total} parts done. If it stopped, ask it to continue the Deep Scan of this book.</p>`
+      : `<p class="text-sm">Reading part ${d.parts_done + 1} of ${d.parts_total}…</p>`;
   } else if (d?.status === "done") {
-    const notes = JSON.parse(d.notes || "[]") || []; // older scans saved "null"
+    const all = JSON.parse(d.notes || "[]") || []; // older scans saved "null"
+    const notes = all.filter((n) => !n.left_out); // a left-out note is the last one, so the places of the others stay right
     body = `<p class="text-sm text-emerald-300">Deep Scanned: the whole book was read${d.model ? ` by ${esc(d.model)}` : ""} (${esc(when(d.updated_at).toLocaleDateString())}).</p>
       ${deepChangeLine(d)}
       ${notes.length ? foundHTML(notes, canManage(user), d.held ? d.proposed_level : d.new_level)
-        : `<p class="text-sm text-slate-400">No romance or flagged content was noted anywhere in the text.</p>`}`;
+        : `<p class="text-sm text-slate-400">No romance or flagged content was noted anywhere in the text.</p>`}
+      ${all.map((n, i) => (n.left_out ? leftOutHTML(n, i, canManage(user)) : "")).join("")}`;
   } else if (d?.status === "error") {
     body = `<p class="text-sm text-rose-300">The last Deep Scan failed: ${esc(d.error)}</p>`;
   } else if (d && STATUS[d.status]) {
@@ -109,7 +118,7 @@ export async function renderDeepSection(host, bookId, user, title = "") {
       const n = JSON.parse(d.notes || "[]")[Number(read.dataset.read)];
       if (!n) return;
       return import("./deepreader.js").then((m) => m.openPassage(d.id, title,
-        { from: n.from || 0, to: n.to || 0, label: n.label, about: aboutText(n) }));
+        { from: n.from || 0, to: n.to || 0, label: n.label, about: n.left_out ? "" : aboutText(n), leftOut: n.left_out }));
     }
     const act = e.target.closest("[data-deep]")?.dataset.deep;
     if (act === "start") {

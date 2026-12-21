@@ -256,10 +256,29 @@ func (w *Worker) process(ctx context.Context, id int64) (saved bool, err error) 
 		cur, err := w.Store.BookByID(id, nil)
 		return err == nil && cur.Status == "processing" // not wiped while waiting
 	})
+	if w.overtaken(b) {
+		return false, nil
+	}
 	if err != nil || a == nil {
 		return false, err
 	}
 	return true, w.Store.SaveAnalysis(id, *a)
+}
+
+// overtaken says the book got a rating while this AI was still working on one (a parent's, an AI app's, a Deep Scan's):
+// that one stays. was is the book as it was before the AI was asked.
+func (w *Worker) overtaken(was *store.Book) bool {
+	cur, err := w.Store.BookByID(was.ID, nil)
+	if err != nil {
+		return true // the book is gone
+	}
+	at := func(b *store.Book) string {
+		if b.AnalyzedAt == nil {
+			return ""
+		}
+		return *b.AnalyzedAt
+	}
+	return cur.Status == "analyzed" && (at(cur) != at(was) || cur.AnalysisModel != was.AnalysisModel)
 }
 
 // rate fetches a blurb if needed, waits for token budget, then asks each
@@ -316,6 +335,9 @@ func (w *Worker) rerateOne(ctx context.Context, id int64) (saved bool, err error
 	a, err := w.rate(ctx, b, func() bool { return true })
 	if err != nil || a == nil {
 		return false, err
+	}
+	if w.overtaken(b) {
+		return false, nil
 	}
 	if keep {
 		return true, w.Store.SaveContent(id, a.Content, store.SourceAI, a.Premise)

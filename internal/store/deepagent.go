@@ -5,17 +5,24 @@ import (
 	"unicode"
 )
 
-// A Deep Scan read by a helper (an AI app through the connector) is a deep_reads row with source "agent" and status
-// "reading", so the server's own AI never takes it; its finished parts are kept in deep_progress like any scan's.
+// A Deep Scan read by an AI app (through the connector or with an agent key) is a deep_reads row with source "agent" and
+// status "reading", so the server's own AI never takes it; its finished parts are kept in deep_progress like any scan's.
 
-// AgentScanStale is how long an agent scan may sit without an answer before it is cancelled (the helper gave up).
-const AgentScanStale = "-6 hours"
+// An AI app stops when it runs out of steps, and the person continues it later. An unfinished scan is kept for a week;
+// after a few hours without an answer it no longer stands in the way when someone starts the server's own scan.
+const (
+	AgentScanKept = "-7 days"
+	AgentScanIdle = "-6 hours"
+)
 
-// OpenDeepRead is the book's Deep Scan that is requested, queued or reading, or nil. A helper's scan nobody answered
-// for AgentScanStale is cancelled first, so it can't block the book for ever.
+// DropAgentScans ends scans an AI app left without an answer for longer than idle: of one book, or of every book (0).
+func (s *Store) DropAgentScans(bookID int64, idle string) {
+	_, _ = s.DB.Exec(`UPDATE deep_reads SET status = 'cancelled', error = 'the AI app stopped answering', updated_at = CURRENT_TIMESTAMP
+		WHERE source = 'agent' AND status = 'reading' AND (? = 0 OR book_id = ?) AND updated_at < datetime('now', ?)`, bookID, bookID, idle)
+}
+
+// OpenDeepRead is the book's Deep Scan that is requested, queued or reading, or nil.
 func (s *Store) OpenDeepRead(bookID int64) *DeepRead {
-	_, _ = s.DB.Exec(`UPDATE deep_reads SET status = 'cancelled', error = 'the helper stopped answering'
-		WHERE book_id = ? AND source = 'agent' AND status = 'reading' AND updated_at < datetime('now', ?)`, bookID, AgentScanStale)
 	var d DeepRead
 	if err := s.DB.Get(&d, `SELECT `+deepCols+` FROM deep_reads d JOIN books b ON b.id = d.book_id
 		WHERE d.book_id = ? AND d.status IN ('requested', 'queued', 'reading') ORDER BY d.id DESC LIMIT 1`, bookID); err != nil {
@@ -24,11 +31,11 @@ func (s *Store) OpenDeepRead(bookID int64) *DeepRead {
 	return &d
 }
 
-// StartAgentDeepRead records a scan a helper reads, already reading (so the server's AI never picks it up).
+// StartAgentDeepRead records a scan an AI app reads, already reading (so the server's AI never picks it up).
 func (s *Store) StartAgentDeepRead(bookID int64, by string, words, parts, estTokens int) (int64, error) {
 	res, err := s.DB.Exec(`INSERT INTO deep_reads (book_id, status, source, requested_by, approved_by, words, parts_total, est_tokens, model, position)
-		VALUES (?, 'reading', 'agent', ?, ?, ?, ?, ?, 'agent', (SELECT COALESCE(MAX(position), 0) + 1 FROM deep_reads))`,
-		bookID, by, by, words, parts, estTokens)
+		VALUES (?, 'reading', 'agent', ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM deep_reads))`,
+		bookID, by, by, words, parts, estTokens, AgentLabel("")) // its own name comes with its answers
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return 0, ErrDeepReadOpen
@@ -38,15 +45,33 @@ func (s *Store) StartAgentDeepRead(bookID int64, by string, words, parts, estTok
 	return res.LastInsertId()
 }
 
-// TakeOverDeepRead hands a queued (approved, not yet started) scan to a helper.
+// TakeOverDeepRead hands a queued (approved, not running) scan to an AI app. What the server's own AI had read of it is
+// forgotten: the result is credited to the app, so the app reads all of it.
 func (s *Store) TakeOverDeepRead(id int64) bool {
-	res, err := s.DB.Exec(`UPDATE deep_reads SET status = 'reading', source = 'agent', model = 'agent', updated_at = CURRENT_TIMESTAMP
-		WHERE id = ? AND status = 'queued'`, id)
-	n, _ := res.RowsAffected()
-	return err == nil && n > 0
+	res, err := s.DB.Exec(`UPDATE deep_reads SET status = 'reading', source = 'agent', model = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND status = 'queued'`, AgentLabel(""), id)
+	if err != nil {
+		return false
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return false
+	}
+	s.ClearDeepProgress(id)
+	return true
 }
 
-// TouchDeepRead notes that the helper is still working on it.
+// ClaimDeepRead marks a queued scan as being read by the server's own AI. False: it was stopped, or an AI app took it,
+// since it was picked from the queue.
+func (s *Store) ClaimDeepRead(id int64) bool {
+	res, err := s.DB.Exec(`UPDATE deep_reads SET status = 'reading', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'queued'`, id)
+	if err != nil {
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n > 0
+}
+
+// TouchDeepRead notes that the AI app is still working on it.
 func (s *Store) TouchDeepRead(id int64, done, total int) {
 	_, _ = s.DB.Exec(`UPDATE deep_reads SET parts_done = ?, parts_total = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'reading'`, done, total, id)
 }

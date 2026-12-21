@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -37,7 +38,11 @@ func (s *Server) handleBookDeepScan(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
-	out := map[string]any{"latest": s.Store.LatestDeepRead(id), "available": false}
+	latest := s.Store.LatestDeepRead(id)
+	if latest != nil && !auth.UserFrom(r).CanManage() {
+		latest.Notes = withoutScenes(latest.Notes)
+	}
+	out := map[string]any{"latest": latest, "available": false}
 	if !auth.UserFrom(r).MayUseAI() {
 		out["why"] = "A parent hasn't turned on AI features for this account."
 	} else if _, e, err := s.Deep.Prepare(id); err != nil {
@@ -47,6 +52,19 @@ func (s *Server) handleBookDeepScan(w http.ResponseWriter, r *http.Request) {
 		out["available"], out["estimate"], out["cost"], out["minutes"] = true, e, s.deepCost(e)+power, minutes
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// withoutScenes is a scan's notes as a kid's page shows them: where and how high, not what happens there.
+func withoutScenes(raw string) string {
+	var notes []deepread.Note
+	_ = json.Unmarshal([]byte(raw), &notes)
+	for i := range notes {
+		if notes[i].Scene = ""; !notes[i].LeftOut { // a left-out note says how long it is, no more
+			notes[i].Note = ""
+		}
+	}
+	out, _ := json.Marshal(notes)
+	return string(out)
 }
 
 // handleStartDeepScan: admins start a Deep Scan; anyone else asks for one.

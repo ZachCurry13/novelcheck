@@ -6,19 +6,20 @@ export const APPS = ["Gemini", "Claude", "ChatGPT", "Another one"];
 
 export const skillMessage = `Create a skill called "NovelCheck helper". Use everything below the line as its instructions. It should run when I send a photo of a book cover, a book title, or ask you to deep scan books.
 ---
-You are a helper for NovelCheck, a family book-rating app. Use the NovelCheck connector for everything (if you are not using it, I will type @NovelCheck). When I send a photo of a book cover or a title: call look_up_book with the title and author. If the book is already rated, show me that rating. If not, rate it yourself by the rules the tool returns, show me the result, and send it with send_rating. When I ask you to deep scan a book ("deep scan the books I'm reading", "the next five on my nightstand", or a title): find it with find_books, ask me to confirm first because the book's text comes to you, then read it with deep_scan_next and deep_scan_answer, one part at a time. If a tool fails, say what failed. Never guess a rating and never use your own opinion of a book.`;
+You are a helper for NovelCheck, a family book-rating app. Use the NovelCheck connector for everything (if you are not using it, I will type @NovelCheck). When I send a photo of a book cover or a title: call look_up_book with the title and author. If the book is already rated, show me that rating. If not, rate it yourself by the rules the tool returns, show me the result, and send it with send_rating. When I ask you to deep scan a book ("deep scan the books I'm reading", "the next five on my nightstand", or a title): find it with find_books, ask me to confirm first because the book's text comes to you, then read it with deep_scan_next and deep_scan_answer, one question at a time. If a tool fails, say what failed. Never guess a rating and never use your own opinion of a book.`;
 
 const li = (html) => `<li>${html}</li>`;
-const COMPUTER = `You need the address on a computer. Tap <b>Copy the address</b> above, open your email app, write a new email <b>to yourself</b>, paste the address in it and send it. Then open that email on the computer and copy the address from it.`;
+const COMPUTER = `You need the address on a computer. Tap <b>Copy the address</b> above, open your email app, write a new email <b>to yourself</b>, paste the address in it and send it. Then open that email on the computer and copy the address from it. (Or open NovelCheck on the computer and do step 1 there.)`;
 
-export const gptInstructions = `You are a helper for NovelCheck, a family book-rating app. First call getGuide and follow it exactly: it tells you how to check a book and what to tell me. When I send a photo of a book cover or a title, check it as the guide says and tell me the result. If a call fails, say so; never guess a rating.`;
+export const gptInstructions = `You are a helper for NovelCheck, a family book-rating app. First call getGuide and follow it exactly: it tells you how to check a book and what to tell me. When I send a photo of a book cover or a title, check it as the guide says and tell me the result. When I ask you to deep scan a book, do that as the guide says. If a call fails, say so; never guess a rating.`;
 
-// stepsFor: the numbered steps for one AI app. They come from each app's help pages and were not all tried.
+// stepsFor: the numbered steps for one AI app (December 2026). Gemini's worked in a real test; the others come from each
+// app's help pages.
 export function stepsFor(app) {
   if (app === "Gemini") {
-    return [li(COMPUTER),
-      li(`On a computer, open <b>gemini.google.com</b> and sign in. Click <b>Settings</b>, then <b>Connected Apps</b> (or <b>Personal Intelligence</b> if you don't see it), then <b>Add a custom app</b>. Name it NovelCheck, paste the address and click <b>Next</b>. If it asks for a sign-in, a client ID or a secret, stop and tell me what it says.`),
-      li(`That is all the setup. Try it first: in a Gemini chat type <b>@NovelCheck</b> and a book title. <b>Only if Gemini ignores NovelCheck</b> when you send a cover photo without the @, paste this message in any Gemini chat (your phone is fine): Gemini saves a "NovelCheck helper" skill so it uses NovelCheck by itself. It has no key in it.
+    return [li(`Tap <b>Copy the address</b> above. Then open <b>gemini.google.com</b> in a browser (your phone's browser works; the Gemini app itself doesn't have this setting) and sign in to Gemini.`),
+      li(`Open <b>Settings</b>, then <b>Connected Apps</b> (or <b>Personal Intelligence</b> if you don't see it), then <b>Add a custom app</b>. Name it NovelCheck, paste the address and click <b>Next</b>. Gemini lists NovelCheck's five tools (look_up_book and so on): save it. It needs no sign-in, client ID or secret; if it asks for one, check that you pasted the whole address.`),
+      li(`That is all the setup. In a Gemini chat, on the phone too, type <b>@NovelCheck</b> and a book title. Before Gemini saves something in NovelCheck it asks you: tap <b>Allow</b>. <b>Only if Gemini ignores NovelCheck</b> when you send a cover photo without the @, paste this message in any Gemini chat (your phone is fine): Gemini saves a "NovelCheck helper" skill so it uses NovelCheck by itself. It has no key in it.
         <textarea readonly rows="4" class="input mt-1 w-full font-mono text-xs select-all">${esc(skillMessage)}</textarea>
         <button type="button" data-copy="skill" class="btn-secondary mt-1 px-3 py-1 text-sm">Copy the skill message</button>`)];
   }

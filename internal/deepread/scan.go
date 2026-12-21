@@ -21,13 +21,30 @@ type Note struct {
 	Scene string `json:"scene,omitempty"` // for the admin: what happens in the scene (parts at 3+)
 	From  int    `json:"from"`            // where the part is in the book, in words (for the reader)
 	To    int    `json:"to"`
+
+	LeftOut bool `json:"left_out,omitempty"` // not read: a sample of another book or the like at the end of the file
 }
 
-// savedPart is one finished part of a scan, kept so a restart can go on after it.
+// savedPart is one finished part of a scan, kept so a restart (or an AI app continuing later) can go on after it.
 type savedPart struct {
 	Label  string
+	Words  int // 0 in progress saved before v2.1.102
 	Result llm.PartResult
 	Digest string
+}
+
+// savedParts is the parts of a scan finished so far, as long as they are still the book's parts: the same label and
+// length. Another part size (another AI) or a changed file starts again where they differ, so nothing is skipped.
+func (r *Runner) savedParts(id int64, parts []Part) []savedPart {
+	var saved []savedPart
+	if raw := r.Store.DeepProgress(id); raw != "" {
+		_ = json.Unmarshal([]byte(raw), &saved)
+	}
+	n := 0
+	for n < len(saved) && n < len(parts) && saved[n].Label == parts[n].Label && (saved[n].Words == parts[n].Words || saved[n].Words == 0) {
+		n++
+	}
+	return saved[:n]
 }
 
 // partTries is how often a part is tried before the scan fails; retryWait
@@ -38,6 +55,9 @@ var retryWait = 5 * time.Second
 
 // scan reads one book part by part and saves the combined rating.
 func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
+	if !r.Store.ClaimDeepRead(d.ID) {
+		return nil
+	}
 	book, err := r.Store.BookByID(d.BookID, nil)
 	if err != nil {
 		return nil // the book was removed meanwhile
@@ -54,20 +74,13 @@ func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
 	prev := book.SpiceLevel
 	var results []llm.PartResult
 	var digest []store.DigestPart
-	model := ""
-	// A scan stopped by a restart goes on after the last part it finished, when those parts are still the same.
-	var saved []savedPart
-	if raw := r.Store.DeepProgress(d.ID); raw != "" {
-		_ = json.Unmarshal([]byte(raw), &saved)
+	model := d.Model                   // of the parts read before a restart, if any
+	saved := r.savedParts(d.ID, parts) // a scan stopped by a restart goes on after the last part it finished
+	for _, p := range saved {
+		results = append(results, p.Result)
+		digest = append(digest, store.DigestPart{Label: p.Label, Text: p.Digest})
 	}
-	resumed := 0
-	for resumed < len(saved) && resumed < len(parts) && saved[resumed].Label == parts[resumed].Label {
-		results = append(results, saved[resumed].Result)
-		digest = append(digest, store.DigestPart{Label: saved[resumed].Label, Text: saved[resumed].Digest})
-		resumed++
-	}
-	saved = saved[:resumed]
-	for i := resumed; i < len(parts); i++ {
+	for i := len(saved); i < len(parts); i++ {
 		p := parts[i]
 		if r.Store.DeepReadStatus(d.ID) == "cancelled" {
 			return nil
@@ -112,13 +125,12 @@ func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
 		results = append(results, res)
 		digest = append(digest, store.DigestPart{Label: p.Label, Text: res.Digest})
 		if len(results) == i+1 { // no part was split on the way: this one can be resumed from
-			saved = append(saved, savedPart{Label: p.Label, Result: res, Digest: res.Digest})
+			saved = append(saved, savedPart{Label: p.Label, Words: p.Words, Result: res, Digest: res.Digest})
 			if raw, err := json.Marshal(saved); err == nil {
 				r.Store.SaveDeepProgress(d.ID, string(raw))
 			}
 		}
 	}
-	r.Store.ClearDeepProgress(d.ID) // the whole book is read
 	_ = r.Store.SetDeepProgress(d.ID, len(parts), len(parts), model, prev)
 
 	_ = r.Store.SaveDigest(book.ID, digest, model) // kept for questions about the book, whether or not the rating waits for an admin
@@ -128,7 +140,8 @@ func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
 	return r.conclude(d, book, a, notes, results, prev)
 }
 
-// conclude saves a finished scan's combined rating: held for an admin after a big raise, else applied.
+// conclude saves a finished scan's combined rating: held for an admin after a big raise, else applied. The saved parts are
+// forgotten only once that worked.
 func (r *Runner) conclude(d *store.DeepRead, book *store.Book, a store.Analysis, notes []Note, results []llm.PartResult, prev *int) error {
 	if a.SummaryVerdict == "" {
 		a.SummaryVerdict = book.SummaryVerdict
@@ -136,12 +149,16 @@ func (r *Runner) conclude(d *store.DeepRead, book *store.Book, a store.Analysis,
 	if notes == nil {
 		notes = []Note{} // saved as [] (a nil list would be saved as null, which the book page can't read)
 	}
+	if n, ok := r.leftOut(book.ID); ok {
+		notes = append(notes, n)
+	}
 	raw, _ := json.Marshal(notes)
 	if bigJump(prev, *a.SpiceLevel) || onePassage(prev, *a.SpiceLevel, results) {
 		// A big raise waits for an admin, with the evidence, instead of applying.
 		if err := r.Store.HoldDeepRead(d.ID, string(raw), a, *a.SpiceLevel); err != nil {
 			return err
 		}
+		r.Store.ClearDeepProgress(d.ID)
 		r.Store.Notify("warning", "deep-scan-review", fmt.Sprintf("Deep Scan suggests raising “%s” from spice level %d to %d. Review it before it applies.",
 			book.Title, *prev, *a.SpiceLevel), "#/deepscan?review")
 		return nil
@@ -152,6 +169,7 @@ func (r *Runner) conclude(d *store.DeepRead, book *store.Book, a store.Analysis,
 	if err := r.Store.FinishDeepRead(d.ID, "done", string(raw), "", a.SpiceLevel); err != nil {
 		return err
 	}
+	r.Store.ClearDeepProgress(d.ID)
 	r.announce(book.Title, prev, *a.SpiceLevel)
 	return nil
 }

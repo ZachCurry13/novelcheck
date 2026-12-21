@@ -4,11 +4,47 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.102]
+
+### 🔒 Who can use an AI app, and what it gets
+- **Parents only.** Rating a book with an AI app (the Agent connection, or "Rate with my AI app") is now for admins and editors, like rating by hand. A kid's or a friend's account could do it too, and that rating counted for the whole family. An AI-app key made by a kid or a friend can no longer look up or rate books. {admin}
+- **Deep Scans by an AI app** need an admin who may start Deep Scans, at every step. Starting one already did, but any account's key could go on with one that was approved or half done, and so decide the rating. {admin}
+- **Make a new connector address.** When a call through the connector failed or was slow, the error log kept the whole address with its key, and bug reports include that log. The private addresses of the OPDS catalog, the bug link and the wish feed could get in the same way. They are hidden now, and old entries are cleaned when this version starts. {admin}
+- **An AI app gets the rating, not the family.** What it was sent about a rated book also named the parent who approved it. {admin}
+- **Scene descriptions stay with parents.** The page never showed them to a kid, but the server sent them along for a book the kid may open. {admin}
+
+### 🧬 Deep Scan
+- **An AI app's scan is judged in 8,000-word parts again**, two to a step, each with its own answer: still about seven steps for a novel. The rules count how many parts reach a level, so the 16,000-word parts of 2.1.101 could end lower: a 32,000-word book that is explicit throughout got 4 instead of 5. A scan an AI app finished on 2.1.101 is worth doing again. {admin}
+- **Only what isn't the book is left out at its end.** Since 2.1.99 a Deep Scan stops at a preview of the next book, "Also by" and the like. It could also stop at a character's journal, before an epilogue, or after the first story of a collection, so real text went unread. Now it goes on when the story does, leaves out at most 15,000 words, and the result says what was left out, with a button to read it. {admin}
+- **A part that is only partly another book** (an ad, a sample) is judged on the rest of it. {admin}
+- **An answer an AI app sends twice is saved once.** The second one could count for the next part, which then was never read. {admin}
+- **A stopped scan by an AI app is kept for a week**, not six hours. After six hours without an answer you can still start your server's own scan instead. {admin}
+- **A restart at the very end of a scan** no longer loses the finished parts. {admin}
+
+### 🌶 Ratings
+- **A late answer no longer replaces a newer rating.** If a parent, an AI app or a Deep Scan rated a book while your server's AI was still working on it, the server's answer came last and won, or marked the book as failed. {admin}
+- **The AI app you asked wins over automatic rating.** If automatic rating got to the book first, the AI app's answer was refused. Now it replaces the automatic rating, never a parent's. The automatic second opinion for unsure ratings leaves an AI app's rating alone too. {admin}
+
+### 🔌 The connector
+- **It tells you when it is out of date.** If its tools have changed since you added it in your AI app, as with this version, the Agent connection card, the list of keys and the AI app say so. It keeps working. To update it: remove NovelCheck in the AI app, make a new address, add it again, and delete the old key. {admin}
+- **It asks before a Deep Scan**, once, naming the books, because their text goes to the AI app. The app said it did, but its instructions left that out. {admin}
+- The Gemini steps match its screens (a phone's browser works too), and the texts say what a key can do. {admin}
+- Not tried in a real AI app yet: two parts to a step, asking first, and the out-of-date note. {admin}
+
+### 🧹 Pages
+- **Discover opens when it has nothing to show yet.** It never finished loading for someone whose settings leave no listed book.
+- **"New in the library" on Home** leaves out books that were only looked up in Check a book.
+- **Friends' accounts:** "Save these as my default" in the Library works, and Settings shows only what the account can use.
+- **How accurate are the ratings?** opens before anyone has given a level of their own. It never finished loading either. {admin}
+- **Fewer entries in the error list.** Settings, Check a book and the Library on a friend's account, and the Kindle page on a kid's, asked the server for things it always refuses. {admin}
+- **"Running now" on Home** leaves out a Deep Scan its AI app has stopped reading. {admin}
+- **"agent" is now "AI app"** on books an AI app rated before 2.1.100. {admin}
+
 ## [2.1.101]
 
 ### 🤖 A Deep Scan by an AI app takes fewer steps
 - **Bigger parts.** An AI app now reads a book in parts of about 16,000 words instead of 8,000, so a novel takes about 5 to 7 steps instead of 13. Gemini stops after about ten tool calls in one turn, so more books should finish in one go. How well the bigger parts judge a book is not measured yet. A scan an AI app already started under the old size starts again from the first part. Your server's own AI is not affected. {admin}
-- **Finished books are skipped, unless they are worth redoing.** When you ask an AI app to deep scan several books ("my top 5 on my nightstand"), it leaves out the ones already deep scanned and tells you. It scans again one that a small local AI read (14 billion parameters or fewer, judged by the size in the model's name) or that was not a sure result, and replaces the old result. The scan follows the same Deep Scan rules as before. {admin}
+- **Finished books are skipped, unless they are worth redoing.** When you ask an AI app to deep scan several books ("my top 5 on my nightstand"), it leaves out the ones already deep scanned and tells you. It scans again one that a small local AI read (14 billion parameters or fewer, judged by the size in the model's name) or that was not a sure result, and replaces the old result. (Corrected in 2.1.102: this said the scan follows the same Deep Scan rules as before, but the bigger parts could lower a book's level.) {admin}
 
 ## [2.1.100]
 
@@ -29,7 +65,7 @@ becomes the release notes for that version and is shown in the app under
 ## [2.1.97]
 
 ### 🤖 Guided setup for the Agent connection
-- **Steps for your AI app.** The Agent connection card now walks through three steps: make a connector address, pick Gemini, Claude, ChatGPT or Another one for that app's steps, then use it. For Gemini there is a short skill message to paste that has no key in it and only tells Gemini to use the NovelCheck connector (the address holds the key). The older paste-in prompt, the ChatGPT custom GPT buttons and the copy-and-paste page moved under "Extra". The steps come from each app's help pages and were not all tried; the same setup works for the RecipeBank app's Gemini connection. {admin}
+- **Steps for your AI app.** The Agent connection card now walks through three steps: make a connector address, pick Gemini, Claude, ChatGPT or Another one for that app's steps, then use it. For Gemini there is a short skill message to paste that has no key in it and only tells Gemini to use the NovelCheck connector (the address holds the key). The older paste-in prompt, the ChatGPT custom GPT buttons and the copy-and-paste page moved under "Extra". The steps come from each app's help pages and were not all tried. {admin}
 
 ## [2.1.96]
 

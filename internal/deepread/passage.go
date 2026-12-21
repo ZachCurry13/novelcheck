@@ -33,7 +33,7 @@ func (r *Runner) Passage(bookID int64, from, to int, label string) (Passage, err
 	if !ok {
 		return Passage{}, ErrNoEPUB
 	}
-	sections, err := readBody(path)
+	sections, err := epub.Read(path) // the whole file, not readBody: a parent can also read what a scan left out at the end
 	if err != nil {
 		return Passage{}, err
 	}

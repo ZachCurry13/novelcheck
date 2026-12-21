@@ -5,8 +5,8 @@ import (
 	"net/http"
 )
 
-// What is running on the server right now, for the admin's Home ("Running now"). Every one of these keeps going on the server
-// whatever the phone does: closing the app or leaving the page never stops them.
+// What is running on the server right now, for the admin's Home ("Running now"). Every one of these keeps going whatever the
+// phone does: closing NovelCheck or leaving the page never stops them (a scan by an AI app goes on as long as that app does).
 
 type runningTask struct {
 	ID     string `json:"id"`
@@ -41,12 +41,8 @@ func (s *Server) runningTasks() []runningTask {
 	if f := s.formats.state(); f.Running {
 		out = append(out, runningTask{"formats", "Calibre format job (" + f.Kind + ")", f.Note, f.Done, f.Total})
 	}
-	if reads, err := s.Store.DeepReads(50); err == nil {
-		for _, d := range reads {
-			if d.Status == "reading" {
-				out = append(out, runningTask{fmt.Sprint("deep", d.ID), "Deep Scan: " + d.Title, d.Model, d.PartsDone, d.PartsTotal})
-			}
-		}
+	for _, d := range s.Store.ReadingDeepScans() {
+		out = append(out, runningTask{fmt.Sprint("deep", d.ID), "Deep Scan: " + d.Title, d.Model, d.PartsDone, d.PartsTotal})
 	}
 	if ws := s.Worker.Status(); ws.State == "analyzing" || ws.State == "enriching" {
 		detail := ws.CurrentName

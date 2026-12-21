@@ -86,7 +86,7 @@ func changesData(method, path string) bool {
 // slowExempt is for requests that are slow by nature: file downloads, audio, covers
 // being fetched, AI calls, backups and long jobs.
 func slowExempt(path string) bool {
-	for _, p := range []string{"/download", "/audio/", "/cover", "/file/", "/kosync/plugin/book", "/opds/", "/backup", "/api/check", "/diagnose", "/analyze", "/deep-scan", "/listen", "/formats/", "/calibre-sync", "/libby"} {
+	for _, p := range []string{"/download", "/audio/", "/cover", "/file/", "/kosync/plugin/book", "/opds/", "/backup", "/api/check", "/diagnose", "/analyze", "/deep-scan", "/listen", "/formats/", "/calibre-sync", "/libby", "/mcp/", "/api/agent/deep/"} {
 		if strings.Contains(path, p) {
 			return true
 		}
@@ -143,7 +143,7 @@ func (s *Server) errorRecorder(next http.Handler) http.Handler {
 			s.noteError(rec, r, rec.status)
 		}
 		if took := time.Since(began); took >= slowAfter && !slowExempt(r.URL.Path) {
-			s.Store.LogError(store.ServerError{Code: "SLOW", Method: r.Method, Path: r.URL.Path, Status: max(rec.status, 200),
+			s.Store.LogError(store.ServerError{Code: "SLOW", Method: r.Method, Path: safePath(r.URL.Path), Status: max(rec.status, 200),
 				Username: r.Header.Get("x-auth-user"), Detail: strconv.FormatInt(took.Milliseconds(), 10) + " ms"})
 		}
 	})
@@ -157,5 +157,5 @@ func (s *Server) noteError(rec *errRecorder, r *http.Request, status int) {
 		detail += " · response: " + strings.TrimSpace(string(rec.body))
 	}
 	user := r.Header.Get("x-auth-user")
-	s.Store.LogError(store.ServerError{Code: rec.assign(), Method: r.Method, Path: r.URL.Path, Status: status, Username: user, Detail: detail})
+	s.Store.LogError(store.ServerError{Code: rec.assign(), Method: r.Method, Path: safePath(r.URL.Path), Status: status, Username: user, Detail: detail})
 }

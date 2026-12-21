@@ -98,7 +98,7 @@ func (s *Store) Accuracy() []AccuracyRow {
 		}
 		add(m, x.Level, x.AI)
 	}
-	var out []AccuracyRow
+	out := []AccuracyRow{} // a list also when nobody gave a level yet: the page needs one
 	for _, r := range by {
 		n := float64(r.N)
 		r.Exact, r.Within1, r.AvgOff = r.Exact/n, r.Within1/n, r.AvgOff/n

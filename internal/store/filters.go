@@ -39,6 +39,7 @@ type BookFilter struct {
 	Event          int64    // only books an event lists (kids: rated ones)
 	Events         []int64  // only books any of these events lists (a day's lists seen together)
 	NotOwned       bool     // hide books the family has
+	Owned          bool     // only books the family has (not ones merely looked up)
 	Read           string   // "1": only books the viewer has read; "0": only the ones they haven't
 	LibbyAudio     string   // "1": the audiobook is at one of the viewer's Libby libraries; "now": and available now
 	Season         string   // a seasonal shelf's key (package seasons), matched by its words
@@ -179,6 +180,9 @@ func filterCond(f BookFilter, viewer *User) (string, []any) {
 	}
 	if f.NotOwned {
 		where = append(where, "NOT "+ownedCond)
+	}
+	if f.Owned {
+		where = append(where, ownedCond)
 	}
 	if (f.Read == "1" || f.Read == "0") && viewer != nil {
 		// read: finished on the Nightstand, or marked read in an import or on Hardcover (what Stats counts)

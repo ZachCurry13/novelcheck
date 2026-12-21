@@ -72,6 +72,7 @@ type Server struct {
 	rcache      respCache       // short-lived copies of the heavy list pages (respcache.go)
 	later       laterSync       // Calibre re-reads after a save, in the background (synclater.go)
 	covers      coverJob        // the cover finder (coverfinder.go)
+	agentAsked  sync.Map        // book id -> an AI app was given the rules to rate it (agentrate.go)
 	trash       trashCache      // Calibre's recycle bin, read in the background (caltrash_cache.go)
 	titleMu     sync.Mutex      // one title save at a time
 	dav         davState        // KOReader statistics folders
@@ -91,7 +92,7 @@ func (s *Server) Router() http.Handler {
 	r.Use(realIP(s.Cfg.TrustProxy))
 	r.Use(s.errorRecorder)
 	r.Use(middleware.Recoverer)
-	r.Use(hideMCPKey)
+	r.Use(hideSecrets)
 	r.Use(middleware.Logger)
 	r.Use(securityHeaders)
 

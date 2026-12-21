@@ -79,4 +79,29 @@ func TestScanResumesAfterTheLastFinishedPart(t *testing.T) {
 	if st.DeepProgress(next.ID) != "" {
 		t.Fatal("progress should be cleared when the scan ends")
 	}
+
+	// A restart after the last part, before the result was saved: only the wrap-up is asked, and the reader is still named.
+	r.Queue([]int64{id}, "admin", "admin")
+	next, _ = st.NextDeepRead()
+	var all []savedPart
+	for _, p := range parts {
+		all = append(all, savedPart{Label: p.Label, Words: p.Words, Result: llm.PartResult{Level: 1, Note: "kept"}})
+	}
+	raw, _ = json.Marshal(all)
+	st.SaveDeepProgress(next.ID, string(raw))
+	next.Model = "big-model"
+	calls := func() int { // AI calls for scanning next
+		bodies = nil
+		mu.Unlock()
+		err = r.scan(context.Background(), next)
+		mu.Lock()
+		return len(bodies)
+	}
+	n := calls()
+	if b, _ := st.BookByID(id, nil); err != nil || n != 1 || b.AnalysisModel != "deep: big-model" {
+		t.Fatalf("%d calls, rated by %q, %v", n, b.AnalysisModel, err)
+	}
+	if n := calls(); n != 0 {
+		t.Fatal("a scan that is no longer queued must not be read")
+	}
 }

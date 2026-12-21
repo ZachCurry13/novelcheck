@@ -147,12 +147,13 @@ func (s *Store) PreviousBookIDs(id int64) []int64 {
 }
 
 // NotSureToRecheck lists up to limit ratings the AI wasn't sure of (the Not sure chip: analyzed, low confidence, no
-// parent OK) that are in a library, list or event, were not made by hand or by a Deep Scan, and have not had a
-// second opinion from the bigger model under the current rules, newest first.
+// parent OK) that are in a library, list or event, were not made by hand, by a Deep Scan or by an AI app, and have not had
+// a second opinion from the bigger model under the current rules, newest first.
 func (s *Store) NotSureToRecheck(limit int) ([]int64, error) {
 	var ids []int64
 	err := s.DB.Select(&ids, `SELECT b.id FROM books b WHERE b.status = 'analyzed' AND b.confidence = 'low' AND b.approved = 0
 		AND b.big_rules < ? AND b.analysis_model NOT LIKE 'manual:%' AND b.analysis_model NOT LIKE 'deep:%'
+		AND b.analysis_model NOT LIKE '%AI app%' -- AgentLabel
 		AND EXISTS (SELECT 1 FROM catalog_books cb WHERE cb.book_id = b.id) ORDER BY b.id DESC LIMIT ?`, RulesVersion, limit)
 	return ids, err
 }

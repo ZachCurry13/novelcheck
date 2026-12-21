@@ -122,7 +122,7 @@ export async function renderDiscover(view, state) {
   const fresh = Promise.all([attempt(() => get("/api/discover" + (showOwned() ? "?owned=1" : ""))), get("/api/collections").catch(() => null)]);
   await loadContent(); // the content icons (fetched once, then kept)
   const old = cached(state.user);
-  if (old) paint(old);
+  if (old?.rows) paint(old); // before 2.1.102 an answer with nothing in it was kept without its list
   const [data, shelves] = await fresh;
   if (shelves?.seasons?.length) { // a friend's account has no family shelves
     $("#discover-seasons", view).innerHTML = seasonChipsHTML(shelves.seasons);
