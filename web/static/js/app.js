@@ -11,6 +11,7 @@ import { renderChallengeBoard } from "./challengeboard.js";
 import { renderHighlights } from "./highlights.js";
 import { renderSmart } from "./smart.js";
 import { renderCheck } from "./check.js";
+import { renderAiApp } from "./aiapp.js";
 import { renderQueue } from "./queue.js";
 import { renderImport } from "./scanner.js";
 import { renderAdmin } from "./admin.js";
@@ -57,6 +58,7 @@ export const state = { user: null };
 
 const routes = {
   check: renderCheck,
+  aiapp: renderAiApp,
   library: renderLibrary,
   queue: renderQueue,
   import: renderImport,
@@ -99,7 +101,7 @@ const friendRoutes = new Set(["library", "discover", "events", "queue", "check",
 const ROUTE_AREA = { system: "system", usage: "system", deletions: "calibre", deepscan: "deep", health: "system" };
 const moduleRoutes = { queue: "queue", import: "import", shelf: "import" }; // pages an admin can turn off
 // Pages without a menu item of their own light up the one they belong to.
-const NAV_OF = { jobs: "admin", readers: "family", profile: "family", smart: "collections", highlights: "stats", challenges: "stats", challenge: "stats", gifts: "discover", readinglog: "stats", health: "admin", accuracy: "home", wrapped: "stats", series: "collections", wishlist: "discover", free: "discover", events: "discover", import: "settings", shelf: "settings", deepscan: "admin", usage: "admin", system: "admin",
+const NAV_OF = { aiapp: "check", jobs: "admin", readers: "family", profile: "family", smart: "collections", highlights: "stats", challenges: "stats", challenge: "stats", gifts: "discover", readinglog: "stats", health: "admin", accuracy: "home", wrapped: "stats", series: "collections", wishlist: "discover", free: "discover", events: "discover", import: "settings", shelf: "settings", deepscan: "admin", usage: "admin", system: "admin",
   duplicates: "admin", deletions: "admin" };
 
 function showOnly(id) {

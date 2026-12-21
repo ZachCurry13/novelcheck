@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.96]
+
+### 🤖 More ways to use an AI app, including copy and paste
+- **Rate with my AI app (copy and paste).** In Check a book, a new link opens a page that works in any AI app, even one that can't reach the web: you enter the title, copy the rules NovelCheck gives you, paste them into ChatGPT, Gemini or Claude, then paste the answer back. NovelCheck checks it the same way as any rating and saves it. Your server's AI isn't used.
+- **ChatGPT custom GPT.** The Agent connection card now has "Copy GPT instructions" and "Copy action schema" (and shows the key once), with setup steps. A custom GPT's action sends the key as a Bearer token and can't add NovelCheck's usual extra header, so a call that carries a key no longer needs that header. A call without a key still does. Not tried in ChatGPT; ChatGPT's menus and plans change. {admin}
+
 ## [2.1.95]
 
 ### 🤖 Set up a Gemini skill in one paste

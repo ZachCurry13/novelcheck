@@ -26,6 +26,7 @@ export async function renderCheck(view, state) {
         <button id="snap" class="btn-tonal py-4 text-lg"><span class="ms" aria-hidden="true">photo_camera</span>Photo of the cover</button>
       </div>
       <button id="pick" class="btn-ghost w-full text-sm">Or choose a photo you already took</button>
+      <a href="#/aiapp" class="btn-ghost block w-full text-center text-sm">Rate with my AI app (copy and paste)</a>
       <dialog id="scan-dialog" class="dialog"></dialog>
       <input id="photo" type="file" accept="image/*" capture="environment" class="hidden">
       <input id="library-photo" type="file" accept="image/*" multiple class="hidden">

@@ -75,6 +75,7 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Get("/libby/cover", s.handleLibbyCover)
 	r.Post("/libby/add", s.handleLibbyAdd)
 	r.Get("/agent/guide", s.handleAgentGuide)
+	r.Get("/agent/openapi.json", s.handleAgentOpenAPI)
 	r.Get("/agent/books", s.handleAgentBooks)
 	r.Post("/agent/check", s.handleAgentCheck)
 	r.Post("/agent/deep/next", s.handleAgentDeepNext)

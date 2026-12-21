@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zachcurry13/novelcheck/internal/auth"
 )
 
 // securityHeaders applies HSTS and browser hardening headers to every response.
@@ -71,7 +73,8 @@ func csrfGuard(next http.Handler) http.Handler {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if r.Header.Get("X-NovelCheck") != "1" {
+			// A call with a key sends no cookie, so there is nothing for another site to ride on; tools that can't add a custom header (a ChatGPT action) need this.
+			if r.Header.Get("X-NovelCheck") != "1" && !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+auth.KeyPrefix) {
 				writeErr(w, http.StatusForbidden, "missing X-NovelCheck header")
 				return
 			}
