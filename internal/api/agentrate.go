@@ -17,16 +17,21 @@ import (
 // read, gets the saved rating or the rating rules, rates the book itself and sends the answer back. The answer goes
 // through llm.ParseVerdict, the same check a local AI's answer gets, so the book is saved under Looked up like any check.
 
-// handleAgentCheck: POST /api/agent/check {"title","author","isbn"}.
-func (s *Server) handleAgentCheck(w http.ResponseWriter, r *http.Request) {
-	var f enrich.Found
-	if !readJSON(w, r, &f, 4<<10) {
-		return
-	}
+// agentOut is the answer to a helper: an HTTP status and what to send (a body, or an error text).
+type agentOut struct {
+	Status int
+	Body   any
+}
+
+func agentErr(status int, msg string) agentOut {
+	return agentOut{status, map[string]string{"error": msg}}
+}
+
+// agentLookup finds or saves the book a helper read and returns its rating, or the rules to rate it by.
+func (s *Server) agentLookup(u *store.User, f enrich.Found) agentOut {
 	f.Title, f.Author, f.ISBN = strings.TrimSpace(f.Title), strings.TrimSpace(f.Author), enrich.CleanISBN(f.ISBN)
 	if f.Title == "" {
-		writeErr(w, http.StatusBadRequest, "which book? send its title and author")
-		return
+		return agentErr(http.StatusBadRequest, "which book? send its title and author")
 	}
 	start := time.Now()
 	id := s.Store.MatchBook(f.Title, f.Author)
@@ -36,32 +41,62 @@ func (s *Server) handleAgentCheck(w http.ResponseWriter, r *http.Request) {
 	if id == 0 {
 		var err error
 		if id, err = s.saveLookup(f); err != nil {
-			writeStoreErr(w, err)
-			return
+			return agentErr(http.StatusInternalServerError, "could not save the book")
 		}
 	}
 	b, err := s.Store.BookByID(id, nil) // rated first, whoever asks, as in Check a book
 	if err != nil {
-		writeStoreErr(w, err)
-		return
+		return agentErr(http.StatusNotFound, "no such book")
 	}
-	u := auth.UserFrom(r)
 	noteCheckRun(checkRun{At: start, User: u.Username, What: "agent", Title: b.Title, Lookup: time.Since(start)})
 	if u.IsFriend() { // her check: nothing about the family's copies or wishes
 		s.Store.NoteFriendCheck(u, id)
 		store.HideFamily(u, b)
 	}
 	if b.Status == "analyzed" {
-		writeJSON(w, http.StatusOK, map[string]any{"rated": true, "book": b})
-		return
+		return agentOut{http.StatusOK, map[string]any{"rated": true, "book": b}}
 	}
 	flags, _ := s.Store.CustomFlags()
-	writeJSON(w, http.StatusOK, map[string]any{"rated": false, "book_id": id, "title": b.Title, "author": b.Author,
-		"rules": llm.SystemPromptFor(s.Store.Setting(store.KeyLanguage), flags), "question": llm.UserPrompt(b.Title, b.Author, b.Blurb)})
+	return agentOut{http.StatusOK, map[string]any{"rated": false, "book_id": id, "title": b.Title, "author": b.Author,
+		"rules": llm.SystemPromptFor(s.Store.Setting(store.KeyLanguage), flags), "question": llm.UserPrompt(b.Title, b.Author, b.Blurb)}}
+}
+
+// agentRate saves a helper's rating of book id; text is the JSON answer the rules ask for. A book already rated keeps its rating.
+func (s *Server) agentRate(u *store.User, id int64, text string) agentOut {
+	v, err := llm.ParseVerdict(text)
+	if err != nil {
+		return agentErr(http.StatusUnprocessableEntity, "that rating can't be used: "+err.Error()+". Answer again in exactly the format the rules ask for.")
+	}
+	b, err := s.Store.BookByID(id, nil)
+	if err != nil {
+		return agentErr(http.StatusNotFound, "no book with book_id "+strconv.FormatInt(id, 10))
+	}
+	if b.Status == "analyzed" {
+		return agentErr(http.StatusConflict, "that book already has a rating; look it up again to read it")
+	}
+	if err := s.Store.SaveAnalysis(b.ID, v.ToAnalysis("agent")); err != nil {
+		return agentErr(http.StatusInternalServerError, "could not save the rating")
+	}
+	noteCheckRun(checkRun{At: time.Now(), User: u.Username, What: "agent rating", Title: b.Title})
+	b, _ = s.Store.BookByID(b.ID, nil)
+	if u.IsFriend() {
+		store.HideFamily(u, b)
+	}
+	return agentOut{http.StatusOK, map[string]any{"rated": true, "book": b}}
+}
+
+// handleAgentCheck: POST /api/agent/check {"title","author","isbn"}.
+func (s *Server) handleAgentCheck(w http.ResponseWriter, r *http.Request) {
+	var f enrich.Found
+	if !readJSON(w, r, &f, 4<<10) {
+		return
+	}
+	out := s.agentLookup(auth.UserFrom(r), f)
+	writeJSON(w, out.Status, out.Body)
 }
 
 // handleAgentRating: POST /api/agent/ratings {"book_id", "verdict"}: verdict is the JSON answer the rules ask for (an
-// object, or text holding it). A book that is already rated keeps its rating.
+// object, or text holding it).
 func (s *Server) handleAgentRating(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		BookID  int64           `json:"book_id"`
@@ -70,32 +105,15 @@ func (s *Server) handleAgentRating(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body, 64<<10) {
 		return
 	}
-	text := string(body.Verdict)
+	out := s.agentRate(auth.UserFrom(r), body.BookID, verdictText(body.Verdict))
+	writeJSON(w, out.Status, out.Body)
+}
+
+// verdictText is a verdict given as an object or as text holding the object.
+func verdictText(raw json.RawMessage) string {
+	text := string(raw)
 	if strings.HasPrefix(text, `"`) {
-		_ = json.Unmarshal(body.Verdict, &text)
+		_ = json.Unmarshal(raw, &text)
 	}
-	v, err := llm.ParseVerdict(text)
-	if err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, "that rating can't be used: "+err.Error()+". Answer again in exactly the format the rules ask for.")
-		return
-	}
-	b, err := s.Store.BookByID(body.BookID, nil)
-	if err != nil {
-		writeErr(w, http.StatusNotFound, "no book with book_id "+strconv.FormatInt(body.BookID, 10))
-		return
-	}
-	if b.Status == "analyzed" {
-		writeErr(w, http.StatusConflict, "that book already has a rating; check it again to read it")
-		return
-	}
-	if err := s.Store.SaveAnalysis(b.ID, v.ToAnalysis("agent")); err != nil {
-		writeStoreErr(w, err)
-		return
-	}
-	noteCheckRun(checkRun{At: time.Now(), User: auth.UserFrom(r).Username, What: "agent rating", Title: b.Title})
-	b, _ = s.Store.BookByID(b.ID, nil)
-	if u := auth.UserFrom(r); u.IsFriend() {
-		store.HideFamily(u, b)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"rated": true, "book": b})
+	return text
 }

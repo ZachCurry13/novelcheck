@@ -249,8 +249,8 @@ var (
 	agentRuns = map[string][]time.Time{}
 )
 
-// agentLimited notes a check started by the key with this digest and says whether it is over its hourly cap.
-func agentLimited(digest string) bool {
+// AgentLimited notes a check started by the key with this digest and says whether it is over its hourly cap.
+func AgentLimited(digest string) bool {
 	agentMu.Lock()
 	defer agentMu.Unlock()
 	keep := agentRuns[digest][:0]
@@ -292,5 +292,5 @@ func (m *Manager) keyUser(r *http.Request) (u *store.User, limited bool) {
 	if err != nil || (admin && !diag) || (check && !agent) {
 		return nil, false
 	}
-	return u, r.URL.Path == agentCheckPath && agentLimited(digest)
+	return u, r.URL.Path == agentCheckPath && AgentLimited(digest)
 }

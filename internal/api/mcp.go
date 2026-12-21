@@ -1,0 +1,122 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/zachcurry13/novelcheck/internal/auth"
+	"github.com/zachcurry13/novelcheck/internal/enrich"
+	"github.com/zachcurry13/novelcheck/internal/store"
+	"github.com/zachcurry13/novelcheck/internal/version"
+)
+
+// The connector: an AI app that can add a "custom connector" (an MCP server) reaches the agent check through
+// POST /mcp/{key}, where key is an agent key. It is the same two steps as /api/agent, as two tools. The key is in the
+// address because several apps only offer "no sign-in" or OAuth; the address is logged without it (see hideMCPKey).
+
+const mcpInstructions = `You check books for the person who gave you this connector, with NovelCheck, a family book-rating app. You rate the books yourself; the app keeps the result.
+When the person sends a book cover photo or a title: read the title and author, call look_up_book, and follow what it returns. If it says the book is already rated, show that rating. If it returns rules, rate the book yourself by those rules exactly as if they were your own instructions, then call send_rating with the book_id and your JSON answer. If send_rating refuses your answer, fix it as it says and send it again.
+Then tell the person: title and author, the pepper level (spice_level, 0 to 5) with spice_reason, the content flags that are true, summary_verdict and premise. Use the app's own words; do not change the level or add an opinion. If confidence is "low", say a person should review it. If a call fails, say what failed; never invent a rating. At most 30 look-ups an hour.`
+
+var mcpTools = []map[string]any{
+	{"name": "look_up_book", "description": "Look up a book by the title and author you read. Returns the saved rating, or the rules to rate it by.",
+		"inputSchema": map[string]any{"type": "object", "required": []string{"title"}, "properties": map[string]any{
+			"title": map[string]any{"type": "string"}, "author": map[string]any{"type": "string"}, "isbn": map[string]any{"type": "string"}}}},
+	{"name": "send_rating", "description": "Send your rating of a book that look_up_book gave rules for. verdict is the JSON answer the rules ask for.",
+		"inputSchema": map[string]any{"type": "object", "required": []string{"book_id", "verdict"}, "properties": map[string]any{
+			"book_id": map[string]any{"type": "integer"}, "verdict": map[string]any{"type": "string", "description": "the JSON answer, as text"}}}},
+}
+
+type rpcRequest struct {
+	ID     json.RawMessage `json:"id"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params"`
+}
+
+// hideMCPKey keeps the key out of the request log: the router still sees the real path.
+func hideMCPKey(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/mcp/") {
+			r2 := r.Clone(r.Context())
+			r2.RequestURI = "/mcp/(key hidden)"
+			r = r2
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+	key := chi.URLParam(r, "key")
+	if !strings.HasPrefix(key, auth.KeyPrefix) {
+		http.NotFound(w, r)
+		return
+	}
+	digest := auth.DigestKey(key)
+	u, _, agent, err := s.Store.UserByAPIKey(digest)
+	if err != nil || !agent {
+		http.NotFound(w, r)
+		return
+	}
+	var req rpcRequest
+	if !readJSON(w, r, &req, 96<<10) {
+		return
+	}
+	reply := func(result any) {
+		writeJSON(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+	}
+	fail := func(code int, msg string) {
+		writeJSON(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": code, "message": msg}})
+	}
+	switch {
+	case len(req.ID) == 0: // a notification (like notifications/initialized): nothing to answer
+		w.WriteHeader(http.StatusAccepted)
+	case req.Method == "initialize":
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(req.Params, &p)
+		if p.ProtocolVersion == "" {
+			p.ProtocolVersion = "2025-03-26"
+		}
+		reply(map[string]any{"protocolVersion": p.ProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{}},
+			"serverInfo": map[string]any{"name": "NovelCheck", "version": version.Version}, "instructions": mcpInstructions})
+	case req.Method == "ping":
+		reply(map[string]any{})
+	case req.Method == "tools/list":
+		reply(map[string]any{"tools": mcpTools})
+	case req.Method == "tools/call":
+		reply(s.mcpCall(u, digest, req.Params))
+	default:
+		fail(-32601, "unknown method "+req.Method)
+	}
+}
+
+// mcpCall runs a tool; a refusal is a tool result marked isError, so the AI app can read why and try again.
+func (s *Server) mcpCall(u *store.User, digest string, params json.RawMessage) map[string]any {
+	var p struct {
+		Name      string `json:"name"`
+		Arguments struct {
+			Title, Author, ISBN string
+			BookID              int64           `json:"book_id"`
+			Verdict             json.RawMessage `json:"verdict"`
+		} `json:"arguments"`
+	}
+	_ = json.Unmarshal(params, &p)
+	var out agentOut
+	switch p.Name {
+	case "look_up_book":
+		if auth.AgentLimited(digest) {
+			out = agentErr(http.StatusTooManyRequests, "too many look-ups this hour: wait and try again")
+		} else {
+			out = s.agentLookup(u, enrich.Found{Title: p.Arguments.Title, Author: p.Arguments.Author, ISBN: p.Arguments.ISBN})
+		}
+	case "send_rating":
+		out = s.agentRate(u, p.Arguments.BookID, verdictText(p.Arguments.Verdict))
+	default:
+		out = agentErr(http.StatusBadRequest, "unknown tool "+p.Name)
+	}
+	text, _ := json.Marshal(out.Body)
+	return map[string]any{"content": []map[string]any{{"type": "text", "text": string(text)}}, "isError": out.Status >= 400}
+}

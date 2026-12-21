@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.94]
+
+### 🔌 A connector for AI apps that can't make web requests
+- **Connector address for the Agent connection.** Some AI apps (Gemini, ChatGPT, Claude's chat) can't make a web request with a key but can add a custom connector. The Agent card now also shows a connector address (it contains the key, so keep it private) with the same two steps as tools: look up a book, then send the rating the app made itself. The result is saved under Looked up exactly as before, and the rules are read from your server each time. The address is kept out of the server's request log. It works only in an app that supports custom connectors; each app's steps are in the card and were not tried. {admin}
+
 ## [2.1.93]
 
 ### 🤖 The agent rates the book, not your server

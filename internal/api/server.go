@@ -91,9 +91,11 @@ func (s *Server) Router() http.Handler {
 	r.Use(realIP(s.Cfg.TrustProxy))
 	r.Use(s.errorRecorder)
 	r.Use(middleware.Recoverer)
+	r.Use(hideMCPKey)
 	r.Use(middleware.Logger)
 	r.Use(securityHeaders)
 
+	r.Post("/mcp/{key}", s.handleMCP)
 	r.Get("/bugs/{token}", s.handleBugLink)
 	r.Get("/feed/wishes/{token}", s.handleWishFeed)
 	r.Post("/bugs/{token}/resolve", s.handleBugLinkResolve)
