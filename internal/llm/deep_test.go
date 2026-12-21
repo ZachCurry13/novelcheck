@@ -32,3 +32,10 @@ func TestParsePartGuards(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePartOtherBook(t *testing.T) {
+	r, err := llm.ParsePart(`{"romance": "Other book: a sample chapter of the next novel", "level": 4, "nudity": true, "content": ["x"], "digest": "x"}`)
+	if err != nil || r.Level != 0 || r.Nudity || len(r.Content) != 0 || r.Digest != "" {
+		t.Errorf("a sample of another book was scored: %+v %v", r, err)
+	}
+}

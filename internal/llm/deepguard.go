@@ -61,3 +61,9 @@ func copiesScale(s string) bool {
 	}
 	return false
 }
+
+// otherBook reports whether a part's "romance" says the text is another book's sample, not this book.
+func otherBook(s string) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	return strings.HasPrefix(t, "other book") || strings.HasPrefix(t, "not part of this book")
+}

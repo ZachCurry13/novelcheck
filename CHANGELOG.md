@@ -4,6 +4,12 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.99]
+
+### 📖 Deep Scan leaves out the next book's preview, and the AI app says how to continue
+- **Back matter is not scored.** Many novellas end with a chapter of the next book, "Also by" and "About the author". Deep Scan now stops reading at those (found by a section's title, or by "an excerpt from" or "sneak peek" at its start, in the last 40% of the book and only when at most 40% of the book would be dropped). The part instructions also say that text that is not this book (a sample of another book, an ad) gets level 0, as a second line of defense. Applies to the server's AI and to an AI app doing the scan. A preview with no such wording is still read. {admin}
+- **A stopped deep scan by an AI app says how to continue.** Gemini stops after about ten tool calls per turn. The helper now ends with an exact phrase to send ("@NovelCheck continue the deep scan of <title>"); a bare "do it" made Gemini say it had no context. {admin}
+
 ## [2.1.98]
 
 ### 🤖 The AI app can say what it can do

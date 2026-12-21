@@ -46,7 +46,7 @@ func (r *Runner) agentParts(bookID int64) ([]Part, string, error) {
 	if !ok {
 		return nil, "", ErrNoEPUB
 	}
-	sections, err := epub.Read(path)
+	sections, err := readBody(path)
 	if err != nil {
 		return nil, "", err
 	}

@@ -33,6 +33,7 @@ STRICT RULES:
 1. NO EXPLICIT/GRAPHIC LANGUAGE: describe things modestly (e.g., "an explicit scene", "solo acts", "heavy innuendo").
 2. NO MAJOR SPOILERS in the note.
 3. JSON ONLY.
+4. If this text is not part of the book named below (a preview or excerpt of another book, an advertisement, a list of other titles), write "other book" in "romance", level 0, and mark nothing.
 
 1. Pepper levels (0-5). Give the highest level that occurs in THIS PART:
 ` + PepperLevels + `
@@ -93,6 +94,9 @@ func ParsePart(out string) (PartResult, error) {
 		return PartResult{}, fmt.Errorf("level must be 0-5, got %s", raw.Level)
 	}
 	evidence := ShortNote(raw.Romance)
+	if otherBook(evidence) { // a sample of another book at the end of the file: it says nothing about this one
+		return PartResult{Note: "not part of this book"}, nil
+	}
 	switch {
 	case noRomance(evidence):
 		level, evidence = 0, "" // however intense the part, without romance it has no peppers

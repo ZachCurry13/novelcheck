@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/zachcurry13/novelcheck/internal/epub"
 	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/safe"
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -125,7 +124,7 @@ func (r *Runner) Prepare(bookID int64) ([]Part, Estimate, error) {
 	if !ok {
 		return nil, Estimate{}, ErrNoEPUB
 	}
-	sections, err := epub.Read(path)
+	sections, err := readBody(path)
 	if err != nil {
 		return nil, Estimate{}, err
 	}
