@@ -19,6 +19,14 @@ export function renderAgentCard(host) {
       ${prompt ? `<div class="rounded-lg bg-slate-800 p-3 text-sm space-y-2"><p>Copy this now. The key is not shown again.</p>
         <pre class="whitespace-pre-wrap break-all font-mono text-xs select-all">${esc(prompt)}</pre>
         <button type="button" data-copy class="btn-secondary px-3 py-1 text-sm">Copy the prompt</button></div>` : ""}
+      <details class="text-sm text-slate-400"><summary class="cursor-pointer">How to set it up in an AI app</summary>
+        <ol class="mt-2 list-decimal space-y-1 pl-5">
+          <li>Make the key and copy the prompt above. The key is shown once.</li>
+          <li>Paste the prompt into the AI app's standing instructions, so you don't paste it every time: a Project's instructions in Claude or ChatGPT, a custom GPT's instructions, or a Gem in Gemini. In a Claude skill, make the prompt the skill's text. Or paste it at the start of a chat.</li>
+          <li>Send the app a photo of a book cover, or type a title. It reads the guide from NovelCheck, rates the book and tells you the result here. The book is saved in Check a book under Looked up.</li>
+          <li>If the app says it can't reach the web, it can't be used this way: use one that can make web requests (for example with a tool, connector or code running turned on).</li>
+          <li>Each person makes their own key, so their limits apply. Delete a key below under Read-only keys to stop an app using it.</li>
+        </ol></details>
       <div class="flex flex-wrap gap-2"><select data-days class="input" aria-label="Expires"><option value="0">Never expires</option><option value="30">Expires in 30 days</option><option value="90">Expires in 90 days</option><option value="365">Expires in 1 year</option></select>
       <button type="button" data-make class="btn-secondary">${prompt ? "Make another key" : "Make an agent key and prompt"}</button></div>`;
   };
