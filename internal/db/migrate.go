@@ -20,6 +20,9 @@ func migrate(d *sqlx.DB) error {
 	if err := addColumn(d, "api_keys", "diagnostics", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
+	if err := addColumn(d, "api_keys", "agent", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
 	if err := addColumn(d, "sessions", "remember", "INTEGER NOT NULL DEFAULT 1"); err != nil {
 		return err
 	}

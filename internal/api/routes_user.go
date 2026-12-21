@@ -74,6 +74,7 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Get("/libby/search", s.handleLibbySearch)
 	r.Get("/libby/cover", s.handleLibbyCover)
 	r.Post("/libby/add", s.handleLibbyAdd)
+	r.Get("/agent/guide", s.handleAgentGuide)
 	r.Get("/me/hardcover", s.handleHardcoverStatus)
 	r.Put("/me/hardcover", s.handleHardcoverConnect)
 	r.Post("/me/hardcover/sync", s.handleHardcoverSync)

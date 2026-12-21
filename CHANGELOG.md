@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.92]
+
+### 🤖 Agent connection
+- **Let an AI app check books for you.** Settings → Connections has a new "Agent connection" card. It makes a key and a short prompt you paste into an AI app (Claude, Gemini, ChatGPT). Send that app a photo of a cover or a title, and it checks the book with the same rules as Check a book, saves it under Looked up like any check, and tells you the answer in the chat. The prompt tells the app to read a guide from NovelCheck first, so the steps stay current without changing the prompt. The key acts as you with your limits, can only check books and read, starts at most 30 checks an hour, and is deleted under Read-only keys like any other. It works only in an AI app that can make web requests. {admin}
+
 ## [2.1.91]
 
 ### 🔧 Fewer errors from the local AI

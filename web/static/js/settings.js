@@ -12,6 +12,7 @@ import { deliveryHTML, bindDelivery } from "./kindlesetup.js";
 import { renderHardcover } from "./hardcover.js";
 import { renderReadwise } from "./readwisecard.js";
 import { renderKeys } from "./keyscard.js";
+import { renderAgentCard } from "./agentcard.js";
 import { renderLibbyCard } from "./libby.js";
 import { renderABSCard } from "./absaccount.js";
 import { renderDevTab } from "./devsettings.js";
@@ -43,7 +44,7 @@ const accountHTML = (u) => `<form id="password" class="card space-y-3">
   ${u.role === "friend" ? "" : `<div id="sharing-card" class="card space-y-3 lg:col-span-2"></div>
   ${familyCardHTML(u)}`}`;
 
-const connectionsHTML = () => `<div id="hardcover-card" class="card space-y-2"></div><div id="readwise-card" class="card space-y-2"></div><div id="keys-card" class="card space-y-2"></div><div id="libby-card" class="card space-y-2"></div><div id="abs-card" class="card space-y-2" hidden></div>`;
+const connectionsHTML = () => `<div id="hardcover-card" class="card space-y-2"></div><div id="readwise-card" class="card space-y-2"></div><div id="agent-card" class="card space-y-2"></div><div id="keys-card" class="card space-y-2"></div><div id="libby-card" class="card space-y-2"></div><div id="abs-card" class="card space-y-2" hidden></div>`;
 
 export async function renderSettings(view, state) {
   const u = state.user;
@@ -77,6 +78,7 @@ export async function renderSettings(view, state) {
     } else {
       renderHardcover($("#hardcover-card", view));
       renderReadwise($("#readwise-card", view));
+      renderAgentCard($("#agent-card", view));
       renderKeys($("#keys-card", view), state);
       renderLibbyCard($("#libby-card", view));
       if (u.role !== "friend") renderABSCard($("#abs-card", view)); // the family's audiobook server

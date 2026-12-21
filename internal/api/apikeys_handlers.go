@@ -17,6 +17,7 @@ func (s *Server) handleAddKey(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name        string
 		Diagnostics bool
+		Agent       bool
 	}
 	if !readJSON(w, r, &body, 1<<10) {
 		return
@@ -26,12 +27,12 @@ func (s *Server) handleAddKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := auth.KeyPrefix + auth.RandomToken(32)
-	k, err := s.Store.AddAPIKey(auth.UserFrom(r).ID, body.Name, auth.DigestKey(key), body.Diagnostics)
+	k, err := s.Store.AddAPIKey(auth.UserFrom(r).ID, body.Name, auth.DigestKey(key), body.Diagnostics, body.Agent)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": k.ID, "name": k.Name, "key": key, "diagnostics": k.Diag})
+	writeJSON(w, http.StatusOK, map[string]any{"id": k.ID, "name": k.Name, "key": key, "diagnostics": k.Diag, "agent": k.Agent})
 }
 
 func (s *Server) handleDeleteKey(w http.ResponseWriter, r *http.Request) {

@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/store"
 	"golang.org/x/crypto/bcrypt"
@@ -165,7 +167,11 @@ func (m *Manager) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sess := m.session(w, r)
 		if sess == nil {
-			if u := m.keyUser(r); u != nil {
+			if u, limited := m.keyUser(r); u != nil {
+				if limited {
+					http.Error(w, `{"error":"too many checks this hour: wait and try again"}`, http.StatusTooManyRequests)
+					return
+				}
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, u)))
 				return
 			}
@@ -229,26 +235,59 @@ func DigestKey(key string) string { return hashToken(key) }
 // diagnosticPaths are the only admin pages a diagnostics key can read: what is failing, never anything that changes.
 var diagnosticPaths = map[string]bool{"/api/admin/server-errors": true, "/api/admin/diagnostics": true, "/api/admin/health": true}
 
+// checkPath is the one thing an agent key may start; its answer is read with GET /api/check/jobs/{id}.
+const checkPath = "/api/check"
+
+// agentChecksPerHour caps what one agent key can start, so a looping helper can't run up the AI's cost.
+const agentChecksPerHour = 30
+
+var (
+	agentMu   sync.Mutex
+	agentRuns = map[string][]time.Time{}
+)
+
+// agentLimited notes a check started by the key with this digest and says whether it is over its hourly cap.
+func agentLimited(digest string) bool {
+	agentMu.Lock()
+	defer agentMu.Unlock()
+	keep := agentRuns[digest][:0]
+	for _, t := range agentRuns[digest] {
+		if time.Since(t) < time.Hour {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= agentChecksPerHour {
+		agentRuns[digest] = keep
+		return true
+	}
+	agentRuns[digest] = append(keep, time.Now())
+	return false
+}
+
 // keyUser is the person a read-only key ("Authorization: Bearer ncak_...") stands for. A key reads and never changes
 // anything, and never reaches the admin pages, even for an admin's own key, except that a diagnostics key (an admin's
-// only) reads diagnosticPaths.
-func (m *Manager) keyUser(r *http.Request) *store.User {
+// only) reads diagnosticPaths and an agent key may also start a book check (POST /api/check). limited says an agent
+// key is over its hourly cap.
+func (m *Manager) keyUser(r *http.Request) (u *store.User, limited bool) {
 	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !strings.HasPrefix(key, KeyPrefix) || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
-		return nil
+	read := r.Method == http.MethodGet || r.Method == http.MethodHead
+	check := r.Method == http.MethodPost && r.URL.Path == checkPath
+	if !strings.HasPrefix(key, KeyPrefix) || !(read || check) {
+		return nil, false
 	}
 	admin := strings.HasPrefix(r.URL.Path, "/api/admin")
 	if admin && !diagnosticPaths[r.URL.Path] {
-		return nil
+		return nil, false
 	}
 	for _, p := range []string{"/api/me/kosync", "/api/me/keys", "/api/auth"} { // what could be used to act as the person
 		if strings.HasPrefix(r.URL.Path, p) {
-			return nil
+			return nil, false
 		}
 	}
-	u, diag, err := m.Store.UserByAPIKey(hashToken(key))
-	if err != nil || (admin && !diag) {
-		return nil
+	digest := hashToken(key)
+	u, diag, agent, err := m.Store.UserByAPIKey(digest)
+	if err != nil || (admin && !diag) || (check && !agent) {
+		return nil, false
 	}
-	return u
+	return u, check && agentLimited(digest)
 }

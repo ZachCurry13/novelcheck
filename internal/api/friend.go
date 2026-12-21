@@ -42,6 +42,7 @@ var friendRoutes = []struct {
 	{"DELETE", regexp.MustCompile(`^/api/queue/\d+$`)},
 	{"POST", regexp.MustCompile(`^/api/check$`)},
 	{"GET", regexp.MustCompile(`^/api/check/jobs/[0-9a-f]+$`)},
+	{"GET", regexp.MustCompile(`^/api/agent/guide$`)},
 }
 
 // friendGuard refuses a friend everything outside friendRoutes.

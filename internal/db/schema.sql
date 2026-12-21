@@ -1227,5 +1227,6 @@ CREATE TABLE IF NOT EXISTS api_keys (
     digest    TEXT NOT NULL UNIQUE,
     created_at INTEGER NOT NULL,
     last_used  INTEGER NOT NULL DEFAULT 0,
-    diagnostics INTEGER NOT NULL DEFAULT 0 -- 1: may also read the server's errors and health (an admin's key only)
+    diagnostics INTEGER NOT NULL DEFAULT 0, -- 1: may also read the server's errors and health (an admin's key only)
+    agent INTEGER NOT NULL DEFAULT 0 -- 1: an agent key: may also start a book check (POST /api/check) and read its answer
 );
