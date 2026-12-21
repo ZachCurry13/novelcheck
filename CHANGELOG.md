@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.100]
+
+### 🤖 A rating by an AI app says which one
+- A book rated or Deep Scanned by an AI app now shows its name in the book's window ("Rated from the description by Gemini (AI app)", "Deep Scanned (whole book) by Gemini (AI app)"), not just "agent". The helper passes its own name when it sends the rating, so it is only as true as the app's word. Older ratings keep "agent". {admin}
+
 ## [2.1.99]
 
 ### 📖 Deep Scan leaves out the next book's preview, and the AI app says how to continue

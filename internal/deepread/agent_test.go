@@ -38,28 +38,28 @@ func TestAgentDeepScan(t *testing.T) {
 	if again, err := r.AgentNext(parent, id); err != nil || again.Stage != "read" {
 		t.Fatalf("asking again goes on with the same scan: %+v %v", again, err)
 	}
-	if _, err := r.AgentAnswer(parent, id, "read", "no json here"); !errors.Is(err, ErrAgentAnswer) {
+	if _, err := r.AgentAnswer(parent, id, "read", "no json here", "Gemini"); !errors.Is(err, ErrAgentAnswer) {
 		t.Fatalf("an unusable answer: %v", err)
 	}
-	s, err = r.AgentAnswer(parent, id, "read", `{"romance": "a couple has sex, described in detail", "level": 4, "note": "An explicit scene.", "nudity": true}`)
+	s, err = r.AgentAnswer(parent, id, "read", `{"romance": "a couple has sex, described in detail", "level": 4, "note": "An explicit scene.", "nudity": true}`, "Gemini")
 	if err != nil || s.Stage != "confirm" {
 		t.Fatalf("a part at 3 or more gets a second look: %+v %v", s, err)
 	}
 	open, _ := jsonStrings(openingRE.FindAllString(s.Question, 3))
-	s, err = r.AgentAnswer(parent, id, "confirm", `{"how_far": "detailed_sex", "sex_sentences": `+open+`, "evidence": "a couple has sex", "scene": "Two adults have sex, described."}`)
+	s, err = r.AgentAnswer(parent, id, "confirm", `{"how_far": "detailed_sex", "sex_sentences": `+open+`, "evidence": "a couple has sex", "scene": "Two adults have sex, described."}`, "Gemini")
 	if err != nil || s.Stage != "second" {
 		t.Fatalf("level 4 gets a second opinion: %+v %v", s, err)
 	}
-	s, err = r.AgentAnswer(parent, id, "second", `{"described": true, "why": "the scene is on the page"}`)
+	s, err = r.AgentAnswer(parent, id, "second", `{"described": true, "why": "the scene is on the page"}`, "Gemini")
 	if err != nil || s.Stage != "wrap_up" {
 		t.Fatalf("after the last part: %+v %v", s, err)
 	}
-	s, err = r.AgentAnswer(parent, id, "wrap_up", `{"spice_reason": "Explicit scene in Chapter 2", "summary_verdict": "Mostly sweet, with one explicit chapter."}`)
+	s, err = r.AgentAnswer(parent, id, "wrap_up", `{"spice_reason": "Explicit scene in Chapter 2", "summary_verdict": "Mostly sweet, with one explicit chapter."}`, "Gemini")
 	if err != nil || s.Stage != "done" || s.Level == nil || *s.Level != 4 {
 		t.Fatalf("done: %+v %v", s, err)
 	}
 	b, _ := st.BookByID(id, nil)
-	if b.Status != "analyzed" || b.SpiceLevel == nil || *b.SpiceLevel != 4 || b.AnalysisModel != "deep: agent" {
+	if b.Status != "analyzed" || b.SpiceLevel == nil || *b.SpiceLevel != 4 || b.AnalysisModel != "deep: Gemini (AI app)" {
 		t.Fatalf("saved as a Deep Scan's: %+v", b)
 	}
 	if d := st.LatestDeepRead(id); d == nil || d.Status != "done" || d.Source != "agent" {

@@ -58,9 +58,12 @@ func TestMCPConnector(t *testing.T) {
 		t.Error("an unusable rating must come back as an error the AI can read")
 	}
 	verdict, _ := json.Marshal(`{"spice_level": 1, "spice_reason": "a brief kiss", "confidence": "high", "summary_verdict": "Sweet.", "premise": "Two rivals."}`)
-	body, bad = call("send_rating", `{"book_id":`+itoa(int64(id))+`,"verdict":`+string(verdict)+`}`)
+	body, bad = call("send_rating", `{"book_id":`+itoa(int64(id))+`,"app":"Gemini <b>x</b>","verdict":`+string(verdict)+`}`)
 	if bad || body["rated"] != true {
 		t.Fatalf("send rating: %v", body)
+	}
+	if got := body["book"].(map[string]any)["analysis_model"]; got != "Gemini bxb (AI app)" {
+		t.Errorf("a rating by an AI app is credited to it by name, cleaned: %v", got)
 	}
 	body, _ = call("find_books", `{"query":"Fresh"}`)
 	books, _ := body["books"].([]any)

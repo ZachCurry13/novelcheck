@@ -62,7 +62,7 @@ func (s *Server) agentLookup(u *store.User, f enrich.Found) agentOut {
 }
 
 // agentRate saves a helper's rating of book id; text is the JSON answer the rules ask for. A book already rated keeps its rating.
-func (s *Server) agentRate(u *store.User, id int64, text string) agentOut {
+func (s *Server) agentRate(u *store.User, id int64, text, app string) agentOut {
 	v, err := llm.ParseVerdict(text)
 	if err != nil {
 		return agentErr(http.StatusUnprocessableEntity, "that rating can't be used: "+err.Error()+". Answer again in exactly the format the rules ask for.")
@@ -74,7 +74,7 @@ func (s *Server) agentRate(u *store.User, id int64, text string) agentOut {
 	if b.Status == "analyzed" {
 		return agentErr(http.StatusConflict, "that book already has a rating; look it up again to read it")
 	}
-	if err := s.Store.SaveAnalysis(b.ID, v.ToAnalysis("agent")); err != nil {
+	if err := s.Store.SaveAnalysis(b.ID, v.ToAnalysis(store.AgentLabel(app))); err != nil {
 		return agentErr(http.StatusInternalServerError, "could not save the rating")
 	}
 	noteCheckRun(checkRun{At: time.Now(), User: u.Username, What: "agent rating", Title: b.Title})
@@ -101,11 +101,12 @@ func (s *Server) handleAgentRating(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		BookID  int64           `json:"book_id"`
 		Verdict json.RawMessage `json:"verdict"`
+		App     string          `json:"app"`
 	}
 	if !readJSON(w, r, &body, 64<<10) {
 		return
 	}
-	out := s.agentRate(auth.UserFrom(r), body.BookID, verdictText(body.Verdict))
+	out := s.agentRate(auth.UserFrom(r), body.BookID, verdictText(body.Verdict), body.App)
 	writeJSON(w, out.Status, out.Body)
 }
 

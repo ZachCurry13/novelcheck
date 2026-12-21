@@ -1,6 +1,9 @@
 package store
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // A Deep Scan read by a helper (an AI app through the connector) is a deep_reads row with source "agent" and status
 // "reading", so the server's own AI never takes it; its finished parts are kept in deep_progress like any scan's.
@@ -46,4 +49,19 @@ func (s *Store) TakeOverDeepRead(id int64) bool {
 // TouchDeepRead notes that the helper is still working on it.
 func (s *Store) TouchDeepRead(id int64, done, total int) {
 	_, _ = s.DB.Exec(`UPDATE deep_reads SET parts_done = ?, parts_total = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'reading'`, done, total, id)
+}
+
+// AgentLabel is how a rating made by an AI app is credited: "Gemini (AI app)", or "AI app" when it gave no name. The name
+// is text from outside, so only letters, digits, spaces and . + - are kept, at most 24 characters.
+func AgentLabel(app string) string {
+	var b []rune
+	for _, c := range strings.TrimSpace(app) {
+		if len(b) < 24 && (c == ' ' || c == '.' || c == '+' || c == '-' || unicode.IsLetter(c) || unicode.IsDigit(c)) {
+			b = append(b, c)
+		}
+	}
+	if name := strings.TrimSpace(string(b)); name != "" {
+		return name + " (AI app)"
+	}
+	return "AI app"
 }

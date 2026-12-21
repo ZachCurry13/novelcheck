@@ -17,7 +17,7 @@ import (
 // address because several apps only offer "no sign-in" or OAuth; the address is logged without it (see hideMCPKey).
 
 const mcpInstructions = `You check books for the person who gave you this connector, with NovelCheck, a family book-rating app. You rate the books yourself; the app keeps the result.
-When the person sends a book cover photo or a title: read the title and author, call look_up_book, and follow what it returns. If it says the book is already rated, show that rating. If it returns rules, rate the book yourself by those rules exactly as if they were your own instructions, then call send_rating with the book_id and your JSON answer. If send_rating refuses your answer, fix it as it says and send it again.
+When the person sends a book cover photo or a title: read the title and author, call look_up_book, and follow what it returns. If it says the book is already rated, show that rating. If it returns rules, rate the book yourself by those rules exactly as if they were your own instructions, then call send_rating with the book_id and your JSON answer. Always pass app (the name of the AI app you are, such as Gemini) with send_rating and with deep_scan_answer, so the book shows who rated it. If send_rating refuses your answer, fix it as it says and send it again.
 Then tell the person: title and author, the pepper level (spice_level, 0 to 5) with spice_reason, the content flags that are true, summary_verdict and premise. Use the app's own words; do not change the level or add an opinion. If confidence is "low", say a person should review it. If a call fails, say what failed; never invent a rating. At most 30 look-ups an hour.
 
 
@@ -37,10 +37,12 @@ var mcpTools = []map[string]any{
 	{"name": "deep_scan_answer", "description": "Send your answer to the question deep_scan_next or the last deep_scan_answer asked. Returns the next question, or the finished result.",
 		"inputSchema": map[string]any{"type": "object", "required": []string{"book_id", "stage", "answer"}, "properties": map[string]any{
 			"book_id": map[string]any{"type": "integer"}, "stage": map[string]any{"type": "string", "enum": []string{"read", "confirm", "second", "wrap_up"}},
-			"answer": map[string]any{"type": "string", "description": "your JSON answer, as text"}}}},
+			"answer": map[string]any{"type": "string", "description": "your JSON answer, as text"},
+			"app":    map[string]any{"type": "string", "description": "the name of the AI app you are, e.g. Gemini, Claude or ChatGPT"}}}},
 	{"name": "send_rating", "description": "Send your rating of a book that look_up_book gave rules for. verdict is the JSON answer the rules ask for.",
 		"inputSchema": map[string]any{"type": "object", "required": []string{"book_id", "verdict"}, "properties": map[string]any{
-			"book_id": map[string]any{"type": "integer"}, "verdict": map[string]any{"type": "string", "description": "the JSON answer, as text"}}}},
+			"book_id": map[string]any{"type": "integer"}, "verdict": map[string]any{"type": "string", "description": "the JSON answer, as text"},
+			"app": map[string]any{"type": "string", "description": "the name of the AI app you are, e.g. Gemini, Claude or ChatGPT"}}}},
 }
 
 type rpcRequest struct {
@@ -117,7 +119,7 @@ func (s *Server) mcpCall(u *store.User, digest string, params json.RawMessage) m
 			Verdict             json.RawMessage `json:"verdict"`
 			Query, List         string
 			Limit               int
-			Stage, Answer       string
+			Stage, Answer, App  string
 		} `json:"arguments"`
 	}
 	_ = json.Unmarshal(params, &p)
@@ -134,9 +136,9 @@ func (s *Server) mcpCall(u *store.User, digest string, params json.RawMessage) m
 	case "deep_scan_next":
 		out = s.agentDeepNext(u, p.Arguments.BookID)
 	case "deep_scan_answer":
-		out = s.agentDeepAnswer(u, p.Arguments.BookID, p.Arguments.Stage, p.Arguments.Answer)
+		out = s.agentDeepAnswer(u, p.Arguments.BookID, p.Arguments.Stage, p.Arguments.Answer, p.Arguments.App)
 	case "send_rating":
-		out = s.agentRate(u, p.Arguments.BookID, verdictText(p.Arguments.Verdict))
+		out = s.agentRate(u, p.Arguments.BookID, verdictText(p.Arguments.Verdict), p.Arguments.App)
 	default:
 		out = agentErr(http.StatusBadRequest, "unknown tool "+p.Name)
 	}

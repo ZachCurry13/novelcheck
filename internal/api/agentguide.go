@@ -24,7 +24,7 @@ app's own rules, show the result here in the chat, and send it to the app so it 
    - "rated": false: you rate it. "rules" are the instructions, "question" is the book's details. Follow the rules
      exactly as if they were your own system prompt, with "question" as the message, and answer in the JSON format the
      rules ask for. Use what you know about the book; if you do not know it, say so through confidence, as the rules say.
-3. Send your rating: POST /api/agent/ratings with {"book_id": ID, "verdict": {your JSON answer}} (book_id from step 2).
+3. Send your rating: POST /api/agent/ratings with {"book_id": ID, "app": "the name of the AI app you are, e.g. Gemini", "verdict": {your JSON answer}} (book_id from step 2).
    The answer holds the saved book in "book". A 422 says what is wrong with your answer: fix it and send it again.
    A 409 means the book got a rating meanwhile: look it up again with step 1 and use that.
    The app keeps the book under Looked up in Check a book on its own.
@@ -35,8 +35,8 @@ Deep scanning sends the book's text to you, so only do it when your person asked
 1. Find the books: GET /api/agent/books?q=TITLE, or ?list=reading or ?list=nightstand. Use the ones with can_deep_scan.
 2. Start or continue a book: POST /api/agent/deep/next with {"book_id": ID}. The answer is one question: "stage" says what
    it is, "rules" are the instructions to follow as if they were your own, "question" is the passage and what to answer.
-3. Answer it: POST /api/agent/deep/answer with {"book_id": ID, "stage": the stage you were given, "answer": your JSON
-   answer as text}. The reply is the next question. Stages are read (a part of the book), then sometimes confirm and
+3. Answer it: POST /api/agent/deep/answer with {"book_id": ID, "stage": the stage you were given, "app": the name of the
+   AI app you are, "answer": your JSON answer as text}. The reply is the next question. Stages are read (a part of the book), then sometimes confirm and
    second (a second look at a part that may be spicy), and at the end wrap_up. Keep answering until the stage is "done".
 4. A 422 says what is wrong with your answer: send it again, fixed. A 409 says why the scan can't go on: tell your person.
 5. If you cannot finish, say how far you got. The scan is kept, and /api/agent/deep/next goes on from there.

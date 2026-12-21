@@ -28,7 +28,7 @@ func (s *Server) handleAgentOpenAPI(w http.ResponseWriter, r *http.Request) {
 			"/api/agent/check": map[string]any{"post": op("lookUpBook", "Look up a book by title and author. Returns its saved rating, or the rules to rate it by.",
 				map[string]any{"requestBody": body([]string{"title"}, map[string]any{"title": str, "author": str, "isbn": str})})},
 			"/api/agent/ratings": map[string]any{"post": op("sendRating", "Send your rating of a book that lookUpBook gave rules for. verdict is the JSON answer the rules ask for.",
-				map[string]any{"requestBody": body([]string{"book_id", "verdict"}, map[string]any{"book_id": num, "verdict": map[string]any{"type": "object", "additionalProperties": true}})})},
+				map[string]any{"requestBody": body([]string{"book_id", "verdict"}, map[string]any{"book_id": num, "app": str, "verdict": map[string]any{"type": "object", "additionalProperties": true}})})},
 			"/api/agent/books": map[string]any{"get": op("findBooks", "Find library books by title or author (q), or list what the person is reading or has on their Nightstand (list).",
 				map[string]any{"parameters": []any{
 					map[string]any{"name": "q", "in": "query", "schema": str},
@@ -36,7 +36,7 @@ func (s *Server) handleAgentOpenAPI(w http.ResponseWriter, r *http.Request) {
 			"/api/agent/deep/next": map[string]any{"post": op("deepScanNext", "Start a Deep Scan of a library book, or continue it. Returns the next question.",
 				map[string]any{"requestBody": body([]string{"book_id"}, map[string]any{"book_id": num})})},
 			"/api/agent/deep/answer": map[string]any{"post": op("deepScanAnswer", "Send your answer to the last Deep Scan question. Returns the next question, or the finished result.",
-				map[string]any{"requestBody": body([]string{"book_id", "stage", "answer"}, map[string]any{"book_id": num,
+				map[string]any{"requestBody": body([]string{"book_id", "stage", "answer"}, map[string]any{"book_id": num, "app": str,
 					"stage": map[string]any{"type": "string", "enum": []string{"read", "confirm", "second", "wrap_up"}}, "answer": str})})},
 		},
 	}

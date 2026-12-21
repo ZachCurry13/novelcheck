@@ -74,8 +74,8 @@ func (s *Server) agentDeepNext(u *store.User, bookID int64) agentOut {
 	return agentDeepOut(s.Deep.AgentNext(u, bookID))
 }
 
-func (s *Server) agentDeepAnswer(u *store.User, bookID int64, stage, answer string) agentOut {
-	return agentDeepOut(s.Deep.AgentAnswer(u, bookID, stage, answer))
+func (s *Server) agentDeepAnswer(u *store.User, bookID int64, stage, answer, app string) agentOut {
+	return agentDeepOut(s.Deep.AgentAnswer(u, bookID, stage, answer, app))
 }
 
 // GET /api/agent/books?q=&list=reading|nightstand
@@ -102,10 +102,11 @@ func (s *Server) handleAgentDeepAnswer(w http.ResponseWriter, r *http.Request) {
 		BookID int64  `json:"book_id"`
 		Stage  string `json:"stage"`
 		Answer string `json:"answer"`
+		App    string `json:"app"`
 	}
 	if !readJSON(w, r, &body, 96<<10) {
 		return
 	}
-	out := s.agentDeepAnswer(auth.UserFrom(r), body.BookID, body.Stage, body.Answer)
+	out := s.agentDeepAnswer(auth.UserFrom(r), body.BookID, body.Stage, body.Answer, body.App)
 	writeJSON(w, out.Status, out.Body)
 }

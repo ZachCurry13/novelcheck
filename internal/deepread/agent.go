@@ -143,7 +143,7 @@ func resultsOf(saved []savedPart) []llm.PartResult {
 
 // AgentAnswer takes the helper's answer for a stage and returns the next step. An answer that can't be used returns
 // ErrAgentAnswer with the reason, and nothing is kept.
-func (r *Runner) AgentAnswer(u *store.User, bookID int64, stage, answer string) (Step, error) {
+func (r *Runner) AgentAnswer(u *store.User, bookID int64, stage, answer, app string) (Step, error) {
 	d := r.Store.OpenDeepRead(bookID)
 	if d == nil || d.Source != "agent" || d.Status != "reading" {
 		return Step{}, errors.New("no Deep Scan is open for this book: call deep_scan_next to start or go on")
@@ -159,7 +159,7 @@ func (r *Runner) AgentAnswer(u *store.User, bookID int64, stage, answer string) 
 	saved := r.agentSaved(d, parts)
 	i := len(saved)
 	if stage == "wrap_up" {
-		return r.agentWrapUp(d, book, parts, saved, answer)
+		return r.agentWrapUp(d, book, parts, saved, answer, app)
 	}
 	if i >= len(parts) {
 		return Step{}, errors.New("every part is read: answer the wrap-up (stage \"wrap_up\")")
@@ -245,7 +245,7 @@ func (r *Runner) agentAsk(d *store.DeepRead, book *store.Book, p Part, i int, pe
 }
 
 // agentWrapUp finishes the scan with the helper's short reason and summary: the same save as a scan the server runs.
-func (r *Runner) agentWrapUp(d *store.DeepRead, book *store.Book, parts []Part, saved []savedPart, answer string) (Step, error) {
+func (r *Runner) agentWrapUp(d *store.DeepRead, book *store.Book, parts []Part, saved []savedPart, answer, app string) (Step, error) {
 	if len(saved) < len(parts) {
 		return Step{}, errors.New("not every part is read yet: call deep_scan_next")
 	}
@@ -260,7 +260,7 @@ func (r *Runner) agentWrapUp(d *store.DeepRead, book *store.Book, parts []Part, 
 	}
 	prev := book.SpiceLevel
 	a, notes := combine(parts, results)
-	a.Model = store.DeepModelPrefix + "agent"
+	a.Model = store.DeepModelPrefix + store.AgentLabel(app)
 	a.SpiceReason, a.SummaryVerdict = reason, summary
 	r.Store.ClearDeepProgress(d.ID)
 	_ = r.Store.SetDeepProgress(d.ID, len(parts), len(parts), "agent", prev)
