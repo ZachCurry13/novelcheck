@@ -7,7 +7,7 @@ becomes the release notes for that version and is shown in the app under
 ## [2.1.98]
 
 ### 🤖 The AI app can say what it can do
-- Ask the AI app "what can you do?" after adding the connector and its instructions now include a plain-language answer: it checks a book from a cover photo or title, and can deep scan books in your library (with example phrases such as "deep scan my top 5 on my nightstand"), and it asks before a deep scan. {admin}
+- Ask the AI app "what can you do?" after adding the connector and its instructions now include a plain-language answer: it checks a book from a cover photo or title, and can deep scan books in your library (with example phrases such as "deep scan my top 5 on my nightstand"), and it asks before a deep scan. The Gemini setup on the Agent card now says the connector is all that is needed, and the skill message is a fallback for when Gemini ignores NovelCheck on a photo without the @. Not tried in Gemini yet. {admin}
 
 ## [2.1.97]
 

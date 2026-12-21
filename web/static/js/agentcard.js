@@ -31,7 +31,7 @@ export function renderAgentCard(host) {
       <ol class="list-decimal space-y-2 pl-5 text-sm">${stepsFor(app).join("")}</ol>
       <p class="text-xs text-slate-400">These steps come from each app's help pages and were not all tried. If a screen looks different or something fails, tell me which step.</p>
       <h3 class="font-semibold pt-2">Step 3 · Use it</h3>
-      <p class="text-sm">Open a chat and send a photo of a cover or a title. If it doesn't use NovelCheck, type <b>@NovelCheck</b> first. The book appears in Check a book under Looked up.</p>
+      <p class="text-sm">Open a chat, type <b>@NovelCheck</b> and send a photo of a cover or a title (or ask "what can you do?"). Once your assistant uses it without the @, you can leave it out. The book appears in Check a book under Looked up.</p>
       <details class="text-sm text-slate-400"><summary class="cursor-pointer">Extra: for AI apps that can send web requests, or ChatGPT custom GPTs</summary>
         <div class="mt-2 space-y-2">
           <p>An app that can make web requests with a header can use this prompt (it holds the key) instead of the connector. An app that can't will say so. Open Check a book, then <b>Rate with my AI app</b>, for the copy-and-paste way that works anywhere.</p>

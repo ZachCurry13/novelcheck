@@ -18,7 +18,7 @@ export function stepsFor(app) {
   if (app === "Gemini") {
     return [li(COMPUTER),
       li(`On a computer, open <b>gemini.google.com</b> and sign in. Click <b>Settings</b>, then <b>Connected Apps</b> (or <b>Personal Intelligence</b> if you don't see it), then <b>Add a custom app</b>. Name it NovelCheck, paste the address and click <b>Next</b>. If it asks for a sign-in, a client ID or a secret, stop and tell me what it says.`),
-      li(`Back in any Gemini chat (your phone is fine), paste this message and send it. Gemini saves a "NovelCheck helper" skill. It has no key in it.
+      li(`That is all the setup. Try it first: in a Gemini chat type <b>@NovelCheck</b> and a book title. <b>Only if Gemini ignores NovelCheck</b> when you send a cover photo without the @, paste this message in any Gemini chat (your phone is fine): Gemini saves a "NovelCheck helper" skill so it uses NovelCheck by itself. It has no key in it.
         <textarea readonly rows="4" class="input mt-1 w-full font-mono text-xs select-all">${esc(skillMessage)}</textarea>
         <button type="button" data-copy="skill" class="btn-secondary mt-1 px-3 py-1 text-sm">Copy the skill message</button>`)];
   }
