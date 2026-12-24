@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ func smartStatus(title string, done, of int, waiting string) {
 
 // SmartReadLoop runs the background reading.
 func (s *Server) SmartReadLoop(ctx context.Context) {
+	s.Store.RetryFacts()
 	var bad stuck
 	for {
 		wait := time.Minute
@@ -47,8 +49,8 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 				smartStatus("", 0, 0, "the Deep Scans to finish")
 			default:
 				if id, ok := s.Store.NextToRead(); ok {
-					if err := s.smartReadBook(ctx, id, ais); err != nil {
-						wait = s.smartFailed(id, err, &bad)
+					if at, err := s.smartReadBook(ctx, id, ais, bad.leave(id)); err != nil {
+						wait = bad.failed(id, at, err)
 						smartStatus("", 0, 0, "the AI to answer")
 					} else {
 						bad = stuck{}
@@ -67,28 +69,31 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 	}
 }
 
-// smartReadBook reads one book part by part. An error means try again later; a book that can't be read is noted.
-func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConfig) error {
+// smartReadBook reads one book part by part. An error means try again later, and comes with the part it happened at; a
+// book that can't be read is noted. Part leave (see stuck) is given up if it fails again: it is saved without a recap and
+// the rest of the book is read. With more than a quarter of the parts given up, the book counts as one that can't be read.
+func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConfig, leave int) (int, error) {
+	giveUp := func(at int, err error) bool { return at == leave && answered(err) }
 	b, err := s.Store.BookByID(id, nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	path, ok := s.Deep.EPUBFor(id)
 	if !ok {
 		s.Store.FactsError(id, "no EPUB file to read")
-		return nil
+		return 0, nil
 	}
 	sections, err := epub.Read(path)
 	if err != nil {
 		s.Store.FactsError(id, "the file couldn't be read: "+err.Error())
-		return nil
+		return 0, nil
 	}
 	system := facts.System(languageOr(s.Store.Setting(store.KeyLanguage)))
 	size := deepread.WordsToFit(s.Store.SettingInt(store.KeyLocalContext), max(len(system), len(facts.AskSystem()))) // the theme question is the longer one
 	parts := deepread.Split(sections, size)
 	if len(parts) == 0 {
 		s.Store.FactsError(id, "no text in the file")
-		return nil
+		return 0, nil
 	}
 	var all strings.Builder
 	total := 0
@@ -103,7 +108,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 	for _, p := range s.Store.BookParts(id) {
 		have[p.Idx] = p
 	}
-	model, seen := "", 0
+	model, seen, left := "", 0, 0
 	sampled := facts.Sample(len(parts))
 	var counts []int // the sampled parts' words and themes: what the book's shares are worked out from
 	var themes [][]string
@@ -118,6 +123,10 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		from := float64(seen) / float64(total)
 		seen += p.Words
 		if old, ok := have[i]; ok && old.Words == p.Words { // read before a restart
+			if old.Recap == "" {
+				left++
+				continue
+			}
 			note(i, p.Words, splitList(old.Themes), old.Recap)
 			whens[i] = old.When
 			continue
@@ -129,40 +138,52 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 			got, e = facts.Parse(out, p.Text)
 			return
 		})
-		if err != nil {
-			return err
-		}
-		model = m
-		got.Themes = nil
-		if sampled[i] {
-			if got.Themes, err = s.passageThemes(ctx, ais, id, p.Text); err != nil {
-				return err
+		switch {
+		case err == nil:
+			model = m
+			got.Themes = nil
+			if sampled[i] {
+				got.Themes, err = s.passageThemes(ctx, ais, id, p.Text)
 			}
+			if err != nil && !giveUp(i, err) {
+				return i, err
+			}
+			if err == nil { // a passage the theme questions got no answer for doesn't count
+				note(i, p.Words, got.Themes, got.Recap)
+			}
+			whens[i] = got.When
+		case giveUp(i, err):
+			got = facts.Part{}
+			if left++; left > len(parts)/4 {
+				s.Store.FactsError(id, fmt.Sprintf("the AI gave no usable notes on %d of %d parts: %.250s", left, len(parts), err))
+				return 0, nil
+			}
+			log.Printf("smart library: book %d goes on without part %d of %d", id, i+1, len(parts))
+		default:
+			return i, err
 		}
-		note(i, p.Words, got.Themes, got.Recap)
-		whens[i] = got.When
 		people, _ := json.Marshal(got.People)
 		if err := s.Store.SavePart(id, store.BookPart{Idx: i, Words: p.Words, From: from, To: float64(seen) / float64(total),
 			Label: p.Label, Recap: got.Recap, People: string(people), Themes: strings.Join(got.Themes, ","), Heavy: strings.Join(got.Heavy, ","), When: got.When}); err != nil {
-			return err
+			return i, err
 		}
 		if !s.Store.SettingBool(store.KeySmartRead) {
-			return nil // switched off: the parts read so far are kept
+			return 0, nil // switched off: the parts read so far are kept
 		}
 	}
 	shares, set := facts.Shares(counts, themes), facts.Backdrop(whens)
 	won, err := s.reviewThemes(ctx, ais, id, bookSubjects(path, b), recaps, shares)
-	if err != nil {
-		return err
+	if err != nil && !giveUp(len(parts), err) { // without the review the passages decide
+		return len(parts), err
 	}
 	for _, k := range set { // set then, whatever it is about: it counts
 		shares[k] = max(shares[k], facts.About)
 	}
 	if err := s.Store.FinishFacts(id, len(parts), model, shares); err != nil {
-		return err
+		return len(parts), err
 	}
 	s.Store.SaveMatch(id, facts.Matches(counts, themes, append(won, set...)), set) // a theme that won never shows under SetFloor
-	return nil
+	return 0, nil
 }
 
 func splitList(s string) []string {

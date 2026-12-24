@@ -28,12 +28,19 @@ type Runner struct {
 	CalibreDir string // the read-only mount; EPUBs must be inside it
 	wake       chan struct{}
 	waiting    atomic.Bool             // scans wait for the Deep Scan machine
+	cut        cutAt                   // where that machine last went off in the middle of a scan
 	agentMu    sync.Mutex              // one AI app's question or answer at a time
 	agentPend  map[int64]*agentPending // answers waiting for a second look, by scan id (lost on restart: the part is asked again)
 	// OnWrongFile is asked when a file's own title does not fit the book it is filed under. It reads the file's first pages and says:
 	// FileIs (it renamed the book to what the file really is, returning the new title and author), FileAgrees (the pages say it is the
 	// right book, only the metadata is odd) or FileUnsure (nothing was settled: the scan stops or warns as before). Nil = FileUnsure.
 	OnWrongFile func(ctx context.Context, book *store.Book) (title, author string, verdict FileVerdict)
+}
+
+// cutAt is a part of a scan and how often in a row the Deep Scan machine went off while reading it.
+type cutAt struct {
+	scan        int64
+	part, times int
 }
 
 // FileVerdict is OnWrongFile's answer.

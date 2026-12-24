@@ -2,9 +2,11 @@ package api
 
 import (
 	"fmt"
+	"hash/crc32"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -186,8 +188,9 @@ func (s *Server) healthItems() []healthItem {
 	// the same failure over and over in the background (the Deep Scan machine's program crashing, a service that refuses)
 	day := time.Now().UTC().Add(-24 * time.Hour).Format("2006-01-02 15:04:05")
 	shownErr := 0
-	for _, g := range groupErrors(s.Store.RecentErrors(400), 12) {
-		if g.Count >= 5 && g.At >= day && shownErr < 3 && (g.Method == "background" || g.Status >= 500) { // a request the app refused (4xx) is not a fault
+	recent := slices.DeleteFunc(s.Store.RecentErrors(400), func(e store.ServerError) bool { return e.At < day })
+	for _, g := range groupErrors(recent, 12) {
+		if g.Count >= 5 && shownErr < 3 && (g.Method == "background" || g.Status >= 500) { // a request the app refused (4xx) is not a fault
 			shownErr++
 			what := strings.TrimSpace(g.Detail)
 			if len(what) > 120 {
@@ -197,7 +200,12 @@ func (s *Server) healthItems() []healthItem {
 			if g.Method == "background" {
 				where = "in the background (" + g.Path + ")"
 			}
-			add("repeat-"+g.Code, "warn", fmt.Sprintf("The same error %d times: %s", g.Count, where), what, "Send me the bug link: a repeating error usually has one cause.", "")
+			fix := "Send me the bug link: a repeating error usually has one cause."
+			if strings.Contains(g.Detail, " AI (") && strings.Contains(g.Detail, "read tcp") { // connected, then cut
+				fix = "The connection to the AI was cut halfway. A router with attack protection can mistake a novel's sentence for an attack: if its log shows a block at that time, let it allow NovelCheck's server to reach the AI."
+			}
+			// the same id each time it happens again, so the phone hears of one problem once a day (healthwatch.go)
+			add(fmt.Sprintf("repeat-%08x", crc32.ChecksumIEEE([]byte(g.Key))), "warn", fmt.Sprintf("The same error %d times in the last day: %s", g.Count, where), what, fix, "")
 		}
 	}
 	// Calibre's Content server lacking books the library has (it is what makes removing copies fail)

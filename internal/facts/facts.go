@@ -22,7 +22,8 @@ type Person struct {
 	Who  string `json:"who"`
 }
 
-// UnmarshalJSON also takes a bare name ("Mira"), which small models often give instead of {"name", "who"}.
+// UnmarshalJSON also takes a bare name ("Mira"), which small models often give instead of {"name", "who"}. Anything else (a
+// number, a list) becomes a person without a name, which Parse leaves out: it must not cost the rest of the answer.
 func (p *Person) UnmarshalJSON(b []byte) error {
 	var name string
 	if json.Unmarshal(b, &name) == nil {
@@ -30,7 +31,24 @@ func (p *Person) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	type plain Person
-	return json.Unmarshal(b, (*plain)(p))
+	_ = json.Unmarshal(b, (*plain)(p))
+	return nil
+}
+
+// tagList is the AI's list of heavy scenes; one word (or "sex, violence") without the list around it counts too. Any other
+// form is no answer at all: a heavy scene must not go missing without a word.
+type tagList []string
+
+func (l *tagList) UnmarshalJSON(b []byte) error {
+	var one string
+	if json.Unmarshal(b, &one) == nil {
+		*l = strings.Split(one, ",")
+		return nil
+	}
+	if json.Unmarshal(b, (*[]string)(l)) != nil {
+		return errors.New("unclear heavy scenes") // not the decoder's own error, which Parse forgives
+	}
+	return nil
 }
 
 // Part is what the AI found reading one part (its themes are read separately, see themes.go).
@@ -68,13 +86,14 @@ func Parse(out, passage string) (Part, error) {
 	var raw struct {
 		Recap  string   `json:"recap"`
 		People []Person `json:"people"`
-		Heavy  []string `json:"heavy"`
+		Heavy  tagList  `json:"heavy"`
 		When   struct {
 			Key  string `json:"key"`
 			Clue string `json:"clue"`
 		} `json:"when"`
 	}
-	if err := json.Unmarshal([]byte(out[a:z+1]), &raw); err != nil {
+	var odd *json.UnmarshalTypeError // a number where the list of people should be, say: that field stays empty, the others count
+	if err := json.Unmarshal([]byte(out[a:z+1]), &raw); err != nil && !errors.As(err, &odd) {
 		return Part{}, err
 	}
 	p := Part{Recap: raw.Recap, People: raw.People, Heavy: raw.Heavy}

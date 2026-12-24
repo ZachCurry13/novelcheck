@@ -14,6 +14,7 @@ type errGroup struct {
 	store.ServerError
 	Count int
 	First string // oldest time of the repeats
+	Key   string // the same for every repeat, unlike Code
 }
 
 var errNumbers = regexp.MustCompile(`\d+`)
@@ -33,7 +34,7 @@ func groupErrors(errs []store.ServerError, max int) []errGroup {
 			continue
 		}
 		at[key] = len(out)
-		out = append(out, errGroup{ServerError: e, Count: 1, First: e.At})
+		out = append(out, errGroup{ServerError: e, Count: 1, First: e.At, Key: key})
 	}
 	return out
 }

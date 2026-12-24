@@ -8,37 +8,48 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/llm"
 )
 
-// smartGiveUp is how many times in a row the AI may answer badly for the same book before the smart library leaves it
-// (a book's text can make a model loop or answer without its recap). The next book is read instead, and the book is
-// noted under its error. A switched-off or busy AI never counts: the book waits for it.
-const smartGiveUp = 3
+// smartTries is how many times the same part of a book is tried when the AI is there but nothing usable comes back (its
+// text makes the model loop, or a router with attack protection cuts the connection because of a sentence in it). After
+// that the book goes on without the part. A switched-off or busy AI never counts: the book waits for it.
+const smartTries = 3
 
-// stuck counts the bad answers for the book being tried.
+// stuck is the place the reading can't get past: the book, the part (one past the last is the final review) and how often
+// it was tried there. off: the AI was out of reach the last time.
 type stuck struct {
-	id int64
-	n  int
+	id  int64
+	at  int
+	n   int
+	off bool
 }
 
-// smartFailed says what to do after book id failed with err: the wait before the next try. After smartGiveUp bad
-// answers in a row for one book it is noted as unreadable, so NextToRead moves on.
-func (s *Server) smartFailed(id int64, err error, k *stuck) time.Duration {
-	log.Printf("smart library: book %d: %v", id, err)
+// leave is the part of book id to go on without if it fails once more (-1: none).
+func (k stuck) leave(id int64) int {
+	if k.id == id && k.n >= smartTries-1 {
+		return k.at
+	}
+	return -1
+}
+
+// failed notes what went wrong at part at of book id and says how long to wait before the next try.
+func (k *stuck) failed(id int64, at int, err error) time.Duration {
+	const wait = 5 * time.Minute
+	if k.id != id || k.at != at { // it got further since the last time
+		*k = stuck{id: id, at: at}
+	}
+	switch {
+	case answered(err):
+		k.n, k.off = k.n+1, false
+	case k.off:
+		return wait // still out of reach: said once, not every five minutes
+	default:
+		k.off = true // the tries stay counted: such a router also keeps the server away from the AI for a while afterward
+	}
+	log.Printf("smart library: book %d, part %d: %v", id, at+1, err)
+	return wait
+}
+
+// answered: the AI was there, so asking again with the same text will hardly help.
+func answered(err error) bool {
 	var ae *llm.AskError
-	if !errors.As(err, &ae) || !ae.Reached {
-		*k = stuck{}
-		return 5 * time.Minute // most often the AI's computer is off: try again later
-	}
-	if k.id != id {
-		*k = stuck{id: id}
-	}
-	if k.n++; k.n < smartGiveUp {
-		return 5 * time.Minute
-	}
-	msg := err.Error()
-	if r := []rune(msg); len(r) > 300 {
-		msg = string(r[:300])
-	}
-	s.Store.FactsError(id, "the AI couldn't read it after 3 tries: "+msg)
-	*k = stuck{}
-	return time.Second
+	return errors.As(err, &ae) && ae.Reached
 }

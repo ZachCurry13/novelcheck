@@ -186,7 +186,7 @@ func TestHealthSaysWhatIsRepeating(t *testing.T) {
 	}
 	_, h := admin.do("GET", "/api/admin/health", nil, false)
 	text, _ := json.Marshal(h["items"])
-	for _, want := range []string{"Calibre's Content server is behind", "The same error 6 times"} {
+	for _, want := range []string{"Calibre's Content server is behind", "The same error 6 times in the last day"} {
 		if !strings.Contains(string(text), want) {
 			t.Fatalf("health lacks %q: %s", want, text)
 		}

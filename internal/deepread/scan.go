@@ -104,7 +104,13 @@ func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
 				}
 			}
 			if r.machineAway() {
-				return errMachineAway // the Deep Scan machine went off: the scan waits for it
+				if r.cut.scan != d.ID || r.cut.part != i {
+					r.cut = cutAt{scan: d.ID, part: i}
+				}
+				if r.cut.times++; r.cut.times%partTries != 0 {
+					return errMachineAway // the Deep Scan machine went off: the scan waits for it
+				}
+				break // the third time at this very part: its text gets the connection cut, waiting won't help
 			}
 			if !sleep(ctx, time.Duration(try*try)*retryWait) {
 				return nil

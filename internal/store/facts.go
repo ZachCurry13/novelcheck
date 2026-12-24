@@ -93,6 +93,13 @@ func (s *Store) FactsError(bookID int64, msg string) {
 	_, _ = s.DB.Exec(`INSERT INTO book_facts (book_id, error) VALUES (?, ?) ON CONFLICT (book_id) DO UPDATE SET error = excluded.error`, bookID, msg)
 }
 
+// RetryFacts gives the books that couldn't be read another try. It runs at every start, so after every update: what was
+// wrong may be fixed (or the file is back). Parts already read are kept; the ones left out are asked again.
+func (s *Store) RetryFacts() {
+	_, _ = s.DB.Exec(`DELETE FROM book_parts WHERE recap = '' AND book_id IN (SELECT book_id FROM book_facts WHERE error != '')`)
+	_, _ = s.DB.Exec(`UPDATE book_facts SET error = '' WHERE error != ''`)
+}
+
 // SaveQuestions keeps a book's discussion questions (JSON).
 func (s *Store) SaveQuestions(bookID int64, qs []string) {
 	raw, _ := json.Marshal(qs)

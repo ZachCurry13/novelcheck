@@ -67,3 +67,31 @@ func TestParsePeopleAsPlainNames(t *testing.T) {
 		t.Fatalf("%+v %v", p, err)
 	}
 }
+
+// People or a date of the wrong kind cost only themselves: the recap, the good entries and the heavy scenes are kept. An
+// answer without a recap, cut off halfway, or unclear about heavy scenes is still no answer.
+func TestParseKeepsWhatIsUsable(t *testing.T) {
+	passage := "Mira walked with Orin through the wood on Christmas morning."
+	for in, want := range map[string]string{ // people | heavy | when
+		`"people": [1, 2], "heavy": ["death"]`: "|death|",
+		`"people": 3, "heavy": ["death"], "when": {"key": "christmas", "clue": "on Christmas morning"}`: "|death|christmas",
+		`"people": [7, {"name": "Orin", "who": 12}, ["Mira"], {"name": 4}, "Mira"], "heavy": []`:        "Orin,Mira||",
+		`"people": {"Mira": "a girl"}, "heavy": "sex, violence", "when": "none"`:                        "|sex,violence|",
+		`"people": [], "heavy": ["abuse", null]`:                                                        "|abuse|",
+	} {
+		p, err := Parse(`{"recap": "They walk.", `+in+`}`, passage)
+		names := []string{}
+		for _, x := range p.People {
+			names = append(names, x.Name)
+		}
+		if got := strings.Join(names, ",") + "|" + strings.Join(p.Heavy, ",") + "|" + p.When; err != nil || p.Recap != "They walk." || got != want {
+			t.Errorf("%s: got %q %v, want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{`{"recap": 5, "people": []}`, `{"people": []}`, `{"recap": "They walk.", "people": [{"name": "Mi}`, `no notes`,
+		`{"recap": "They walk.", "heavy": [1, "abuse"]}`, `{"recap": "They walk.", "heavy": {"death": true}}`, `{"recap": "They walk.", "heavy": 2}`} {
+		if _, err := Parse(in, passage); err == nil {
+			t.Errorf("%s: that is not an answer", in)
+		}
+	}
+}

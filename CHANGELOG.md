@@ -4,6 +4,23 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.103]
+
+### 📚 Smart library
+- **A book is no longer given up because of one part.** The local AI sometimes answers in the wrong form, such as numbers where the names of people belong, and then the whole answer was lost. Now the summary and everything else usable is kept; only an unclear list of heavy scenes still makes it ask again, so none goes missing. A part that gets no usable answer in three tries is left out and the rest of the book is read. The book's page says which part is missing, also in its list of heavy scenes. If more than a quarter of the parts are missing, the book still counts as one that couldn't be read. {admin}
+- **Books that couldn't be read get another try** each time NovelCheck starts, so after this update too. The parts that were read are kept. {admin}
+- **It no longer gets stuck on one sentence.** A router with attack protection can mistake a sentence from a novel for an attack, cut the connection to an AI on another computer, and keep the server away from it for some minutes. The same part could then be asked for again and again, without end. Now it is left out after three tries. The guide to setting up the AI says how to recognize this and what to allow in the router (Troubleshooting). {admin}
+
+### 🧬 Deep Scan
+- **A scan no longer waits forever over one part.** On a separate Deep Scan machine, such a cut connection looked like the machine being switched off: the scan went back in line and tried the same part again, without end, and the smart library waited behind it. The third time at the same part, the scan now stops with an error that names the part. The book keeps the rating it had. {admin}
+
+### 🔔 Alerts
+- **One alert a day for an error that keeps repeating.** Each new one could send its own alert, with a count that went back several days. The count now covers the last 24 hours. {admin}
+- **An AI computer that is switched off** is one line in the error list, not one every ten minutes. {admin}
+
+### 🔒 Security
+- **A network library is updated** (`golang.org/x/net` 0.64.0, with `golang.org/x/crypto` 0.60.0) for two known holes that can be used to keep a server busy. {admin}
+
 ## [2.1.102]
 
 ### 🔒 Who can use an AI app, and what it gets

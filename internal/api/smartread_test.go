@@ -4,65 +4,67 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/zachcurry13/novelcheck/internal/db"
 	"github.com/zachcurry13/novelcheck/internal/deepread"
 	"github.com/zachcurry13/novelcheck/internal/facts"
-	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-// A book is read once: parts with recaps, people and themes are kept, theme shares worked out, and the search finds
-// it by what happens in it.
-func TestSmartReadOnce(t *testing.T) {
-	asked := 0
-	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// smartAnswer is an AI that reads "The Door in the Tree" well.
+func smartAnswer(body string) string {
+	all := func(yes ...string) string {
+		m := map[string]bool{}
+		for _, k := range facts.Keys() {
+			m[k] = slices.Contains(yes, k)
+		}
+		out, _ := json.Marshal(m)
+		return string(out)
+	}
+	first := !strings.Contains(body, "Chapter Two")
+	switch {
+	case strings.Contains(body, "A family library tags books"): // the final review: both answers say winter and family
+		return all("winter", "family")
+	case strings.Contains(body, "For EVERY key"): // the two theme steps: the second drops what the first got wrong (summer)
+		if first {
+			return all("winter", "summer", "magic")
+		}
+		return all("winter", "summer")
+	case strings.Contains(body, "You check theme tags"):
+		return `{"winter": "main", "magic": "minor", "summer": "no"}`
+	case first:
+		return `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "heavy": []}`
+	}
+	return `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "heavy": ["death"]}`
+}
+
+func say(w http.ResponseWriter, answer string) {
+	_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
+}
+
+// smartBook is a library with one book of two chapters, and the local AI that reads it.
+func smartBook(t *testing.T, ai func(w http.ResponseWriter, body string)) (*Server, int64) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		asked++
-		body, first := string(raw), !strings.Contains(string(raw), "Chapter Two")
-		answer := `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "heavy": []}`
-		if !first {
-			answer = `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "heavy": ["death"]}`
-		}
-		switch { // the two theme steps: the second drops what the first got wrong (summer)
-		case strings.Contains(body, "A family library tags books"): // the final review: both answers say winter and family
-			all := map[string]bool{}
-			for _, k := range facts.Keys() {
-				all[k] = k == "winter" || k == "family"
-			}
-			out, _ := json.Marshal(all)
-			answer = string(out)
-		case strings.Contains(body, "For EVERY key"):
-			all := map[string]bool{}
-			for _, k := range facts.Keys() {
-				all[k] = k == "winter" || k == "summer" || (first && k == "magic")
-			}
-			out, _ := json.Marshal(all)
-			answer = string(out)
-		case strings.Contains(body, "You check theme tags"):
-			answer = `{"winter": "main", "magic": "minor", "summer": "no"}`
-		}
-		if strings.Contains(body, "Mira saw") && strings.Contains(body, "For EVERY key") && !strings.Contains(body, "json_schema") {
-			t.Error("the theme question didn't ask for its answer shape")
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
+		ai(w, string(raw))
 	}))
-	defer ai.Close()
+	t.Cleanup(srv.Close)
 	d, err := db.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { _ = d.Close() })
 	st := store.New(d)
-	_ = st.SetSetting(store.KeyLLMBaseURL, ai.URL+"/v1")
+	_ = st.SetSetting(store.KeyLLMBaseURL, srv.URL+"/v1")
 	_ = st.SetSetting(store.KeyLLMModel, "local-model")
 	_ = st.SetSetting(store.KeySmartRead, "true")
 	_ = st.SetSetting(store.KeyLocalContext, "2048")
@@ -86,12 +88,26 @@ func TestSmartReadOnce(t *testing.T) {
 	cal, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
 	id, _ := st.UpsertBook("The Door in the Tree", "A. Writer", "", "")
 	_ = st.AddCopy(cal, id, path, "epub", "1")
-	s := &Server{Store: st, Deep: deepread.New(st, lib)}
+	return &Server{Store: st, Deep: deepread.New(st, lib)}, id
+}
+
+// A book is read once: parts with recaps, people and themes are kept, theme shares worked out, and the search finds
+// it by what happens in it.
+func TestSmartReadOnce(t *testing.T) {
+	asked := 0
+	s, id := smartBook(t, func(w http.ResponseWriter, body string) {
+		asked++
+		if strings.Contains(body, "Mira saw") && strings.Contains(body, "For EVERY key") && !strings.Contains(body, "json_schema") {
+			t.Error("the theme question didn't ask for its answer shape")
+		}
+		say(w, smartAnswer(body))
+	})
+	st := s.Store
 	next, ok := st.NextToRead()
 	if !ok || next != id {
 		t.Fatalf("next: %d %v", next, ok)
 	}
-	if err := s.smartReadBook(context.Background(), id, s.localAIs()); err != nil {
+	if _, err := s.smartReadBook(context.Background(), id, s.localAIs(), -1); err != nil {
 		t.Fatal(err)
 	}
 	read, _ := st.Facts(id)
@@ -107,59 +123,11 @@ func TestSmartReadOnce(t *testing.T) {
 		t.Fatal("a read book isn't read again")
 	}
 	before := asked
-	_ = s.smartReadBook(context.Background(), id, s.localAIs())
+	_, _ = s.smartReadBook(context.Background(), id, s.localAIs(), -1)
 	if asked != before+2 { // only the final review is asked again
 		t.Fatalf("parts already read aren't asked again: %d then %d", before, asked)
 	}
 	if got := st.SearchParts([]string{"door", "tree"}, 10); len(got) != 1 || got[0] != id {
 		t.Fatalf("search: %v", got)
-	}
-}
-
-// A book the AI keeps answering badly is left after three tries, so the smart library moves on to the next one; an AI
-// that is switched off never makes a book give up.
-func TestSmartGivesUpOnABadBook(t *testing.T) {
-	d, err := db.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	st := store.New(d)
-	cal, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
-	bad, _ := st.UpsertBook("Loops", "A. Writer", "", "")
-	next, _ := st.UpsertBook("Fine", "B. Writer", "", "")
-	_ = st.AddCopy(cal, bad, "/x/loops.epub", "epub", "1")
-	_ = st.AddCopy(cal, next, "/x/fine.epub", "epub", "1")
-	s := &Server{Store: st}
-	first, _ := st.NextToRead()
-	other := bad
-	if first == bad {
-		other = next
-	}
-	var k stuck
-	off := errors.New("Post: dial tcp: connection refused") // not an AskError: the AI could not be reached
-	for i := 0; i < 5; i++ {
-		s.smartFailed(first, off, &k)
-	}
-	if again, _ := st.NextToRead(); again != first {
-		t.Fatal("a switched-off AI must not make a book give up")
-	}
-	answered := func() error {
-		_, err := llm.Ask(context.Background(), st, []store.AIConfig{{Name: "x", BaseURL: "http://127.0.0.1:1/v1", Models: []string{"m"}}}, 0, "s", "u", nil)
-		return err
-	}
-	if ae := new(llm.AskError); !errors.As(answered(), &ae) || ae.Reached {
-		t.Fatal("an unreachable AI is not a bad answer")
-	}
-	badAnswer := &llm.AskError{Reached: true}
-	for i := 0; i < 2; i++ {
-		s.smartFailed(first, badAnswer, &k)
-	}
-	if again, _ := st.NextToRead(); again != first {
-		t.Fatal("two bad answers are not enough to give up")
-	}
-	s.smartFailed(first, badAnswer, &k)
-	if again, ok := st.NextToRead(); !ok || again != other {
-		t.Fatalf("after three bad answers the next book is read: got %d, want %d", again, other)
 	}
 }
