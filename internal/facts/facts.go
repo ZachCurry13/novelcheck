@@ -1,8 +1,10 @@
 package facts
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/zachcurry13/novelcheck/internal/challenge"
@@ -75,6 +77,34 @@ Reply with JSON only:
  "when": {"key": "the holiday or season it is in the story right now: ` + strings.Join(Calendar, ", ") + `, or none", "clue": "5 to 15 words copied exactly from the passage that show it: decorations, weather, the date"}}
 For "heavy", only what happens on the page in this passage.
 List only people who appear or are important here (at most 6).`
+}
+
+// NotesSchema is the notes' shape for an AI that can be held to it, in the instruction's order and with room for all that
+// Parse keeps: without limits a small model can go on listing the people of a crowded passage until its answer is cut off.
+// Heavy scenes and seasons are any short words, not a list to choose from: held to the five heavy keys, a small model that
+// means "panic" says "abuse". Parse drops the words it doesn't know.
+func NotesSchema() json.RawMessage {
+	return json.RawMessage(`{"type": "object", "required": ["recap", "people", "heavy", "when"], "properties": {
+"recap": {"type": "string", "maxLength": 600},
+"people": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["name", "who"], "properties": {
+	"name": {"type": "string", "maxLength": 60}, "who": {"type": "string", "maxLength": 100}}}},
+"heavy": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 30}},
+"when": {"type": "object", "required": ["key", "clue"], "properties": {
+	"key": {"type": "string", "maxLength": 30}, "clue": {"type": "string", "maxLength": 160}}}}}`)
+}
+
+// Join is the notes on two halves of a passage as one, with no more people than any other passage has: the list of a book's
+// source notes would fill its who's who.
+func (p Part) Join(q Part) Part {
+	p.Recap += " " + q.Recap
+	for _, x := range q.People {
+		if len(p.People) < 6 && !slices.ContainsFunc(p.People, func(o Person) bool { return o.Name == x.Name }) {
+			p.People = append(p.People, x)
+		}
+	}
+	p.Heavy = known(append(p.Heavy, q.Heavy...), func(string) bool { return true })
+	p.When = cmp.Or(p.When, q.When)
+	return p
 }
 
 // Parse reads the AI's notes on a passage, keeping only characters whose name is in it.

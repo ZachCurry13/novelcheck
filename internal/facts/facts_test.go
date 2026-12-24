@@ -1,6 +1,7 @@
 package facts
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -93,5 +94,60 @@ func TestParseKeepsWhatIsUsable(t *testing.T) {
 		if _, err := Parse(in, passage); err == nil {
 			t.Errorf("%s: that is not an answer", in)
 		}
+	}
+}
+
+// The answer's form is valid, starts with the recap (the model writes in the form's order), and leaves room for what the app
+// asks for: every heavy scene at once next to words it doesn't know, "none", and the longest season.
+func TestNotesSchemaLeavesRoom(t *testing.T) {
+	type limits struct{ MaxItems, MaxLength int }
+	var form struct {
+		Required   []string
+		Properties struct {
+			Heavy struct {
+				limits
+				Items limits
+			}
+			When struct{ Properties struct{ Key limits } }
+		}
+	}
+	raw := NotesSchema()
+	if err := json.Unmarshal(raw, &form); err != nil {
+		t.Fatal(err)
+	}
+	heavy := form.Properties.Heavy
+	for k := range heavyKeys {
+		if len(k) > heavy.Items.MaxLength {
+			t.Errorf("%q is cut off", k)
+		}
+	}
+	for _, k := range Calendar {
+		if len(k) > form.Properties.When.Properties.Key.MaxLength {
+			t.Errorf("%q is cut off", k)
+		}
+	}
+	recap := strings.Index(string(raw), `"recap": {`)
+	if heavy.MaxItems < 2*len(heavyKeys) || len(form.Required) != 4 || recap < 0 || recap > strings.Index(string(raw), `"people": {`) {
+		t.Errorf("%s", raw)
+	}
+	if p, err := Parse(`{"recap": "They walk.", "people": [], "heavy": ["none", "panic"], "when": {"key": "none", "clue": ""}}`, "They walk."); err != nil || len(p.Heavy) != 0 || p.When != "" {
+		t.Errorf("none is nothing: %+v %v", p, err)
+	}
+}
+
+// The notes on two halves are put together: nothing heavy is lost or said twice, the first season with proof counts, and the
+// people are as many as any passage may have, each once.
+func TestJoin(t *testing.T) {
+	a := Part{Recap: "Mira waits.", People: []Person{{Name: "Mira"}}, Heavy: []string{"violence"}}
+	b := Part{Recap: "Orin comes.", People: []Person{{Name: "Mira"}, {Name: "Orin"}}, Heavy: []string{"death", "violence"}, When: "winter"}
+	p := a.Join(b)
+	if p.Recap != "Mira waits. Orin comes." || len(p.People) != 2 || !slices.Equal(p.Heavy, []string{"violence", "death"}) || p.When != "winter" {
+		t.Errorf("%+v", p)
+	}
+	for _, n := range strings.Fields("Ada Bert Cora Dov Elsa Finn") {
+		b.People = append(b.People, Person{Name: n})
+	}
+	if b.When = "summer"; p.Join(b).When != "winter" || len(p.Join(b).People) != 6 {
+		t.Errorf("%+v", p.Join(b))
 	}
 }

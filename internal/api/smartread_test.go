@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -50,8 +51,9 @@ func say(w http.ResponseWriter, answer string) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
 }
 
-// smartBook is a library with one book of two chapters, and the local AI that reads it.
-func smartBook(t *testing.T, ai func(w http.ResponseWriter, body string)) (*Server, int64) {
+// smartBook is a library with one book of two chapters (and what else the test puts in the file), and the local AI that
+// reads it.
+func smartBook(t *testing.T, ai func(w http.ResponseWriter, body string), more ...string) (*Server, int64) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -72,14 +74,16 @@ func smartBook(t *testing.T, ai func(w http.ResponseWriter, body string)) (*Serv
 	path := filepath.Join(lib, "door.epub")
 	f, _ := os.Create(path)
 	zw := zip.NewWriter(f)
-	chapter := func(h string) string {
-		return "<html><body><h1>" + h + "</h1><p>" + strings.Repeat("Mira saw that the snow fell. The snow fell on the quiet wood. Orin waited. ", 200) + "</p></body></html>"
+	files, manifest, spine := map[string]string{}, "", ""
+	for i, h := range append([]string{"Chapter One", "Chapter Two"}, more...) {
+		n := fmt.Sprint("c", i)
+		manifest += `<item id="` + n + `" href="` + n + `.xhtml" media-type="application/xhtml+xml"/>`
+		spine += `<itemref idref="` + n + `"/>`
+		files[n+".xhtml"] = "<html><body><h1>" + h + "</h1><p>" + strings.Repeat("Mira saw that the snow fell. The snow fell on the quiet wood. Orin waited. ", 200) + "</p></body></html>"
 	}
-	for n, body := range map[string]string{
-		"META-INF/container.xml": `<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
-		"c.opf":                  `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:subject>Winter -- Juvenile fiction</dc:subject></metadata><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`,
-		"a.xhtml":                chapter("Chapter One"), "b.xhtml": chapter("Chapter Two"),
-	} {
+	files["META-INF/container.xml"] = `<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`
+	files["c.opf"] = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>` + manifest + `</manifest><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:subject>Winter -- Juvenile fiction</dc:subject></metadata><spine>` + spine + `</spine></package>`
+	for n, body := range files {
 		w, _ := zw.Create(n)
 		_, _ = w.Write([]byte(body))
 	}

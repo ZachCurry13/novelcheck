@@ -3,7 +3,7 @@ package main
 import "github.com/zachcurry13/novelcheck/internal/facts"
 
 // passageThemes is the app's two theme steps (internal/api/smartthemes.go) for one passage.
-func passageThemes(ask func(schema map[string]any, system, user string) (string, error), passage string) ([]string, error) {
+func passageThemes(ask func(schema any, system, user string) (string, error), passage string) ([]string, error) {
 	out, err := ask(facts.AskSchema(), facts.AskSystem(), "Passage:\n"+passage)
 	if err != nil {
 		return nil, err

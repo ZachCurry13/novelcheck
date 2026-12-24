@@ -4,6 +4,17 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.104]
+
+### 📚 Smart library
+- **Crowded scenes and source notes are read now.** 2.1.103 left a part out when the local AI had no usable answer for it. Most of these have one of two causes. In a passage with very many people, the AI goes on listing them until its answer is cut off. And a page full of web addresses, such as the source notes of a nonfiction book, is more than a small AI can take: Ollama then reads only the end of it and doesn't say so. The AI now gets a form for its answer, with limits, and NovelCheck notices when only a piece of the text was read. {admin}
+- **It no longer waits for an answer that won't change.** The same question gets the same answer again, so a part without a usable answer is now asked about in halves, right away. It is left out only when a hundred words or so don't help either. Three tries with five minutes between them are now only for a broken connection or an error from the AI's server. {admin}
+- **Parts that 2.1.103 left out are asked for again** after this update, without reading the rest of the book again. A part the AI had no usable answer for gets another try each time NovelCheck starts. {admin}
+- **A sample of the next book isn't read.** What comes after the end of the story, such as a sample of another book or pages about the author, no longer adds to the summary, the people and the heavy scenes. It is the same rule as for Deep Scans. The book's page says so when more than a few pages were skipped. Books that were already read in full stay as they are. {admin}
+
+### 🧬 Deep Scan
+- **A page full of web addresses no longer stops a scan by a local AI.** The part is split in two, as when the AI says that a text is too long. Before, the scan ended with an error. {admin}
+
 ## [2.1.103]
 
 ### 📚 Smart library

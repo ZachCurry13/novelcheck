@@ -8,9 +8,9 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/llm"
 )
 
-// smartTries is how many times the same part of a book is tried when the AI is there but nothing usable comes back (its
-// text makes the model loop, or a router with attack protection cuts the connection because of a sentence in it). After
-// that the book goes on without the part. A switched-off or busy AI never counts: the book waits for it.
+// smartTries is how many times the same part of a book is tried when the AI is there but no answer comes back (a router with
+// attack protection cuts the connection because of a sentence in it, say). After that the book goes on without the part. A
+// switched-off or busy AI never counts: the book waits for it. An answer that is no use isn't waited for (see partNotes).
 const smartTries = 3
 
 // stuck is the place the reading can't get past: the book, the part (one past the last is the final review) and how often
@@ -52,4 +52,10 @@ func (k *stuck) failed(id int64, at int, err error) time.Duration {
 func answered(err error) bool {
 	var ae *llm.AskError
 	return errors.As(err, &ae) && ae.Reached
+}
+
+// unusable: an answer came that is no use, or the AI could read only part of the text. Asking about less of it may help.
+func unusable(err error) bool {
+	var ae *llm.AskError
+	return errors.As(err, &ae) && ae.Unusable
 }

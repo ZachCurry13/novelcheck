@@ -27,7 +27,7 @@ func ReviewUser(subjects, recaps []string, shares map[string]float64) string {
 		b.WriteString("\n\nNotes from passages spread over the book:")
 		for _, r := range recaps {
 			if r != "" {
-				b.WriteString("\n- " + r)
+				b.WriteString("\n- " + clip(r, 600)) // a part read in halves has a longer one
 			}
 		}
 		keys := slices.DeleteFunc(Keys(), func(k string) bool { return shares[k] < 0.08 })

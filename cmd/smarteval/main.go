@@ -34,7 +34,7 @@ func main() {
 	from := flag.String("replay", "", "only the final review, on the -dump files in this folder")
 	flag.Parse()
 	client := llm.New("openai", *base, "", true)
-	askAs := func(schema map[string]any, system, user string) (string, error) {
+	askAs := func(schema any, system, user string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 		if schema != nil {
@@ -89,12 +89,12 @@ func main() {
 					fmt.Fprintln(os.Stderr, err)
 				}
 				words, themes = append(words, p.Words), append(themes, found)
-				out, _ := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text))
+				out, _ := askAs(facts.NotesSchema(), system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text))
 				f, _ := facts.Parse(out, p.Text)
 				recaps = append(recaps, f.Recap) // the final review reads these
 			}
 			if !*themesOnly {
-				if out, err := ask(system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text)); err == nil {
+				if out, err := askAs(facts.NotesSchema(), system, fmt.Sprintf("Book: %s\n%s\n\nPassage:\n%s", t.title, p.Label, p.Text)); err == nil {
 					f, err := facts.Parse(out, p.Text)
 					whens[i] = f.When
 					if err != nil {

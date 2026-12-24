@@ -106,8 +106,13 @@ func (s *Server) handleSmartBook(w http.ResponseWriter, r *http.Request) {
 	people, order := map[string]string{}, []string{}
 	for _, p := range s.Store.BookParts(id) {
 		if p.Recap == "" { // the reading went on without it: say so, also where the heavy scenes are listed
+			what := "a part the AI couldn't read"
 			p.Recap = "(The AI couldn't read this part.)"
-			heads = append(heads, heavy{p.From, p.To, []string{"a part the AI couldn't read"}})
+			if p.Why == store.NotTheBook {
+				what = "what looks like a sample of another book (not checked)"
+				p.Recap = "(Not read from here on: " + p.Label + ". It looks like a sample of another book, or other extras.)"
+			}
+			heads = append(heads, heavy{p.From, p.To, []string{what}})
 		}
 		if what := splitList(p.Heavy); len(what) > 0 { // where, not what happens: safe to show ahead
 			labels := make([]string, len(what))

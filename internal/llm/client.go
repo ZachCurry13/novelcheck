@@ -88,12 +88,16 @@ func (c *Client) Complete(ctx context.Context, model, system, user string) (stri
 	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(model) == "" {
 		return "", Usage{}, errors.New("LLM base URL and model must be configured")
 	}
-	return c.send(ctx, chatRequest{
+	out, u, err := c.send(ctx, chatRequest{
 		Model:       model,
 		Messages:    []any{message{"system", system}, message{"user", user}},
 		Temperature: 0,
 		MaxTokens:   MaxTokens(model),
 	})
+	if err == nil {
+		err = readWhole(ctx, c.BaseURL, u, system+" "+user)
+	}
+	return out, u, err
 }
 
 // errBusy marks an answer of "busy, try again" (429 or 503: Gemini's "high

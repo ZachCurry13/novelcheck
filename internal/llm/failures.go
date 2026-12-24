@@ -3,8 +3,10 @@ package llm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"strings"
+	"unicode"
 )
 
 // HostDown reports whether err means the AI server can't answer at all
@@ -33,6 +35,48 @@ func TooLong(err error) bool {
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "context") && (strings.Contains(msg, "exceed") || strings.Contains(msg, "maximum") ||
 		strings.Contains(msg, "too long") || strings.Contains(msg, "n_ctx"))
+}
+
+type wholeKey struct{}
+
+// Whole asks for an error (see TooLong) instead of an answer when an AI on the home network read only part of the text, for
+// callers that can ask again with less of it. Ollama drops the beginning of a request that is too long for its context, the
+// instructions included, and answers the rest as if nothing was wrong. Only its token count shows it.
+func Whole(ctx context.Context) context.Context { return context.WithValue(ctx, wholeKey{}, true) }
+
+// readWhole is that error, or nil: the server counted clearly fewer tokens than the text must have.
+// shortcut: a small cut is not noticed (Ollama 0.40 keeps half of its context, which is); if a server cuts less, compare
+// with the context's own size.
+func readWhole(ctx context.Context, baseURL string, u Usage, text string) error {
+	if ctx.Value(wholeKey{}) == nil || !IsLocal(baseURL) || u.PromptTokens == 0 || u.PromptTokens*10 >= fewestTokens(text)*9 {
+		return nil
+	}
+	return fmt.Errorf("the text exceeds the AI's context: it read only the last %d tokens", u.PromptTokens)
+}
+
+// fewestTokens is the least number of tokens a text can have: one for each word, each number and each sign before a space,
+// though most texts have more.
+func fewestTokens(text string) int {
+	kind := func(r rune) int {
+		switch {
+		case unicode.IsSpace(r):
+			return 0
+		case unicode.IsLetter(r) || unicode.IsMark(r):
+			return 1
+		case unicode.IsDigit(r):
+			return 2
+		}
+		return 3
+	}
+	n, was := 0, 0
+	for _, r := range text + " " {
+		k := kind(r)
+		if k != was && (k == 1 || k == 2 || k == 0 && was == 3) {
+			n++
+		}
+		was = k
+	}
+	return n
 }
 
 // Reasoning reports whether a model thinks before it answers (DeepSeek-R1,

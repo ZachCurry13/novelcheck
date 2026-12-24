@@ -11,7 +11,7 @@ import (
 )
 
 // review is the app's final review (internal/api/smartreview.go), with the file's subject headings only.
-func review(ask func(schema map[string]any, system, user string) (string, error), path string, recaps []string, shares map[string]float64) error {
+func review(ask func(schema any, system, user string) (string, error), path string, recaps []string, shares map[string]float64) error {
 	subjects := epub.Subjects(path)
 	if len(subjects) == 0 {
 		return nil
@@ -49,7 +49,7 @@ func scoreThemes(t truth, id string, shares map[string]float64) {
 }
 
 // replay runs only the final review on a -dump file from an earlier read.
-func replay(ask func(schema map[string]any, system, user string) (string, error), dump, epubPath, id string) {
+func replay(ask func(schema any, system, user string) (string, error), dump, epubPath, id string) {
 	var d struct {
 		Shares map[string]float64 `json:"shares"`
 		Recaps []string           `json:"recaps"`

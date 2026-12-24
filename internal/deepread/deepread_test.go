@@ -87,7 +87,7 @@ func fakeAIWith(t *testing.T, confirms, described bool) *httptest.Server {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}},
-			"usage":   map[string]int{"prompt_tokens": 1000, "completion_tokens": 50},
+			"usage":   map[string]int{"prompt_tokens": len(raw) / 4, "completion_tokens": 50},
 		})
 	}))
 	t.Cleanup(srv.Close)
@@ -258,8 +258,8 @@ func TestCombineContentAmounts(t *testing.T) {
 	}
 }
 
-// Parts fit a local AI's context; a part the AI calls too long is split in
-// two, and a fumbled answer is tried again.
+// Parts fit a local AI's context; a part that is too long for the AI is split in two, whether it says so or (Ollama)
+// reads only the end and answers as if nothing was wrong; and a fumbled answer is tried again.
 func TestPartsFitAndRetry(t *testing.T) {
 	if n := WordsToFit(4096, 6300); n < 800 || n > 1200 {
 		t.Fatalf("4,096-token context: %d words", n)
@@ -267,22 +267,30 @@ func TestPartsFitAndRetry(t *testing.T) {
 	if WordsToFit(32768, 6300) != LocalWordsPerPart || WordsToFit(1000, 6300) != minWordsPerPart {
 		t.Fatal("bounds")
 	}
+	for _, says := range []bool{true, false} {
+		partsFitAndRetry(t, says)
+	}
+}
+
+func partsFitAndRetry(t *testing.T, says bool) {
 	fumbled := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
+		answer, read := `{"romance": "", "level": 0, "note": "No romance."}`, len(raw)/4
 		if len(raw) > 12000 { // over this fake AI's context
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte(`{"error":{"message":"the request exceeds the available context size, try increasing it","type":"exceed_context_size_error"}}`))
-			return
-		}
-		answer := `{"romance": "", "level": 0, "note": "No romance."}`
-		if fumbled == 0 {
+			if says {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":{"message":"the request exceeds the available context size, try increasing it","type":"exceed_context_size_error"}}`))
+				return
+			}
+			answer, read = `{"romance": "a kiss", "level": 2, "note": "Only the end was read."}`, 1000
+		} else if fumbled == 0 {
 			fumbled++
 			answer = `{"romance": "", "note": "no level given"}`
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}},
-			"usage":   map[string]int{"prompt_tokens": 1000, "completion_tokens": 50},
+			"usage":   map[string]int{"prompt_tokens": read, "completion_tokens": 50},
 		})
 	}))
 	defer srv.Close()
@@ -310,7 +318,7 @@ func TestPartsFitAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	dr := st.LatestDeepRead(id)
-	if dr.Status != "done" || dr.PartsTotal <= 4 || fumbled != 1 {
-		t.Fatalf("scan: %s, %d parts, fumbled %d", dr.Status, dr.PartsTotal, fumbled)
+	if dr.Status != "done" || dr.PartsTotal <= 4 || fumbled != 1 || dr.NewLevel == nil || *dr.NewLevel != 0 {
+		t.Fatalf("says so %v: %s, %d parts, fumbled %d, level %v", says, dr.Status, dr.PartsTotal, fumbled, dr.NewLevel)
 	}
 }

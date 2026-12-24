@@ -87,10 +87,10 @@ func (r *Runner) scan(ctx context.Context, d *store.DeepRead) error {
 		}
 		_ = r.Store.SetDeepProgress(d.ID, i, len(parts), model, prev)
 		var res llm.PartResult
-		// Up to 3 tries: a model can fumble its JSON or loop once. A part the
-		// AI says is too long for it is split in two instead.
+		// Up to 3 tries: a model can fumble its JSON or loop once. A part that
+		// is too long for the AI (it says so, or read only the end) is split in two instead.
 		for try := 1; ; try++ {
-			res, model, err = ask(ctx, r, book.ID, system, llm.DeepPartUser(book.Title, book.Author, p.Label, i+1, len(parts), p.Text),
+			res, model, err = ask(llm.Whole(ctx), r, book.ID, system, llm.DeepPartUser(book.Title, book.Author, p.Label, i+1, len(parts), p.Text),
 				func(out string) (llm.PartResult, error) { return llm.ParsePart(out) })
 			if err == nil || ctx.Err() != nil || try == partTries {
 				break

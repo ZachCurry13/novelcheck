@@ -36,7 +36,15 @@ type BookPart struct {
 	Themes string  `db:"themes"`
 	Heavy  string  `db:"heavy"`
 	When   string  `db:"when_key"`
+	Why    string  `db:"why"` // why it has no recap, or no themes (no recap and no reason: it is asked for again)
 }
+
+// What Why can say.
+const (
+	NoUse      = "unusable answer" // whatever the AI said about it was no use
+	NoAnswer   = "no answer"       // the connection broke at it each time
+	NotTheBook = "not the book"    // the end of the file, not read: a sample of another book or the like
+)
 
 // Facts is a book's facts (ok false: nothing known yet).
 func (s *Store) Facts(bookID int64) (BookFacts, bool) {
@@ -53,19 +61,20 @@ func (s *Store) SaveMeasure(bookID int64, words int, grade float64) {
 
 // SavePart stores a read part.
 func (s *Store) SavePart(bookID int64, p BookPart) error {
-	_, err := s.DB.Exec(`INSERT OR REPLACE INTO book_parts (book_id, idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, bookID, p.Idx, p.Words, p.From, p.To, p.Label, p.Recap, p.People, p.Themes, p.Heavy, p.When)
+	_, err := s.DB.Exec(`INSERT OR REPLACE INTO book_parts (book_id, idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key, why)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, bookID, p.Idx, p.Words, p.From, p.To, p.Label, p.Recap, p.People, p.Themes, p.Heavy, p.When, p.Why)
 	return err
 }
 
 // BookParts are a book's read parts in order.
 func (s *Store) BookParts(bookID int64) []BookPart {
 	var out []BookPart
-	_ = s.DB.Select(&out, `SELECT idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key FROM book_parts WHERE book_id = ? ORDER BY idx`, bookID)
+	_ = s.DB.Select(&out, `SELECT idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key, why FROM book_parts WHERE book_id = ? ORDER BY idx`, bookID)
 	return out
 }
 
-// FinishFacts marks a book read and records each theme's share.
+// FinishFacts marks a book read in this many parts and records each theme's share. Parts past those, from an earlier reading
+// that cut the book differently, go.
 func (s *Store) FinishFacts(bookID int64, parts int, model string, shares map[string]float64) error {
 	tx, err := s.DB.Beginx()
 	if err != nil {
@@ -73,6 +82,9 @@ func (s *Store) FinishFacts(bookID int64, parts int, model string, shares map[st
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`DELETE FROM book_themes WHERE book_id = ?`, bookID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM book_parts WHERE book_id = ? AND idx >= ?`, bookID, parts); err != nil {
 		return err
 	}
 	for k, v := range shares {
@@ -93,10 +105,12 @@ func (s *Store) FactsError(bookID int64, msg string) {
 	_, _ = s.DB.Exec(`INSERT INTO book_facts (book_id, error) VALUES (?, ?) ON CONFLICT (book_id) DO UPDATE SET error = excluded.error`, bookID, msg)
 }
 
-// RetryFacts gives the books that couldn't be read another try. It runs at every start, so after every update: what was
-// wrong may be fixed (or the file is back). Parts already read are kept; the ones left out are asked again.
+// RetryFacts has another go at what couldn't be read. It runs at every start, so after every update: what was wrong may be
+// fixed, the file may be back, or another model does better. The parts that were read are kept. A part that broke the
+// connection each time is left alone in a book that is otherwise read: a router that blocks a sentence in it would do so
+// again, and then keep the server from the AI for a while.
 func (s *Store) RetryFacts() {
-	_, _ = s.DB.Exec(`DELETE FROM book_parts WHERE recap = '' AND book_id IN (SELECT book_id FROM book_facts WHERE error != '')`)
+	_, _ = s.DB.Exec(`UPDATE book_parts SET why = '' WHERE recap = '' AND (why = ? OR book_id IN (SELECT book_id FROM book_facts WHERE error != ''))`, NoUse)
 	_, _ = s.DB.Exec(`UPDATE book_facts SET error = '' WHERE error != ''`)
 }
 
@@ -149,12 +163,16 @@ func (s *Store) ReadProgressCounts() (read, failed, total int) {
 	return
 }
 
+// toRead are the books the smart library still has to read: never read, or with a part to ask for again. Those that 2.1.103
+// left out are such parts: it kept no reason.
+const toRead = ` FROM catalog_books cb JOIN catalogs c ON c.id = cb.catalog_id LEFT JOIN book_facts f ON f.book_id = cb.book_id
+	WHERE c.source = 'calibre' AND lower(cb.format) = 'epub' AND COALESCE(f.error, '') = '' AND (COALESCE(f.done_at, 0) = 0
+		OR EXISTS (SELECT 1 FROM book_parts p WHERE p.book_id = cb.book_id AND p.recap = '' AND p.why = ''))`
+
 // NextToRead is the next book for the smart library: ones on someone's Nightstand first, then the newest.
 func (s *Store) NextToRead() (int64, bool) {
 	var id int64
-	err := s.DB.Get(&id, `SELECT cb.book_id FROM catalog_books cb JOIN catalogs c ON c.id = cb.catalog_id
-		LEFT JOIN book_facts f ON f.book_id = cb.book_id
-		WHERE c.source = 'calibre' AND lower(cb.format) = 'epub' AND COALESCE(f.done_at, 0) = 0 AND COALESCE(f.error, '') = ''
+	err := s.DB.Get(&id, `SELECT cb.book_id`+toRead+`
 		ORDER BY EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = cb.book_id AND q.status IN ('reading', 'queued')) DESC, cb.added_at DESC, cb.book_id DESC LIMIT 1`)
 	return id, err == nil
 }
@@ -203,8 +221,6 @@ func (s *Store) ReadingSpeed(userID int64, fallback int) int {
 // CountToRead is how many books the smart library has not read yet (the same books NextToRead walks through).
 func (s *Store) CountToRead() int {
 	var n int
-	_ = s.DB.Get(&n, `SELECT COUNT(DISTINCT cb.book_id) FROM catalog_books cb JOIN catalogs c ON c.id = cb.catalog_id
-		LEFT JOIN book_facts f ON f.book_id = cb.book_id
-		WHERE c.source = 'calibre' AND lower(cb.format) = 'epub' AND COALESCE(f.done_at, 0) = 0 AND COALESCE(f.error, '') = ''`)
+	_ = s.DB.Get(&n, `SELECT COUNT(DISTINCT cb.book_id)`+toRead)
 	return n
 }

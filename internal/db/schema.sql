@@ -1176,6 +1176,7 @@ CREATE TABLE IF NOT EXISTS book_parts (
     themes  TEXT NOT NULL DEFAULT '',   -- "christmas,winter"
     heavy   TEXT NOT NULL DEFAULT '',
     when_key TEXT NOT NULL DEFAULT '',  -- the holiday or season the story is in there
+    why     TEXT NOT NULL DEFAULT '',   -- why it has no recap or no themes (no recap and no reason: it is asked for again)
     PRIMARY KEY (book_id, idx)
 );
 -- How much of each read book each theme is part of (worked out from book_parts when the book is finished).

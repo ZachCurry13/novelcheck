@@ -62,21 +62,22 @@ func smartPage(t *testing.T, s *Server, id int64) (out struct {
 	return out
 }
 
-// Two parts never get an answer: each is tried three times and then left out. A third gets its notes but no themes: it
-// keeps the notes and doesn't count for the themes. Every other part is read, and asked for once. An AI out of reach in
-// between neither counts as a try nor starts the count again. The book's page says what is missing.
+// Two parts never get an answer. One breaks the connection: it is tried three times and then left out. The other gets an
+// answer that is no use: it is asked about in halves, at once, and left out when a hundred words don't help either. A third
+// gets its notes but no themes: it keeps the notes and doesn't count for the themes. Every other part is read, and asked for
+// once. An AI out of reach in between neither counts as a try nor starts the count again. The book's page says what is missing.
 func TestSmartGoesOnWithoutABadPart(t *testing.T) {
 	asked, label := map[string]int{}, ""
 	s, id := smartBook(t, func(w http.ResponseWriter, body string) {
-		_, after, notes := strings.Cut(body, `by A. Writer\n`)
-		if notes = notes && strings.Contains(body, "Passage:"); notes {
-			label, _, _ = strings.Cut(after, `\n`)
+		notes := partAsked(body)
+		if notes != "" {
+			label = notes
 			asked[label]++
 		}
 		switch {
-		case notes && strings.HasPrefix(label, "Chapter One (2/"):
+		case notes != "" && strings.HasPrefix(label, "Chapter One (2/"):
 			cut(w)
-		case notes && strings.HasPrefix(label, "Chapter Two (2/"):
+		case notes != "" && strings.HasPrefix(label, "Chapter Two (2/"):
 			say(w, `{"recap": "", "people": []}`)
 		case strings.HasPrefix(label, "Chapter Two (3/") && strings.Contains(body, "For EVERY key"):
 			say(w, "Winter, I think.")
@@ -87,20 +88,29 @@ func TestSmartGoesOnWithoutABadPart(t *testing.T) {
 	readOn(t, s, id)
 	f, _ := s.Store.Facts(id)
 	parts := s.Store.BookParts(id)
-	if f.DoneAt == 0 || f.Error != "" || len(parts) != f.Parts || len(parts) < 8 || len(asked) != len(parts) {
+	if f.DoneAt == 0 || f.Error != "" || len(parts) != f.Parts || len(parts) < 8 || len(asked) != len(parts)+2 { // the two halves
 		t.Fatalf("the book isn't finished: %+v, %d parts, asked %v", f, len(parts), asked)
 	}
 	for _, p := range parts {
-		bad, want := strings.HasPrefix(p.Label, "Chapter One (2/") || strings.HasPrefix(p.Label, "Chapter Two (2/"), 1
-		if bad || strings.HasPrefix(p.Label, "Chapter Two (3/") {
-			want = smartTries
+		want, why := 1, ""
+		switch {
+		case strings.HasPrefix(p.Label, "Chapter One (2/"):
+			want, why = smartTries, store.NoAnswer
+		case strings.HasPrefix(p.Label, "Chapter Two (2/"):
+			why = store.NoUse
 		}
-		if asked[p.Label] != want || (p.Recap == "") != bad {
-			t.Errorf("%s: asked %d times, want %d; recap %q", p.Label, asked[p.Label], want, p.Recap)
+		if asked[p.Label] != want || (p.Recap == "") != (why != "") || p.Recap == "" && p.Why != why {
+			t.Errorf("%s: asked %d times, want %d; recap %q, why %q", p.Label, asked[p.Label], want, p.Recap, p.Why)
 		}
 	}
-	if s.Store.ThemeShares(id)["winter"] < 0.99 {
-		t.Errorf("a part without an answer counts against the themes: %v", s.Store.ThemeShares(id))
+	for _, when := range []string{"at first", "after a restart"} { // then it goes by what was saved
+		if s.Store.ThemeShares(id)["winter"] < 0.99 {
+			t.Errorf("%s: a part without an answer counts against the themes: %v", when, s.Store.ThemeShares(id))
+		}
+		clear(asked)
+		if readOnce(t, s, id); len(asked) != 0 {
+			t.Errorf("%s: asked again for %v", when, asked)
+		}
 	}
 	page, unread, warned := smartPage(t, s, id), 0, 0
 	for _, r := range page.Recap {

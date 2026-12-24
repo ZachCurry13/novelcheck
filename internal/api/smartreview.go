@@ -34,7 +34,7 @@ func (s *Server) reviewThemes(ctx context.Context, ais []store.AIConfig, id int6
 	}
 	var said [2][]string
 	for i, notes := range [][]string{nil, recaps} {
-		_, err := llm.Ask(llm.WithSchema(ctx, facts.AskSchema()), s.Store, themeModels(ais), id, facts.ReviewSystem, facts.ReviewUser(subjects, notes, shares), func(out string) (e error) {
+		_, err := llm.Ask(llm.Whole(llm.WithSchema(ctx, facts.AskSchema())), s.Store, themeModels(ais), id, facts.ReviewSystem, facts.ReviewUser(subjects, notes, shares), func(out string) (e error) {
 			said[i], e = facts.ParseAsk(out)
 			return
 		})

@@ -11,10 +11,12 @@ import (
 )
 
 // AskError is every model failing. Reached says at least one AI answered (badly) or refused the text, instead of being
-// switched off, out of reach or busy: then asking again with the same text will not help.
+// switched off, out of reach or busy: then asking again with the same text will not help. Unusable says that an answer came
+// but was no use, or that the text was too long for the AI: then less text may do.
 type AskError struct {
-	msg     string
-	Reached bool
+	msg      string
+	Reached  bool
+	Unusable bool
 }
 
 func (e *AskError) Error() string { return e.msg }
@@ -24,7 +26,7 @@ func (e *AskError) Error() string { return e.msg }
 // that answered. Token use is recorded against bookID (0 for none).
 func Ask(ctx context.Context, st *store.Store, ais []store.AIConfig, bookID int64, system, user string, parse func(string) error) (string, error) {
 	var errs []string
-	reached := false
+	reached, unusable := false, false
 	for _, ai := range ais {
 		client := New(ai.Provider, ai.BaseURL, ai.APIKey, ai.JSONMode)
 		for _, model := range ai.Models {
@@ -38,6 +40,7 @@ func Ask(ctx context.Context, st *store.Store, ais []store.AIConfig, bookID int6
 			if err == nil || !(HostDown(err) || Busy(err)) {
 				reached = true
 			}
+			unusable = unusable || err == nil || TooLong(err)
 			why := "error"
 			if err == nil {
 				if err = parse(out); err == nil {
@@ -56,7 +59,7 @@ func Ask(ctx context.Context, st *store.Store, ais []store.AIConfig, bookID int6
 	if len(errs) == 0 {
 		return "", errors.New("no AI is set up")
 	}
-	return "", &AskError{msg: strings.Join(errs, "; "), Reached: reached}
+	return "", &AskError{msg: strings.Join(errs, "; "), Reached: reached, Unusable: unusable}
 }
 
 // noteRun records how a model did, so Admin can say which one keeps failing. A server that is down, busy or
