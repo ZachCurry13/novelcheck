@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -189,10 +188,8 @@ func (s *Server) healthItems() []healthItem {
 		out = append(out, it)
 	}
 	// the same failure over and over in the background (the Deep Scan machine's program crashing, a service that refuses)
-	day := time.Now().UTC().Add(-24 * time.Hour).Format("2006-01-02 15:04:05")
-	shownErr := 0
-	recent := slices.DeleteFunc(s.Store.RecentErrors(400), func(e store.ServerError) bool { return e.At < day })
-	for _, g := range groupErrors(recent, 12) {
+	shownErr, from := 0, s.errorsFrom(time.Now())
+	for _, g := range groupErrors(s.Store.ErrorsFrom(from, 400), 12) {
 		if g.Count >= 5 && shownErr < 3 && (g.Method == "background" || g.Status >= 500) { // a request the app refused (4xx) is not a fault
 			shownErr++
 			what := strings.TrimSpace(g.Detail)
@@ -232,7 +229,7 @@ func (s *Server) healthItems() []healthItem {
 		}
 	}
 	// errors in the last day
-	if n := s.Store.ErrorsSince(time.Now().UTC().Add(-24 * time.Hour).Format("2006-01-02 15:04:05")); n > 25 {
+	if n := s.Store.ErrorsSince(from); n > 25 {
 		add("errors", "warn", fmt.Sprintf("%d errors in the last day", n), "Something fails over and over.", "Open the bug link (Report a problem) and send it to me.", "")
 	}
 	// the safety copy of the database

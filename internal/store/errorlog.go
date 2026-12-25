@@ -32,9 +32,12 @@ func (s *Store) LogError(e ServerError) {
 }
 
 // RecentErrors lists the newest failed requests.
-func (s *Store) RecentErrors(n int) []ServerError {
+func (s *Store) RecentErrors(n int) []ServerError { return s.ErrorsFrom("", n) }
+
+// ErrorsFrom lists the newest ones since a time ("2006-01-02 15:04:05", UTC).
+func (s *Store) ErrorsFrom(at string, n int) []ServerError {
 	out := []ServerError{}
-	_ = s.DB.Select(&out, `SELECT code, at, method, path, status, username, detail FROM error_log WHERE code != 'SLOW' ORDER BY id DESC LIMIT ?`, n)
+	_ = s.DB.Select(&out, `SELECT code, at, method, path, status, username, detail FROM error_log WHERE code != 'SLOW' AND at >= ? ORDER BY id DESC LIMIT ?`, at, n)
 	return out
 }
 
