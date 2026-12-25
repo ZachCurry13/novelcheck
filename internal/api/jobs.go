@@ -53,18 +53,19 @@ func (s *Server) smartJob() jobLine {
 		return j
 	}
 	smartNow.Lock()
-	title, done, of, waiting := smartNow.title, smartNow.done, smartNow.of, smartNow.waitingFor
+	doing, done, of, waiting := smartNow.doing, smartNow.done, smartNow.of, smartNow.waitingFor
 	smartNow.Unlock()
-	left := s.Store.CountToRead()
+	read, check := s.Store.CountToRead(), s.Store.CountToCheck()
+	left := fmt.Sprintf("books left: %d to read, %d to check for heavy scenes", read, check)
 	switch {
-	case title != "":
-		j.State, j.Done, j.Of, j.Detail = "running", done, of, fmt.Sprintf("%s: part %d of %d; %d books left", title, done, of, left)
+	case doing != "":
+		j.State, j.Done, j.Of, j.Detail = "running", done, of, fmt.Sprintf("%s: part %d of %d; %s", doing, done, of, left)
 	case waiting != "":
-		j.State, j.Detail = "waiting", fmt.Sprintf("Waiting for %s; %d books left", waiting, left)
-	case left == 0:
-		j.State, j.Detail = "idle", "Every book is read"
+		j.State, j.Detail = "waiting", fmt.Sprintf("Waiting for %s; %s", waiting, left)
+	case read+check == 0:
+		j.State, j.Detail = "idle", "Every book is read and checked for heavy scenes"
 	default:
-		j.State, j.Detail = "waiting", fmt.Sprintf("%d books left", left)
+		j.State, j.Detail = "waiting", left
 	}
 	return j
 }

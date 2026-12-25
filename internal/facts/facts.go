@@ -37,35 +37,14 @@ func (p *Person) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// tagList is the AI's list of heavy scenes; one word (or "sex, violence") without the list around it counts too. Any other
-// form is no answer at all: a heavy scene must not go missing without a word.
-type tagList []string
-
-func (l *tagList) UnmarshalJSON(b []byte) error {
-	var one string
-	if json.Unmarshal(b, &one) == nil {
-		*l = strings.Split(one, ",")
-		return nil
-	}
-	if json.Unmarshal(b, (*[]string)(l)) != nil {
-		return errors.New("unclear heavy scenes") // not the decoder's own error, which Parse forgives
-	}
-	return nil
-}
-
-// Part is what the AI found reading one part (its themes are read separately, see themes.go).
+// Part is what the AI found reading one part (its themes and heavy scenes are asked about separately, see themes.go and
+// heavy.go).
 type Part struct {
 	Recap  string   `json:"recap"`
 	People []Person `json:"people"`
 	Themes []string `json:"themes"`
-	Heavy  []string `json:"heavy"` // sex, violence, death, abuse, self_harm
-	When   string   `json:"-"`     // the holiday or season it is in the story, with proof on the page (see when.go)
+	When   string   `json:"-"` // the holiday or season it is in the story, with proof on the page (see when.go)
 }
-
-var heavyKeys = map[string]string{"sex": "a sex scene", "violence": "violence", "death": "a death", "abuse": "abuse", "self_harm": "self-harm or suicide"}
-
-// HeavyLabel is a heavy key in plain words.
-func HeavyLabel(k string) string { return heavyKeys[k] }
 
 // System is the instruction for reading one part.
 func System(lang string) string {
@@ -73,22 +52,18 @@ func System(lang string) string {
 Reply with JSON only:
 {"recap": "2 or 3 plain sentences on what happens in this passage, naming who does it. No opinions.",
  "people": [{"name": "name as used in the book", "who": "under 12 words: who they are, as known by this passage"}],
- "heavy": ["any of: sex, violence, death, abuse, self_harm"],
  "when": {"key": "the holiday or season it is in the story right now: ` + strings.Join(Calendar, ", ") + `, or none", "clue": "5 to 15 words copied exactly from the passage that show it: decorations, weather, the date"}}
-For "heavy", only what happens on the page in this passage.
 List only people who appear or are important here (at most 6).`
 }
 
 // NotesSchema is the notes' shape for an AI that can be held to it, in the instruction's order and with room for all that
 // Parse keeps: without limits a small model can go on listing the people of a crowded passage until its answer is cut off.
-// Heavy scenes and seasons are any short words, not a list to choose from: held to the five heavy keys, a small model that
-// means "panic" says "abuse". Parse drops the words it doesn't know.
+// The season is any short word, not a list to choose from; Parse drops what it doesn't know.
 func NotesSchema() json.RawMessage {
-	return json.RawMessage(`{"type": "object", "required": ["recap", "people", "heavy", "when"], "properties": {
+	return json.RawMessage(`{"type": "object", "required": ["recap", "people", "when"], "properties": {
 "recap": {"type": "string", "maxLength": 600},
 "people": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["name", "who"], "properties": {
 	"name": {"type": "string", "maxLength": 60}, "who": {"type": "string", "maxLength": 100}}}},
-"heavy": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 30}},
 "when": {"type": "object", "required": ["key", "clue"], "properties": {
 	"key": {"type": "string", "maxLength": 30}, "clue": {"type": "string", "maxLength": 160}}}}}`)
 }
@@ -102,7 +77,6 @@ func (p Part) Join(q Part) Part {
 			p.People = append(p.People, x)
 		}
 	}
-	p.Heavy = known(append(p.Heavy, q.Heavy...), func(string) bool { return true })
 	p.When = cmp.Or(p.When, q.When)
 	return p
 }
@@ -116,7 +90,6 @@ func Parse(out, passage string) (Part, error) {
 	var raw struct {
 		Recap  string   `json:"recap"`
 		People []Person `json:"people"`
-		Heavy  tagList  `json:"heavy"`
 		When   struct {
 			Key  string `json:"key"`
 			Clue string `json:"clue"`
@@ -126,7 +99,7 @@ func Parse(out, passage string) (Part, error) {
 	if err := json.Unmarshal([]byte(out[a:z+1]), &raw); err != nil && !errors.As(err, &odd) {
 		return Part{}, err
 	}
-	p := Part{Recap: raw.Recap, People: raw.People, Heavy: raw.Heavy}
+	p := Part{Recap: raw.Recap, People: raw.People}
 	if k := strings.ToLower(strings.TrimSpace(raw.When.Key)); isCalendar(k) && challenge.QuoteIn(raw.When.Clue, []string{passage}) {
 		p.When = k
 	}
@@ -142,7 +115,6 @@ func Parse(out, passage string) (Part, error) {
 		}
 	}
 	p.People = people
-	p.Heavy = known(p.Heavy, func(k string) bool { return heavyKeys[k] != "" })
 	return p, nil
 }
 
@@ -155,18 +127,6 @@ func named(passage, name string) bool {
 		}
 	}
 	return false
-}
-
-func known(list []string, ok func(string) bool) []string {
-	out := []string{}
-	seen := map[string]bool{}
-	for _, k := range list {
-		if k = strings.ToLower(strings.TrimSpace(k)); ok(k) && !seen[k] {
-			seen[k] = true
-			out = append(out, k)
-		}
-	}
-	return out
 }
 
 func clip(s string, n int) string {

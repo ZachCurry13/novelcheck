@@ -37,10 +37,14 @@ type BookPart struct {
 	Heavy  string  `db:"heavy"`
 	When   string  `db:"when_key"`
 	Why    string  `db:"why"` // why it has no recap, or no themes (no recap and no reason: it is asked for again)
+	// Checked: whether it was looked through for heavy scenes. Empty: not yet, and Heavy is a guess by a version before 2.1.107
+	// that is not to be shown. Yes: it was. NoUse or NoAnswer: some of it couldn't be, and Heavy is what the rest has.
+	Checked string `db:"checked"`
 }
 
-// What Why can say.
+// What Why and Checked can say.
 const (
+	Yes        = "yes"
 	NoUse      = "unusable answer" // whatever the AI said about it was no use
 	NoAnswer   = "no answer"       // the connection broke at it each time
 	NotTheBook = "not the book"    // the end of the file, not read: a sample of another book or the like
@@ -61,15 +65,21 @@ func (s *Store) SaveMeasure(bookID int64, words int, grade float64) {
 
 // SavePart stores a read part.
 func (s *Store) SavePart(bookID int64, p BookPart) error {
-	_, err := s.DB.Exec(`INSERT OR REPLACE INTO book_parts (book_id, idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key, why)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, bookID, p.Idx, p.Words, p.From, p.To, p.Label, p.Recap, p.People, p.Themes, p.Heavy, p.When, p.Why)
+	_, err := s.DB.Exec(`INSERT OR REPLACE INTO book_parts (book_id, idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key, why, checked)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, bookID, p.Idx, p.Words, p.From, p.To, p.Label, p.Recap, p.People, p.Themes, p.Heavy, p.When, p.Why, p.Checked)
+	return err
+}
+
+// SaveHeavy keeps what a look through a read part for heavy scenes came to.
+func (s *Store) SaveHeavy(bookID int64, idx int, heavy, checked string) error {
+	_, err := s.DB.Exec(`UPDATE book_parts SET heavy = ?, checked = ? WHERE book_id = ? AND idx = ?`, heavy, checked, bookID, idx)
 	return err
 }
 
 // BookParts are a book's read parts in order.
 func (s *Store) BookParts(bookID int64) []BookPart {
 	var out []BookPart
-	_ = s.DB.Select(&out, `SELECT idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key, why FROM book_parts WHERE book_id = ? ORDER BY idx`, bookID)
+	_ = s.DB.Select(&out, `SELECT idx, words, from_pct, to_pct, label, recap, people, themes, heavy, when_key, why, checked FROM book_parts WHERE book_id = ? ORDER BY idx`, bookID)
 	return out
 }
 
@@ -105,12 +115,13 @@ func (s *Store) FactsError(bookID int64, msg string) {
 	_, _ = s.DB.Exec(`INSERT INTO book_facts (book_id, error) VALUES (?, ?) ON CONFLICT (book_id) DO UPDATE SET error = excluded.error`, bookID, msg)
 }
 
-// RetryFacts has another go at what couldn't be read. It runs at every start, so after every update: what was wrong may be
-// fixed, the file may be back, or another model does better. The parts that were read are kept. A part that broke the
-// connection each time is left alone in a book that is otherwise read: a router that blocks a sentence in it would do so
-// again, and then keep the server from the AI for a while.
+// RetryFacts has another go at what couldn't be read, or looked through for heavy scenes. It runs at every start, so after
+// every update: what was wrong may be fixed, the file may be back, or another model does better. The parts that were read are
+// kept. A part that broke the connection each time is left alone in a book that is otherwise read: a router that blocks a
+// sentence in it would do so again, and then keep the server from the AI for a while.
 func (s *Store) RetryFacts() {
 	_, _ = s.DB.Exec(`UPDATE book_parts SET why = '' WHERE recap = '' AND (why = ? OR book_id IN (SELECT book_id FROM book_facts WHERE error != ''))`, NoUse)
+	_, _ = s.DB.Exec(`UPDATE book_parts SET checked = '' WHERE checked = ?`, NoUse)
 	_, _ = s.DB.Exec(`UPDATE book_facts SET error = '' WHERE error != ''`)
 }
 
@@ -155,28 +166,6 @@ func (s *Store) ThemeCounts(minShare float64) map[string]int {
 	return out
 }
 
-// ReadProgressCounts: books read for the smart library, and how many could still be (Calibre EPUBs).
-func (s *Store) ReadProgressCounts() (read, failed, total int) {
-	_ = s.DB.Get(&read, `SELECT COUNT(*) FROM book_facts WHERE done_at > 0`)
-	_ = s.DB.Get(&failed, `SELECT COUNT(*) FROM book_facts WHERE done_at = 0 AND error != ''`)
-	_ = s.DB.Get(&total, `SELECT COUNT(DISTINCT cb.book_id) FROM catalog_books cb JOIN catalogs c ON c.id = cb.catalog_id WHERE c.source = 'calibre' AND lower(cb.format) = 'epub'`)
-	return
-}
-
-// toRead are the books the smart library still has to read: never read, or with a part to ask for again. Those that 2.1.103
-// left out are such parts: it kept no reason.
-const toRead = ` FROM catalog_books cb JOIN catalogs c ON c.id = cb.catalog_id LEFT JOIN book_facts f ON f.book_id = cb.book_id
-	WHERE c.source = 'calibre' AND lower(cb.format) = 'epub' AND COALESCE(f.error, '') = '' AND (COALESCE(f.done_at, 0) = 0
-		OR EXISTS (SELECT 1 FROM book_parts p WHERE p.book_id = cb.book_id AND p.recap = '' AND p.why = ''))`
-
-// NextToRead is the next book for the smart library: ones on someone's Nightstand first, then the newest.
-func (s *Store) NextToRead() (int64, bool) {
-	var id int64
-	err := s.DB.Get(&id, `SELECT cb.book_id`+toRead+`
-		ORDER BY EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = cb.book_id AND q.status IN ('reading', 'queued')) DESC, cb.added_at DESC, cb.book_id DESC LIMIT 1`)
-	return id, err == nil
-}
-
 // SearchParts finds read books whose recaps or people mention every word; more mentions rank higher.
 func (s *Store) SearchParts(words []string, limit int) []int64 {
 	if len(words) == 0 {
@@ -216,11 +205,4 @@ func (s *Store) ReadingSpeed(userID int64, fallback int) int {
 		return wpm
 	}
 	return fallback
-}
-
-// CountToRead is how many books the smart library has not read yet (the same books NextToRead walks through).
-func (s *Store) CountToRead() int {
-	var n int
-	_ = s.DB.Get(&n, `SELECT COUNT(DISTINCT cb.book_id)`+toRead)
-	return n
 }

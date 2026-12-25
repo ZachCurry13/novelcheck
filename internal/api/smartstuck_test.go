@@ -27,28 +27,31 @@ func cut(w http.ResponseWriter) {
 	_ = conn.Close()
 }
 
-// readOn is the loop without its waits, until the book is done or noted as unreadable. After every failure the AI is out
-// of reach once, as it is behind such a router.
-func readOn(t *testing.T, s *Server, id int64) {
+func readOn(t *testing.T, s *Server, id int64) { t.Helper(); goOn(t, s, id, s.smartReadBook) }
+
+// goOn is the loop without its waits, until do is done with the book or gives it up. After every failure the AI is out of
+// reach once, as it is behind such a router.
+func goOn(t *testing.T, s *Server, id int64, do func(context.Context, int64, []store.AIConfig, int) (int, error)) {
 	t.Helper()
 	off := []store.AIConfig{{Name: "main", BaseURL: "http://127.0.0.1:1/v1", Models: []string{"m"}}}
 	var k stuck
 	for range 50 {
 		for _, ais := range [][]store.AIConfig{s.localAIs(), off} {
-			at, err := s.smartReadBook(context.Background(), id, ais, k.leave(id))
+			at, err := do(context.Background(), id, ais, k.leave(id))
 			if err == nil {
 				return
 			}
 			k.failed(id, at, err)
 		}
 	}
-	t.Fatal("the reading never gets past this book")
+	t.Fatal("it never gets past this book")
 }
 
 // smartPage is what the book's page gets, with the whole recap.
 func smartPage(t *testing.T, s *Server, id int64) (out struct {
-	Recap []struct{ Text string }
-	Heavy []struct{ What []string }
+	Recap     []struct{ Text string }
+	Heavy     []heavyPlace
+	CheckedTo float64 `json:"checked_to"`
 }) {
 	t.Helper()
 	route := chi.NewRouteContext()

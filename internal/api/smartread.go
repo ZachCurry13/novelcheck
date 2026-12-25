@@ -21,14 +21,14 @@ import (
 
 var smartNow = struct {
 	sync.Mutex
-	title      string
+	doing      string // "Reading “Emma”"
 	done, of   int
 	waitingFor string
 }{}
 
-func smartStatus(title string, done, of int, waiting string) {
+func smartStatus(doing string, done, of int, waiting string) {
 	smartNow.Lock()
-	smartNow.title, smartNow.done, smartNow.of, smartNow.waitingFor = title, done, of, waiting
+	smartNow.doing, smartNow.done, smartNow.of, smartNow.waitingFor = doing, done, of, waiting
 	smartNow.Unlock()
 }
 
@@ -47,8 +47,8 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 			case deepWaiting:
 				smartStatus("", 0, 0, "the Deep Scans to finish")
 			default:
-				if id, ok := s.Store.NextToRead(); ok {
-					if at, err := s.smartReadBook(ctx, id, ais, bad.leave(id)); err != nil {
+				if do, id := s.smartNext(); do != nil {
+					if at, err := do(ctx, id, ais, bad.leave(id)); err != nil {
 						wait = bad.failed(id, at, err)
 						smartStatus("", 0, 0, "the AI to answer")
 					} else {
@@ -59,6 +59,8 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 					smartStatus("", 0, 0, "")
 				}
 			}
+		} else {
+			smartStatus("", 0, 0, "")
 		}
 		select {
 		case <-ctx.Done():
@@ -71,22 +73,12 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 // smartReadBook reads one book part by part. An error means try again later, and comes with the part it happened at; a
 // book that can't be read is noted. A part the AI has no usable answer for, even in halves, is given up, and so is part
 // leave (see stuck) if it fails again: it is saved without a recap and the rest of the book is read. With more than a
-// quarter of the parts given up, the book counts as one that can't be read.
+// quarter of the parts given up, the book counts as one that can't be read. Its heavy scenes come later (smartheavy.go).
 func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConfig, leave int) (int, error) {
 	giveUp := func(at int, err error) bool { return unusable(err) || at == leave && answered(err) }
-	b, err := s.Store.BookByID(id, nil)
-	if err != nil {
+	b, path, sections, err := s.smartText(id)
+	if err != nil || len(sections) == 0 {
 		return 0, err
-	}
-	path, ok := s.Deep.EPUBFor(id)
-	if !ok {
-		s.Store.FactsError(id, "no EPUB file to read")
-		return 0, nil
-	}
-	sections, err := epub.Read(path)
-	if err != nil {
-		s.Store.FactsError(id, "the file couldn't be read: "+err.Error())
-		return 0, nil
 	}
 	system := facts.System(languageOr(s.Store.Setting(store.KeyLanguage)))
 	size := deepread.WordsToFit(s.Store.SettingInt(store.KeyLocalContext), max(len(system), len(facts.AskSystem()))) // the theme question is the longer one
@@ -134,7 +126,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 			whens[i] = old.When
 			continue
 		}
-		smartStatus(b.Title, i, len(parts), "")
+		smartStatus("Reading “"+b.Title+"”", i, len(parts), "")
 		why := ""
 		got, m, err := s.partNotes(ctx, ais, b, system, p)
 		switch {
@@ -168,7 +160,7 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 		}
 		people, _ := json.Marshal(got.People)
 		if err := s.Store.SavePart(id, store.BookPart{Idx: i, Words: p.Words, From: from, To: float64(seen) / float64(total),
-			Label: p.Label, Recap: got.Recap, People: string(people), Themes: strings.Join(got.Themes, ","), Heavy: strings.Join(got.Heavy, ","), When: got.When, Why: why}); err != nil {
+			Label: p.Label, Recap: got.Recap, People: string(people), Themes: strings.Join(got.Themes, ","), When: got.When, Why: why}); err != nil {
 			return i, err
 		}
 		if !s.Store.SettingBool(store.KeySmartRead) {
@@ -194,6 +186,28 @@ func (s *Server) smartReadBook(ctx context.Context, id int64, ais []store.AIConf
 	}
 	s.Store.SaveMatch(id, facts.Matches(counts, themes, append(won, set...)), set) // a theme that won never shows under SetFloor
 	return 0, nil
+}
+
+// smartText is a book and the text of its file. A book without one is noted as unreadable and comes back without sections.
+func (s *Server) smartText(id int64) (*store.Book, string, []epub.Section, error) {
+	b, err := s.Store.BookByID(id, nil)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	path, ok := s.Deep.EPUBFor(id)
+	if !ok {
+		s.Store.FactsError(id, "no EPUB file to read")
+		return b, "", nil, nil
+	}
+	sections, err := epub.Read(path)
+	if err != nil {
+		s.Store.FactsError(id, "the file couldn't be read: "+err.Error())
+		return b, path, nil, nil
+	}
+	if len(sections) == 0 {
+		s.Store.FactsError(id, "no text in the file")
+	}
+	return b, path, sections, nil
 }
 
 func splitList(s string) []string {

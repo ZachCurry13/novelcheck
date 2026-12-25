@@ -32,6 +32,8 @@ func smartAnswer(body string) string {
 	}
 	first := !strings.Contains(body, "Chapter Two")
 	switch {
+	case strings.Contains(body, "You check content warnings"):
+		return heavyAnswer("none")
 	case strings.Contains(body, "A family library tags books"): // the final review: both answers say winter and family
 		return all("winter", "family")
 	case strings.Contains(body, "For EVERY key"): // the two theme steps: the second drops what the first got wrong (summer)
@@ -42,9 +44,9 @@ func smartAnswer(body string) string {
 	case strings.Contains(body, "You check theme tags"):
 		return `{"winter": "main", "magic": "minor", "summer": "no"}`
 	case first:
-		return `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}], "heavy": []}`
+		return `{"recap": "Mira finds a door inside an old tree.", "people": [{"name": "Mira", "who": "a girl"}]}`
 	}
-	return `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}], "heavy": ["death"]}`
+	return `{"recap": "Mira meets the lamp keeper.", "people": [{"name": "Orin", "who": "the lamp keeper"}]}`
 }
 
 func say(w http.ResponseWriter, answer string) {

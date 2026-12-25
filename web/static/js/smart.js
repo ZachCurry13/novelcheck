@@ -10,9 +10,9 @@ const bookHTML = (b) => `<li class="flex gap-3 border-t border-slate-800 py-2"><
   <span class="block text-xs text-slate-400">${b.themes.slice(0, 4).map((t) => `${esc(t.label)} ${Math.round(t.share * 100)}%`).join(" · ")}</span></span></li>`;
 
 function statusHTML(s, admin) {
-  const now = s.now ? `Reading “${esc(s.now)}” (part ${s.part + 1} of ${s.parts}).` : s.on && s.waiting_for ? `Waiting for ${esc(s.waiting_for)}.` : s.on ? "Nothing left to read." : "Reading is off.";
-  return `<div class="card mb-3 p-3 text-sm"><p><b>${s.read}</b> of ${s.total} books read${s.failed ? ` · ${s.failed} couldn't be read` : ""}. ${now}</p>
-    ${admin ? `<label class="mt-1 flex items-start gap-2"><input type="checkbox" data-on class="mt-1" ${s.on ? "checked" : ""}> <span>Read books for the smart library in the background. Uses only the AI on your own computers, books on a Nightstand first; a long novel can take half an hour or more, and Deep Scans go first.</span></label>` : ""}</div>`;
+  const now = s.now ? `${esc(s.now)} (part ${s.part + 1} of ${s.parts}).` : s.on && s.waiting_for ? `Waiting for ${esc(s.waiting_for)}.` : s.on ? "Nothing left to read." : "Reading is off.";
+  return `<div class="card mb-3 p-3 text-sm"><p><b>${s.read}</b> of ${s.total} books read${s.failed ? ` · ${s.failed} couldn't be read` : ""}${s.to_check ? ` · ${s.to_check} still to check for heavy scenes` : ""}. ${now}</p>
+    ${admin ? `<label class="mt-1 flex items-start gap-2"><input type="checkbox" data-on class="mt-1" ${s.on ? "checked" : ""}> <span>Read books for the smart library in the background. Uses only the AI on your own computers, books on a Nightstand first; a long novel can take half an hour or more, and Deep Scans go first. Then it looks for heavy scenes, which takes about as long again: in Nightstand books right away, in the others when every book is read.</span></label>` : ""}</div>`;
 }
 
 export async function renderSmart(view) {

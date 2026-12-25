@@ -97,29 +97,14 @@ func (s *Server) handleSmartBook(w http.ResponseWriter, r *http.Request) {
 		Label string `json:"label"`
 		Text  string `json:"text"`
 	}
-	type heavy struct {
-		From float64  `json:"from"`
-		To   float64  `json:"to"`
-		What []string `json:"what"`
-	}
-	recaps, heads := []recap{}, []heavy{}
+	recaps, parts := []recap{}, s.Store.BookParts(id)
 	people, order := map[string]string{}, []string{}
-	for _, p := range s.Store.BookParts(id) {
-		if p.Recap == "" { // the reading went on without it: say so, also where the heavy scenes are listed
-			what := "a part the AI couldn't read"
+	for _, p := range parts {
+		if p.Recap == "" { // the reading went on without it: say so
 			p.Recap = "(The AI couldn't read this part.)"
 			if p.Why == store.NotTheBook {
-				what = "what looks like a sample of another book (not checked)"
 				p.Recap = "(Not read from here on: " + p.Label + ". It looks like a sample of another book, or other extras.)"
 			}
-			heads = append(heads, heavy{p.From, p.To, []string{what}})
-		}
-		if what := splitList(p.Heavy); len(what) > 0 { // where, not what happens: safe to show ahead
-			labels := make([]string, len(what))
-			for i, k := range what {
-				labels[i] = facts.HeavyLabel(k)
-			}
-			heads = append(heads, heavy{p.From, p.To, labels})
 		}
 		if p.To > at+0.005 {
 			continue // not read that far: no spoilers
@@ -140,7 +125,8 @@ func (s *Server) handleSmartBook(w http.ResponseWriter, r *http.Request) {
 	for i, n := range order {
 		who[i] = facts.Person{Name: n, Who: people[n]}
 	}
-	out["recap"], out["people"], out["heavy"] = recaps, who, heads
+	out["recap"], out["people"] = recaps, who
+	out["heavy"], out["checked_to"] = heavyPlaces(parts)
 	if b.Series != "" && b.SeriesIndex > 1 {
 		if books, err := s.Store.SeriesBooks(b.Series, u); err == nil {
 			for _, o := range books {
@@ -226,9 +212,10 @@ func (s *Server) handleSmart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	read, failed, total := s.Store.ReadProgressCounts()
+	toCheck := s.Store.CountToCheck()
 	smartNow.Lock()
 	status := map[string]any{"on": s.Store.SettingBool(store.KeySmartRead), "read": read, "failed": failed, "total": total,
-		"now": smartNow.title, "part": smartNow.done, "parts": smartNow.of, "waiting_for": smartNow.waitingFor}
+		"to_check": toCheck, "now": smartNow.doing, "part": smartNow.done, "parts": smartNow.of, "waiting_for": smartNow.waitingFor}
 	smartNow.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"themes": list, "status": status, "admin": auth.UserFrom(r).IsAdmin()})
 }

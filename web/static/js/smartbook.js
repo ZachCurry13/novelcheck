@@ -27,8 +27,12 @@ function html(d, openOne) {
   if (!d.recap.length) out += `<p class="mt-2 text-sm text-slate-400">Catch me up and Who's who fill in as you read, so nothing is spoiled.</p>`;
   out += `<button type="button" data-all class="btn-ghost mt-1 py-1 text-xs">I've finished it: show the whole recap</button>`;
   if (d.previous && openOne) out += `<details class="mt-2" data-prev="${d.previous.id}"><summary class="cursor-pointer font-semibold">Previously: ${esc(d.previous.title)}</summary><div class="mt-1 text-sm">Loading…</div></details>`;
-  if (d.heavy.length) {
+  const checked = d.checked_to <= 0 ? "Not checked for heavy scenes yet. Books on a Nightstand go first, the others when the whole library has been read."
+    : `${d.heavy.length ? "" : "No heavy scenes found. "}${d.checked_to < 1 ? `Checked up to ${pct(d.checked_to)} so far.` : "The AI can miss one."}`;
+  if (!d.heavy.length) out += `<p class="mt-2 text-sm text-slate-400"><b>Heads-up:</b> ${checked}</p>`;
+  else {
     out += fold("Heads-up: where the heavy parts are", `<ul>${d.heavy.map((h) => `<li>${pct(h.from)}–${pct(h.to)}: ${esc(h.what.join(", "))}</li>`).join("")}</ul>
+      <p class="mt-1 text-slate-400">${checked}</p>
       <label class="mt-1 flex items-center gap-2"><input type="checkbox" data-headsup ${headsUpOn() ? "checked" : ""}> Warn me in NovelCheck's reader before one</label>`);
   }
   out += `<button type="button" data-questions class="btn-secondary mt-2 py-1 text-sm">Questions to talk about</button><ol class="mt-1 list-decimal pl-5 text-sm" data-qlist></ol>`;

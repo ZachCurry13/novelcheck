@@ -62,6 +62,7 @@ func migrate(d *sqlx.DB) error {
 		{"books", "hc_moods", "TEXT NOT NULL DEFAULT ''"},
 		{"book_parts", "when_key", "TEXT NOT NULL DEFAULT ''"},
 		{"book_parts", "why", "TEXT NOT NULL DEFAULT ''"},
+		{"book_parts", "checked", "TEXT NOT NULL DEFAULT ''"},
 		{"book_themes", "match", "REAL NOT NULL DEFAULT -1"},
 		{"book_themes", "set_then", "INTEGER NOT NULL DEFAULT 0"},
 		{"books", "hc_id", "INTEGER NOT NULL DEFAULT 0"},

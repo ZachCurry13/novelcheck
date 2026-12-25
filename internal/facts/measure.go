@@ -16,7 +16,7 @@ func Measure(text string) (words int, grade float64) {
 		}
 		words++
 		syllables += syllableCount(strings.ToLower(w))
-		if end := strings.TrimRight(f, `"'”’)`); strings.HasSuffix(end, ".") || strings.HasSuffix(end, "!") || strings.HasSuffix(end, "?") {
+		if endsSentence(f) {
 			sentences++
 		}
 	}
@@ -26,6 +26,11 @@ func Measure(text string) (words int, grade float64) {
 	sentences = max(sentences, 1)
 	grade = 0.39*float64(words)/float64(sentences) + 11.8*float64(syllables)/float64(words) - 15.59
 	return words, max(0, min(grade, 18))
+}
+
+func endsSentence(word string) bool {
+	end := strings.TrimRight(word, `"'”’)`)
+	return strings.HasSuffix(end, ".") || strings.HasSuffix(end, "!") || strings.HasSuffix(end, "?")
 }
 
 func syllableCount(w string) int {

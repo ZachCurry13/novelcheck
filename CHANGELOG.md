@@ -4,6 +4,15 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.107]
+
+### 📚 Smart library
+- **Far fewer wrong heads-ups.** "Where the heavy parts are" in a book's window, and the warnings in NovelCheck's reader, came from one line of the notes the local AI takes while it reads. In a test, that line named heavy scenes in more than half of the quiet passages, and missed almost a third of the real ones. Now the AI is asked about heavy scenes separately, and looks at each place it names a second time. On the same 173 passages, 7 of 103 quiet ones were marked wrongly instead of 64, and 74 of 81 scenes were found instead of 57. The passages are from old novels and made-up chapters, so it can do better or worse on your books.
+- **Every book is checked again.** Until its turn comes, a book's window says "Not checked for heavy scenes yet". The old marks are hidden, and the reader gives no warning for that book. Books on a Nightstand are checked first, the others when the whole library has been read.
+- **A book without heavy scenes says so** now, and that the AI can miss one.
+- **Checking a book takes about as long as reading it did.** Only the AI on your own computers does it, and nothing is read again. **Shelves → Find that book** and **Admin → Server → Jobs** show how many books are left. {admin}
+- **Smaller fixes.** After you switch the reading off, the page no longer says that a book is being read. A book taken off the Nightstand no longer goes first. {admin}
+
 ## [2.1.106]
 
 ### 📱 An app for Xteink readers

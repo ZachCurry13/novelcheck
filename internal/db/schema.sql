@@ -1174,9 +1174,10 @@ CREATE TABLE IF NOT EXISTS book_parts (
     recap   TEXT NOT NULL DEFAULT '',
     people  TEXT NOT NULL DEFAULT '[]',
     themes  TEXT NOT NULL DEFAULT '',   -- "christmas,winter"
-    heavy   TEXT NOT NULL DEFAULT '',
+    heavy   TEXT NOT NULL DEFAULT '',   -- "violence,death"; only counts when checked says so (older versions put guesses here)
     when_key TEXT NOT NULL DEFAULT '',  -- the holiday or season the story is in there
     why     TEXT NOT NULL DEFAULT '',   -- why it has no recap or no themes (no recap and no reason: it is asked for again)
+    checked TEXT NOT NULL DEFAULT '',   -- looked through for heavy scenes: '' not yet, 'yes', or why not all of it could be
     PRIMARY KEY (book_id, idx)
 );
 -- How much of each read book each theme is part of (worked out from book_parts when the book is finished).

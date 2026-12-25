@@ -40,16 +40,16 @@ func TestSmartReadsATooLongPartInHalves(t *testing.T) {
 		case !strings.HasPrefix(label, "Chapter Two (2/"):
 			say(w, smartAnswer(body))
 		case whole: // it read the last hundred tokens
-			answer := `{"recap": "Only the end.", "people": [], "heavy": ["abuse"]}`
+			answer := `{"recap": "Only the end.", "people": []}`
 			if notes == "" {
 				answer = strings.NewReplacer("false", "true", `"no"`, `"main"`).Replace(smartAnswer(body)) // every theme it is asked about
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"usage": map[string]int{"prompt_tokens": 100, "completion_tokens": 20},
 				"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
 		case strings.HasSuffix(notes, "(a)"):
-			say(w, `{"recap": "Mira waits.", "people": [{"name": "Mira", "who": "a girl"}], "heavy": ["violence"]}`)
+			say(w, `{"recap": "Mira waits.", "people": [{"name": "Mira", "who": "a girl"}]}`)
 		case notes != "":
-			say(w, `{"recap": "Orin comes.", "people": [{"name": "Orin", "who": "the keeper"}], "heavy": ["death", "violence"], "when": {"key": "winter", "clue": "The snow fell on the quiet wood"}}`)
+			say(w, `{"recap": "Orin comes.", "people": [{"name": "Orin", "who": "the keeper"}], "when": {"key": "winter", "clue": "The snow fell on the quiet wood"}}`)
 		default:
 			say(w, smartAnswer(body))
 		}
@@ -57,7 +57,7 @@ func TestSmartReadsATooLongPartInHalves(t *testing.T) {
 	readOnce(t, s, id)
 	parts := s.Store.BookParts(id)
 	p, other := parts[7], parts[8]
-	if p.Recap != "Mira waits. Orin comes." || p.Heavy != "violence,death" || p.When != "winter" || strings.Count(p.People, `"name"`) != 2 {
+	if p.Recap != "Mira waits. Orin comes." || p.When != "winter" || strings.Count(p.People, `"name"`) != 2 {
 		t.Errorf("the halves aren't put together: %+v", p)
 	}
 	if p.Themes != other.Themes || p.Themes == "" || p.Why != "" {
