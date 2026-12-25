@@ -17,18 +17,20 @@ local function when(at) -- at counts like A.now().epoch
 end
 
 local PLACE = [[
-Where you are in a book, your highlights and your bookmarks travel with the reader's own sync. Set it up once, on the reader:
+The reader's own sync carries your place, highlights and bookmarks from one e-reader to another. Set it up once, in the reader's Settings, Network, KOReader progress sync:
 
-1. Open Settings, Network, KOReader progress sync.
-2. Server: %s/kosync
-3. User name: %s
-4. Password: %s
-5. Sign in there. For the matching by file, choose Binary if it asks.
-6. Under CrossPoint extras, set the server type to CrossPoint Sync, switch on Sync reading stats, Upload clippings and Sync bookmarks, and tap Save options.
+1. Server: %s/kosync
+2. User name: %s
+3. Password: %s
+4. Sign in there.
+5. Sync options: Auto sync reading progress On, Book matching Content. Tap Save options.
+6. CrossPoint extras: Server type CrossPoint Sync, then switch on Sync reading stats, Upload clippings and Sync bookmarks. Tap Save options.
 
-In a book, More has KOReader progress sync too: it sends or fetches the place, highlights and bookmarks of that book.
+It works by itself only while you read with Wi-Fi on. By hand: in a book, More, KOReader progress sync.
 
-Use the copy of the book you downloaded from NovelCheck on every e-reader: the sync knows a book by its file.]]
+With NovelCheck as sleep screen (under Settings here), your place and reading time also go to NovelCheck by themselves each time the reader goes to sleep.
+
+Read the copy you downloaded from NovelCheck on every e-reader: the sync knows a book by its file.]]
 
 -- place shows what to type into the reader's own sync. The sync code comes from NovelCheck each time and is not kept here.
 local function place()
@@ -43,7 +45,7 @@ end
 
 -- gone lists the books this app downloaded that are no longer on the reader, to say what that means
 local function gone()
-  A.go(M.screen({ title = 'These left your reader', tab = 'More', empty = 'Nothing to decide.', rows = function()
+  A.go(M.screen({ title = 'Left your reader', tab = 'More', empty = 'Nothing to decide.', rows = function()
     local rows = {}
     for i, b in ipairs(S.v.left) do
       local function choose(choice, said)
@@ -88,6 +90,17 @@ function O.hidden()
   end, true)
 end
 
+-- own are the reader's own pages, for when NovelCheck is its home screen
+local function own()
+  A.go(M.screen({ title = "Reader's pages", tab = 'More', rows = function()
+    local rows = {}
+    for i, p in ipairs({ { 'shelf', 'Bookshelf' }, { 'files', 'All Files' }, { 'apps', 'Ink Apps' }, { 'settings', "The reader's settings" }, { 'menu', "The reader's menu" } }) do
+      rows[i] = { p[2], nil, function() if not R.leave(p[1]) then A.say('The reader did not open it.') end end }
+    end
+    return rows
+  end }))
+end
+
 function O.screen()
   local s = M.screen({ title = 'More', tab = 'More', rows = function()
     local rows = {}
@@ -108,8 +121,9 @@ function O.screen()
     add('Collections', 'Books that belong together', function() A.go(F.collections()) end)
     add('Want to read', 'Your Hardcover shelf', function() A.go(F.want()) end)
     add('Free books', 'Classics, free to add', function() A.go(F.free()) end)
-    add('Reading place', 'Your page, highlights and bookmarks', place)
+    add('Reading place', 'Page, highlights and bookmarks', place)
     if not S.busy then add('Back up now', when(S.v.backup), function() S.run('backup') end) end
+    if A.try(function() return A.ctx.system:is_home() end) then add("The reader's own pages", 'Bookshelf, files, apps, settings', own) end
     add('Settings', C.v.device .. ' · ' .. C.v.user, function() A.go(require('settings').screen()) end)
     return rows
   end })

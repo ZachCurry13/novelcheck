@@ -64,6 +64,7 @@ const SHELL = [
   "/js/discoverfilters.js",
   "/js/hcextras.js",
   "/js/highlights.js",
+  "/js/bookhighlights.js",
   "/js/goalcard.js",
   "/js/smartbook.js",
   "/js/smart.js",

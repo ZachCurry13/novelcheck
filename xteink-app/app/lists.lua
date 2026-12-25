@@ -68,8 +68,9 @@ local function options(list)
         end, mark = C.v[t[1]] == v[1] }
       end
     end
+    rows[#rows + 1] = { 'Only these spice levels', 'None ticked: every level shows' }
     for n = 0, 5 do
-      rows[#rows + 1] = { 'Spice level ' .. n, L.SPICE[n] .. (next(C.v.levels) and '' or ' (none ticked: every level shows)'), function()
+      rows[#rows + 1] = { 'Spice level ' .. n, L.SPICE[n], function()
         C.v.levels['L' .. n] = not C.v.levels['L' .. n] or nil
         C.save()
         A.redraw()

@@ -1,10 +1,11 @@
-// All highlights: every passage marked and note written in KOReader, across books, newest first, with a search box.
+// All highlights: every passage and note from the e-readers, across books, newest first, with a search box. A book's own ones are on
+// its page (bookhighlights.js).
 import { get } from "./api.js";
 import { statsTabsHTML } from "./statstabs.js";
 import { esc } from "./ui.js";
 
 function listHTML(items) {
-  if (!items.length) return `<p class="text-sm text-slate-400">No highlights found. Highlights made in KOReader arrive with the NovelCheck plugin's sync.</p>`;
+  if (!items.length) return `<p class="text-sm text-slate-400">No highlights found. The ones you make in KOReader arrive with the NovelCheck plugin's sync, and passages you send from an Xteink with its To NovelCheck button.</p>`;
   let last = 0;
   return items.map((h) => {
     const head = h.book_id !== last ? `<h2 class="mt-4 font-semibold"><a href="#/library?book=${h.book_id}">${esc(h.title)}</a> <span class="text-sm font-normal text-slate-400">${esc(h.author)}</span></h2>` : "";

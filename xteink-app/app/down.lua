@@ -9,7 +9,7 @@ local R = require('reader')
 local D = { now = nil, part = 0 }
 local PART, PIECE, TMP = 8388608, 65536, 'part.tmp'
 local OPENS = { epub = true, txt = true, xtc = true, xtch = true, xtcz = true }
-local FOLDERS = { 'Pushed Books', 'Downloads', 'Documents', 'Public' }
+D.FOLDERS = { 'Pushed Books', 'Downloads', 'Documents', 'Public' }
 
 function D.load()
   D.got = C.read('books.json') or {} -- by book id: name, folder, title, author, format, size, md5, at
@@ -24,7 +24,20 @@ end
 local function keep() C.write('waiting.json', D.line) end
 
 function D.opens(format) return OPENS[format or ''] == true end
-function D.folder(name) return A.try(function() return A.ctx.files:folder(name) end) end
+-- folder is one of the reader's shared folders, or one inside it ("Downloads/NovelCheck"): then every name gets that in front
+function D.folder(path)
+  local top, inner = tostring(path):match('^([^/]+)/(.+)$')
+  local f = A.try(function() return A.ctx.files:folder(top or path) end)
+  if not f or not inner then return f end
+  return setmetatable({}, { __index = function(_, call) return function(_, name, ...) return f[call](f, inner .. '/' .. name, ...) end end })
+end
+-- takes says whether an app may write into a folder, tried with a small file; one inside another is made by that
+function D.takes(path)
+  local f, name = D.folder(path), 'novelcheck-test.txt'
+  if not f or not A.try(function() return f:write(name, 'ok') end) then return false end
+  A.try(function() f:remove(name) end)
+  return true
+end
 -- there says whether a downloaded book's file is still on the card
 function D.there(id)
   local g = D.got[tostring(id)]
@@ -118,13 +131,12 @@ end
 
 -- place is the folder books go to: the chosen one, or the first this firmware lets an app write to
 function D.place()
-  if C.v.folder ~= '' then return C.v.folder end
-  for _, name in ipairs(FOLDERS) do
-    local f = D.folder(name)
-    if f and A.try(function() return f:write('novelcheck-test.txt', 'ok') end) then
-      A.try(function() f:remove('novelcheck-test.txt') end)
-      A.log('books go to ' .. name)
-      C.set('folder', name)
+  for _, name in ipairs({ C.v.folder, table.unpack(D.FOLDERS) }) do
+    if name ~= '' and D.takes(name) then
+      if name ~= C.v.folder then
+        A.log('books go to ' .. name)
+        C.set('folder', name)
+      end
       return name
     end
   end

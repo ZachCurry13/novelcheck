@@ -37,7 +37,7 @@ end
 -- sent is the line under the book being read
 function S.sent(b)
   local p = S.v.place
-  if p and p.title == b.title and p.percent == b.percent then return 'Sent to NovelCheck at ' .. A.clock(p.at) end
+  if p and p.title == b.title and p.percent == b.percent then return 'Sent to NovelCheck, ' .. A.clock(p.at) end
   return S.busy and 'Sending to NovelCheck…' or 'Not sent to NovelCheck yet'
 end
 
@@ -117,7 +117,7 @@ local function passages()
     local ok = r.ok and r.ok[i]
     A.log(A.count(#b.highlights, 'passage') .. ' of ' .. b.title .. (ok and ' sent' or ': not in the library'))
     if not ok then
-      if not b.told then lost = 'NovelCheck has no “' .. b.title .. '” yet. What you sent from it waits here until it does.' end
+      if not b.told then lost = '“' .. b.title .. '” is not in NovelCheck yet. What you sent from it waits here.' end
       left[#left + 1], b.told = b, true
     end
   end

@@ -3,10 +3,11 @@
 local Canvas = {}
 Canvas.__index = Canvas
 
--- letter widths of Noto Sans in thousandths of its size, from the space on; the reader's own font is not public
+-- Letter widths of Noto Sans in thousandths of its size, from the space on. The reader's own font is not public; the sizes below
+-- make a line as wide as it was measured on a photo of the app on an X4 Pro (firmware 26122502).
 local REGULAR = { 260,269,408,646,572,831,732,225,300,300,551,572,268,322,268,372,572,572,572,572,572,572,572,572,572,572,268,268,572,572,572,434,899,639,650,632,730,556,519,728,741,339,273,619,524,907,760,781,605,781,622,549,556,731,600,930,586,566,572,329,372,329,572,444,281,561,615,480,615,564,344,615,618,258,258,534,258,935,618,605,615,615,413,479,361,618,508,786,529,510,470,380,551,380,572 }
 local BOLD = { 260,282,479,646,572,902,750,266,339,339,542,572,285,320,281,415,572,572,572,572,572,572,572,572,572,572,281,285,572,572,572,477,898,692,665,642,732,560,549,724,765,389,331,664,559,943,813,791,621,791,656,551,577,756,650,967,670,626,579,331,415,331,572,411,365,599,632,516,632,597,387,632,650,299,298,620,298,975,650,625,632,632,447,502,434,650,571,856,578,571,493,394,551,394,572 }
-local FONTS = { small = { 16, 20 }, medium = { 20, 24 }, large = { 25, 30 } } -- size of the letters, height of a line
+local FONTS = { small = { 21, 20 }, medium = { 25.2, 24 }, large = { 30, 30 } } -- size of the letters, height of a line
 Canvas.FONTS = FONTS
 
 function Canvas.width(s, font, bold)
@@ -35,7 +36,7 @@ function Canvas:text(x, y, s, o)
   local size, high = FONTS[o.font.name][1], FONTS[o.font.name][2]
   local w = Canvas.width(s, o.font.name, o.bold)
   if s ~= '' then self.texts[#self.texts + 1] = { x = x, y = y, w = w, h = high, s = s } end
-  self:add('<text x="%.1f" y="%.1f" font-size="%d"%s>%s</text>', x, y + high * 0.79, size, o.bold and ' font-weight="700"' or '', esc(s))
+  self:add('<text x="%.1f" y="%.1f" font-size="%g"%s>%s</text>', x, y + high * 0.79, size, o.bold and ' font-weight="700"' or '', esc(s))
 end
 function Canvas:line(x1, y1, x2, y2)
   num(x1, y1, x2, y2)

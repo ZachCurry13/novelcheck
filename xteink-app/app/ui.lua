@@ -104,7 +104,7 @@ function U.cover(img, x, y, w, h, title)
   for i = 1, #lines do U.center(x, y + (h - #lines * 23) // 2 + (i - 1) * 23, w, lines[i], 'small', true) end
 end
 
--- header: the name of the screen, the time and the battery; back shows an arrow that goes back
+-- header: the name of the screen, the time and, where there is room, the battery; back shows an arrow that goes back
 function U.header(title, back)
   local x = U.M
   if back then
@@ -116,14 +116,17 @@ function U.header(title, back)
     x = x + 26
   end
   local b = A.try(function() return A.ctx.device:battery().percent end)
-  local right = A.clock(A.now().here) .. (b and '   ' .. b .. '%' or '')
+  local time = A.clock(A.now().here)
+  local right = time .. (b and '   ' .. b .. '%' or '')
+  local function room() return U.W - U.M - x - U.width(right, 'small') - 16 end
+  if U.width(title, 'large', true) > room() then right = time end
   U.right(U.W - U.M, 24, right, 'small')
-  U.text(x, 17, U.fit(title, 'large', U.W - U.M - x - U.width(right, 'small') - 16, true), 'large', true)
+  U.text(x, 17, U.fit(title, 'large', room(), true), 'large', true)
   U.line(U.TOP)
 end
 
--- the four tabs at the bottom; the one we are in has a thick frame
-local TABS = { { 'Nightstand', 12, 144 }, { 'New', 160, 88 }, { 'Search', 252, 104 }, { 'More', 360, 108 } }
+-- the four tabs at the bottom; the one we are in has a thick frame. The widths fit the letters of a real reader.
+local TABS = { { 'Nightstand', 10, 166 }, { 'New', 180, 82 }, { 'Search', 266, 107 }, { 'More', 377, 93 } }
 function U.tabs(active)
   for _, t in ipairs(TABS) do
     U.button(t[2], 738, t[3], 50, t[1], function() A.tab(t[1]) end, t[1] == active)

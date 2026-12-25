@@ -141,12 +141,12 @@ function Reader:context()
   end end
   ctx.fonts, ctx.json, ctx.api = fonts, json, { major = 2, minor = 43 }
   ctx.storage, ctx.files = files(r.dir .. '/storage', plain), files(r.dir .. '/files', plain)
-  function ctx.files:folder(name) for _, f in ipairs(FOLDERS) do if f == name then return files(r.dir .. '/card/' .. name, free, not name:match('^Pushed [IF]') and name ~= 'Fonts') end end return nil, 'invalid_argument' end
+  function ctx.files:folder(name) for _, f in ipairs(FOLDERS) do if f == name then return files(r.dir .. '/card/' .. name, free, not name:match('^Pushed ') and name ~= 'Fonts') end end return nil, 'invalid_argument' end
   ctx.net = { request = function(_, o, fn) return r:request(o, fn) end, keep_wifi = function(_, ms) assert(math.type(ms) == 'integer') end }
   ctx.clock = { millis = function() return r.ms end, now = function()
     local t = os.time() + r.later
     local d = os.date('!*t', t)
-    return { epoch_sec = t, local_sec = t, hour = d.hour, minute = d.min, second = d.sec, year = d.year, month = d.month, day = d.day, valid = true, hour12 = r.twelve == true }
+    return { epoch_sec = t, local_sec = t, hour = d.hour, minute = d.min, second = d.sec, year = d.year, month = d.month, day = d.day, valid = true, hour12 = not r.long }
   end }
   ctx.hash, ctx.hex = { md5 = digest('md5sum') }, { encode = function(_, s) return (s:gsub('.', function(c) return ('%02x'):format(c:byte()) end)) end }
   ctx.device = { firmware = '26122502', model = 'XTEINK X4 Pro', battery = function() return { percent = 84, charging = false } end, display = function() return { dark = false } end }
@@ -181,7 +181,7 @@ function Reader:context()
   ctx.system = { is_home = function() return r.home end, can_open = function(_, what) return what ~= 'file' or not r.plain end, clear_home = function() r.home = false return true end,
     set_home = function(_, fn) r.home = true ctx:after(1, function() fn(ctx, true) end) return true end,
     open = function(_, what, o)
-      if what == 'files' then r.opened[#r.opened + 1] = 'All Files' return end -- it says nothing when it works
+      if what ~= 'file' and what ~= 'book' then r.opened[#r.opened + 1] = what return end -- a page of its own: it says nothing when it works
       if what == 'file' then r.opened[#r.opened + 1] = o.name return end
       for _, b in ipairs(r.books.library) do if b.id == o.id then r.opened[#r.opened + 1] = b.title return true end end
       return nil, 'not_found'

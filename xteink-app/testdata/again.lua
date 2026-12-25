@@ -21,7 +21,7 @@ hides('Reading now')
 tap('More')
 tap('Sync now')
 shows('“The Ash Tree” is in your library.')
-assert(#file('card/Pushed Books/The Ash Tree - June Whitlock.epub') == 3 * 1024)
+assert(#file('card/Downloads/NovelCheck/The Ash Tree - June Whitlock.epub') == 3 * 1024)
 draw('22-synced')
 
 -- no connection: the lists are there, a download and a finished book wait, and all of it goes through afterward
@@ -44,7 +44,7 @@ reader.offline = false
 tap('More')
 find('Sync now')
 shows('“The Larch Tree” is in your library.')
-assert(#file('card/Pushed Books/The Larch Tree - June Whitlock.epub') == 3 * 1024)
+assert(#file('card/Downloads/NovelCheck/The Larch Tree - June Whitlock.epub') == 3 * 1024)
 
 -- at home the app uses the home address; when that stops answering, the main one; and without internet, home alone will do
 local home = server:gsub('127.0.0.1', 'localhost')
@@ -81,7 +81,7 @@ reader:idle()
 shows("Next in the series The Lantern Keeper's Oath")
 draw('21-finished')
 tap('Get')
-assert(#file("card/Pushed Books/The Lantern Keeper's Oath - Theo Marsh.epub") == 5 * 1024)
+assert(#file("card/Downloads/NovelCheck/The Lantern Keeper's Oath - Theo Marsh.epub") == 5 * 1024)
 tap('More')
 find('Settings')
 find('Free up space')
@@ -89,12 +89,12 @@ shows('Delete 1 finished book')
 draw('26-space')
 tap('Delete them here')
 shows('1 book deleted from this reader.')
-assert(not file('card/Pushed Books/The Lantern Keeper - Theo Marsh.epub'))
+assert(not file('card/Downloads/The Lantern Keeper - Theo Marsh.epub'))
 key('back')
 hides('These left your reader') -- deleted here, so there is nothing to decide
 
 -- a book deleted some other way is asked about
-os.remove(dir .. '/reader/card/Pushed Books/The Ash Tree - June Whitlock.epub')
+os.remove(dir .. '/reader/card/Downloads/NovelCheck/The Ash Tree - June Whitlock.epub')
 find('Sync now')
 find('These left your reader')
 tap('The Ash Tree')
@@ -117,10 +117,10 @@ shows('shows again')
 close()
 
 -- closed in the middle of a copy: the half file is gone at the next start
-put('card/Pushed Books/Half.epub', 'half')
-put('storage/copying.json', '{"folder":"Pushed Books","name":"Half.epub"}')
+put('card/Downloads/NovelCheck/Half.epub', 'half')
+put('storage/copying.json', '{"folder":"Downloads/NovelCheck","name":"Half.epub"}')
 open()
-assert(not file('card/Pushed Books/Half.epub'))
+assert(not file('card/Downloads/NovelCheck/Half.epub'))
 close()
 
 -- a new version: a sync fetches it into a folder by itself, a button on the first screen has the steps to install it; the file
@@ -146,7 +146,7 @@ local name = table.concat((function()
 end)())
 assert(file('card/Downloads/' .. name):sub(1, 4) == 'XTAP')
 tap('Open All Files')
-assert(table.remove(reader.opened) == 'All Files')
+assert(table.remove(reader.opened) == 'files')
 os.remove(dir .. '/reader/card/Downloads/' .. name) -- deleted by hand: it is fetched again
 reader.plain = true -- and a firmware that doesn't open such a file has the steps at once
 tap('More')

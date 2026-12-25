@@ -221,7 +221,7 @@ func TestXteinkApp(t *testing.T) {
 	})
 	var bodies string
 	_ = x.st.DB.Get(&bodies, `SELECT group_concat(body, '') FROM device_logs`)
-	for _, want := range []string{"XTEINK APP LOG (a check", "folder Documents: files 1, write true", "library: 3 × "} {
+	for _, want := range []string{"XTEINK APP LOG (a check", "folder Documents: files 2, write true", "library: 3 × "} {
 		if !strings.Contains(bodies, want) {
 			t.Errorf("the logs lack %q", want)
 		}

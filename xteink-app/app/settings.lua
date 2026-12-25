@@ -16,22 +16,28 @@ To try it, open a book, then put the reader to sleep. The cover comes up at once
 
 Settings, NovelCheck as sleep screen, switches it off again.]]
 
+local PASSAGES = [[
+To keep a passage: in a book, hold a finger on the text and drag over what you want. In the menu that opens, tap To NovelCheck.
+
+It goes to the book's page and your highlights in NovelCheck, with the next sync, or when the reader goes to sleep with NovelCheck as its sleep screen.
+
+No such button? The reader's own settings switch it on and off for each app.]]
+
 local EVERY = { { 15, 'Each time it opens', 'At most every 15 minutes' }, { 180, 'Every 3 hours', 'When NovelCheck opens' }, { 720, 'Every 12 hours', 'When NovelCheck opens' }, { 0, 'Only when I tap Sync now' } }
 
-local function folders()
-  local list = {}
-  for _, name in ipairs({ 'Pushed Books', 'Downloads', 'Documents', 'Public' }) do
-    if D.folder(name) then list[#list + 1] = { name, name } end
-  end
-  M.choose('Books go to', 'Books you download from now on go here. The ones already on the reader stay where they are.', list, C.v.folder, function(v) C.set('folder', v) end)
+-- waiting are the passages that are still here: without a connection, or as NovelCheck doesn't have the book
+local function waiting()
+  local n, t = 0, {}
+  for i, b in ipairs(S.v.passages or {}) do n, t[i] = n + #b.highlights, '“' .. b.title .. '”: ' .. A.count(#b.highlights, 'passage') end
+  return n, t
+end
+local function passages()
+  local n, t = waiting()
+  A.go(M.page('Passages', PASSAGES .. (n > 0 and '\n\nThese wait here until NovelCheck can be reached and has the book:\n' .. table.concat(t, '\n') or ''), 'More'))
 end
 
--- home makes this app the reader's home screen, which is what lets it sync by itself: it then opens after every book
-local function home(is)
-  if is then
-    A.try(function() A.ctx.system:clear_home() end)
-    return A.say("The reader's own home screen is back.")
-  end
+-- home makes this app the reader's home screen: it then opens after every book, and can sync by itself
+local function home()
   local ok, err = A.try(function()
     return A.ctx.system:set_home(function(c, done)
       A.ctx = c or A.ctx
@@ -42,6 +48,14 @@ local function home(is)
     A.problem('not taken as the home screen: ' .. tostring(err))
     A.say('This firmware does not let an app be the home screen (' .. tostring(err) .. ').')
   end
+end
+local function athome(is)
+  if is then
+    A.try(function() A.ctx.system:clear_home() end)
+    return A.say("The reader's own home screen is back.")
+  end
+  M.ask('Home screen', "The reader then opens NovelCheck instead of its own start page: when you turn it on, wake it, or leave a book. So it can sync after every book by itself.\n\nYour bookshelf is then under More, The reader's own pages. Tap the same setting again to undo it.",
+    { { 'Use it', home }, { 'Not now' } })
 end
 
 -- asleep says whether NovelCheck is the sleep screen (lock.lua); sleep switches it. The reader asks the person itself, and shows
@@ -113,23 +127,24 @@ function T.screen()
   local s = M.screen({ title = 'Settings', tab = 'More', rows = function()
     local every
     for _, e in ipairs(EVERY) do if e[1] == C.v.every then every = e[2] end end
-    local is, dark, k = A.try(function() return A.ctx.system:is_home() end) == true, asleep(), C.read('lock.json') or {}
+    local is, dark, k, kept = A.try(function() return A.ctx.system:is_home() end) == true, asleep(), C.read('lock.json') or {}, waiting()
     return {
       { 'Sync by itself', every or 'Every ' .. C.v.every .. ' minutes', function()
         M.choose('Sync by itself', 'An app only runs while it is open. As the home screen it opens after every book, and as the sleep screen it sends your place whenever the reader sleeps.', EVERY, C.v.every, function(v) C.set('every', v) end)
       end },
       { 'NovelCheck as sleep screen', not dark and 'Your book and place, and it syncs' or k.ran and 'Last shown ' .. A.clock(k.ran) or 'Set Display, Off wallpaper to Default', sleep, mark = dark },
-      { 'NovelCheck as home screen', 'Opens after every book and syncs', function() home(is) end, mark = is },
+      { 'NovelCheck as home screen', 'Opens after every book and syncs', function() athome(is) end, mark = is },
       { 'Get my Nightstand by itself', 'Downloads new books at each sync', flip('nightstand'), mark = C.v.nightstand },
       { 'Ask for stars', 'When you finish a book', flip('stars'), mark = C.v.stars },
       { 'Back up by itself', 'Once a day, after a sync', flip('backup'), mark = C.v.backup },
-      { 'Books go to', C.v.folder ~= '' and C.v.folder or 'Chosen at the first download', folders },
+      { 'Passages from a book', kept > 0 and A.count(kept, 'passage') .. ' waiting here' or 'Mark text, then tap To NovelCheck', passages },
+      { 'Books go to', C.v.folder ~= '' and C.v.folder or 'Chosen at the first download', function() A.go(require('folders').screen()) end },
       { 'Name of this reader', C.v.device, function()
         A.typed('Name of this reader', C.v.device, function(t) C.set('device', C.name(t)) end)
       end },
-      { 'Free up space', 'Delete finished books that came from NovelCheck', space },
+      { 'Free up space', 'Delete finished books from here', space },
       { 'Books I hid', 'Show them again', function() require('more').hidden() end },
-      { 'Restore from NovelCheck', 'Files that are missing here, and these settings', function()
+      { 'Restore from NovelCheck', 'Missing files and these settings', function()
         M.ask('Restore', 'Bring back the files from the backup of “' .. C.v.device .. '” that are missing on this reader, and the settings of this app? Files that are here stay as they are.', { { 'Restore', require('backup').restore }, { 'Not now' } })
       end },
       { 'Look for an update', 'This is version ' .. A.version, function()

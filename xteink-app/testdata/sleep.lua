@@ -8,7 +8,6 @@ local function sent() -- how often it has asked NovelCheck
 end
 
 -- the app was never opened: the sign-in inside the file is enough
-reader.twelve = true
 mark(1, 'The Quiet Harbor', 'The light had been out for years.')
 asleep('35-asleep')
 shows('The Quiet Harbor')
@@ -50,9 +49,14 @@ reader.later = 1900
 asleep()
 assert(sent() == 4 and #reader.inbox == 3)
 open()
-shows('NovelCheck has no “Field Notes”')
+shows('“Field Notes” is not in NovelCheck yet. What you sent from it waits here.')
 tap('Not now')
-shows('Sent to NovelCheck at')
+shows('Sent to NovelCheck, ')
+tap('More')
+find('Settings')
+shows('1 passage waiting here')
+tap('Passages from a book')
+shows('“Field Notes”: 1 passage')
 assert(#reader.inbox == 0 and file('storage/sync.json'):find('Rain, all day.', 1, true) and not file('storage/sync.json'):find('She counted', 1, true))
 mark(1, 'The Quiet Harbor', 'And then the bell.') -- a reader that counts from one again
 tap('More')

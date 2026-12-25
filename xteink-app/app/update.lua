@@ -7,6 +7,7 @@ local D = require('down')
 local J = require('job')
 local N = require('net')
 local M = require('menu')
+local R = require('reader')
 local X = {}
 local OWN = 'novelcheck.xtapp' -- an app's own files take small letters only
 
@@ -102,17 +103,9 @@ The new version is on this reader. The reader installs it itself:
 
 Your settings and downloads stay. NovelCheck deletes the file after that. Don't give it to anyone: it holds your sign-in.]]
 
--- leave opens a page of the reader's own, which closes this app; it answers only when it refuses
-local function leave(what, o)
-  A.at(nil)
-  local went, why = A.try(function() local _, no = A.ctx.system:open(what, o) return true, no end)
-  if why then A.log('the reader did not open ' .. what .. ': ' .. tostring(why)) end
-  return went and not why
-end
-
 local function steps(f)
   M.ask('Update NovelCheck', STEPS:format(f.folder, f.name), { { 'Open All Files', function()
-    if not leave('files') then A.say("Open All Files from the reader's own menu.") end
+    if not R.leave('files') then A.say("Open All Files from the reader's own menu.") end
   end }, { 'Later' } })
 end
 
@@ -123,7 +116,7 @@ function X.get()
     if f.direct then
       f.direct = false -- once: if it wasn't the installer that came up, the next tap shows the steps
       S.save()
-      if leave('file', { name = OWN }) then return end
+      if R.leave('file', { name = OWN }) then return end
     end
     return steps(f)
   end

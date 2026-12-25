@@ -103,9 +103,9 @@ local function more(s)
       end)
     end
     if not i.rating_only and not i.blocked then
-      add("Don't show this book", 'Hides it from your lists; Settings brings it back', function()
+      add("Don't show this book", 'Settings brings it back', function()
         A.back()
-        M.ask("Don't show this book?", 'It goes away from your lists in NovelCheck and on this reader. Books I hid, under More and Settings, brings it back.', { { 'Hide it', function()
+        M.ask('Hide this book?', 'It goes away from your lists in NovelCheck and on this reader. Books I hid, under More and Settings, brings it back.', { { 'Hide it', function()
           post('left', { book_id = b.id, choice = 'hide' }, function()
             A.back()
             A.say('Hidden.')

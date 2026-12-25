@@ -87,9 +87,7 @@ function on_input(ctx, ev)
   A.ctx = ctx
   if ev.type == 'key' then
     if ev.key == 'back' then
-      if #A.stack < 2 and not A.broken then -- leave, unless this is the home screen: there is nothing behind it
-        return A.try(function() return A.ctx.system:is_home() end) == true
-      end
+      if #A.stack < 2 and not A.broken then return false end -- leave; from the home screen this opens the reader's own menu
       if pressed(ev) then A.guard(A.back) end
       return true
     end

@@ -30,7 +30,7 @@ import { starsHTML, bindStars } from "./stars.js";
 import { finishedHTML, bindFinished } from "./finished.js";
 import { renderAudioSection } from "./bookaudio.js";
 import { hcTagsHTML, renderHCMore } from "./hcextras.js";
-import { renderHighlights } from "./highlights.js";
+import { renderBookHighlights } from "./bookhighlights.js";
 
 // Lists that aren't the family's libraries: books only looked up (Check a
 // book) or on a Discover list.
@@ -280,7 +280,7 @@ export async function openBook(id, state, onChange) {
     bindBookCollections(dlg, b.id, manager, data.collections || []);
   }
   libbyAnswer = renderBookLibby($("#libby-section", dlg), b.id);
-  if (!friend) renderHighlights($("#hl-section", dlg), b);
+  if (!friend) renderBookHighlights($("#hl-section", dlg), b);
   if (!friend) renderHCMore($("#hc-more", dlg), b, { hasAudio: data.has_audio, open: (other) => (dlg.close(), openBook(other, state, onChange)) });
   bindStars(dlg, b.id);
   bindFinished(dlg, b.id);

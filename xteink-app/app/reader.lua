@@ -101,6 +101,14 @@ end
 local function here(b) return b.here end
 function R.find(title, author, any) return lookup(title, author, not any and here or nil) end
 
+-- leave opens a page of the reader's own, which closes this app; it answers only when it refuses
+function R.leave(what, o)
+  A.at(nil)
+  local went, why = A.try(function() local _, no = A.ctx.system:open(what, o) return true, no end)
+  if why then A.log('the reader did not open ' .. what .. ': ' .. tostring(why)) end
+  return went and not why
+end
+
 -- open opens a book; false when the reader doesn't list it (yet), or can't open it any more
 function R.open(title, author)
   R.load()

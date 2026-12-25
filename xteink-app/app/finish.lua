@@ -63,11 +63,12 @@ function F.open(b)
     if not s.sent then U.button(24, 522, 432, 52, 'Finished, no stars', function() done(0) end) end
     local x = s.next
     if x then
-      U.box(16, 590, 448, 106, 2)
-      U.text(32, 602, 'Next in the series', 'small')
-      U.text(32, 630, U.fit(x.title, 'medium', 316, true), 'medium', true)
-      U.text(32, 662, x.level and 'Spice level ' .. x.level .. ': ' .. L.SPICE[x.level] or 'Not rated yet', 'small')
-      U.hit(16, 590, 340, 106, function() require('book').open(x) end)
+      local two = U.width(x.title, 'medium', true) > 316 -- a long title takes two lines
+      U.box(16, 586, 448, 110, 2)
+      U.text(32, two and 594 or 600, 'Next in the series', 'small')
+      U.para(32, two and 616 or 628, 316, x.title, 'medium', 2, true)
+      U.text(32, two and 671 or 662, x.level and 'Spice level ' .. x.level .. ': ' .. L.SPICE[x.level] or 'Not rated yet', 'small')
+      U.hit(16, 586, 340, 110, function() require('book').open(x) end)
       if x.url and D.opens(x.format) and not D.have(x) then U.button(364, 616, 84, 54, D.waits(x) and '…' or 'Get', function() D.get(x) end, true) end
     end
     U.strip()
