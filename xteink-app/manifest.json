@@ -1,0 +1,12 @@
+{
+  "app_id": "novelcheck",
+  "display_name": "NovelCheck",
+  "version": "",
+  "author": "NovelCheck",
+  "description": "Your Nightstand, spice levels, downloads, reading time and backups, in step with your own NovelCheck server.",
+  "entry": "index.lua",
+  "api": "2.34",
+  "permissions": ["net", "reader", "folders"],
+  "home": true,
+  "requires": ["pointer"]
+}

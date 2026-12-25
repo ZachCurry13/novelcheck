@@ -8,6 +8,7 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/auth"
 	"github.com/zachcurry13/novelcheck/internal/store"
 	kindleapp "github.com/zachcurry13/novelcheck/kindle-app"
+	xteinkapp "github.com/zachcurry13/novelcheck/xteink-app"
 )
 
 // handleKindleLibrary: GET /api/me/kindle-library?kindle=<name>: what one Kindle holds, with each book's rating (the
@@ -55,5 +56,5 @@ func (s *Server) handleKindles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"devices": s.Store.Devices(u.ID), "links": s.Store.DeviceLinks(u.ID), "app_latest": kindleapp.Version})
+	writeJSON(w, http.StatusOK, map[string]any{"devices": s.Store.Devices(u.ID), "links": s.Store.DeviceLinks(u.ID), "app_latest": kindleapp.Version, "xteink_latest": xteinkapp.Version})
 }

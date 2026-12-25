@@ -69,7 +69,7 @@ func (s *Server) smartJob() jobLine {
 	return j
 }
 
-// kindleJobs: one line per Kindle that has been backing up, waiting when its last backup is over 36 hours old.
+// kindleJobs: one line per e-reader that has been backing up, waiting when its last backup is over 36 hours old.
 func (s *Server) kindleJobs() []jobLine {
 	var out []jobLine
 	seen := map[string]bool{}
@@ -81,9 +81,9 @@ func (s *Server) kindleJobs() []jobLine {
 		}
 		seen[key] = true
 		age := time.Since(time.Unix(last, 0))
-		j := jobLine{ID: "kindle-" + key, Name: "Kindle backup: " + d.Device + " (" + d.User + ")", State: "idle", Detail: "Last backup " + ago(age) + " ago"}
+		j := jobLine{ID: "kindle-" + key, Name: "E-reader backup: " + d.Device + " (" + d.User + ")", State: "idle", Detail: "Last backup " + ago(age) + " ago"}
 		if age > 36*time.Hour {
-			j.State, j.Detail = "waiting", j.Detail+"; it backs up when the Kindle is online and the app or KOReader is open"
+			j.State, j.Detail = "waiting", j.Detail+"; it backs up when it is online and NovelCheck or KOReader is open on it"
 		}
 		out = append(out, j)
 	}

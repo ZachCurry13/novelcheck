@@ -1042,7 +1042,7 @@ CREATE TABLE IF NOT EXISTS book_identity (
 -- the id the browser gave the session.
 CREATE TABLE IF NOT EXISTS reading_sessions (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    source     TEXT NOT NULL,                -- 'koreader' or 'app'
+    source     TEXT NOT NULL,                -- 'koreader', 'app' or 'xteink'
     sid        TEXT NOT NULL,                -- the session's own key within its source
     book_id    INTEGER REFERENCES books(id) ON DELETE SET NULL,
     title      TEXT NOT NULL DEFAULT '',
@@ -1232,4 +1232,28 @@ CREATE TABLE IF NOT EXISTS api_keys (
     agent INTEGER NOT NULL DEFAULT 0, -- 1: an agent key (a parent's only): an AI app may also check, rate and deep scan books
     expires_at INTEGER NOT NULL DEFAULT 0, -- unix seconds; 0 = never
     connector INTEGER NOT NULL DEFAULT 0 -- the version of the connector's tool list the AI app has; 0 = not used yet
+);
+
+-- Highlights and bookmarks an e-reader keeps in step through its own sync (an Xteink's "CrossPoint extras"), as it sent
+-- them, so another reader gets them back unchanged. Highlights also go to book_highlights, for people to read.
+CREATE TABLE IF NOT EXISTS reader_items (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,              -- 'clippings' or 'bookmarks'
+    document   TEXT NOT NULL,              -- the book file's fingerprint, as in kosync_progress
+    id         TEXT NOT NULL,              -- the reader's own id for it
+    revision   INTEGER NOT NULL,           -- goes up with every change; a reader asks for what came after the last it saw
+    deleted    INTEGER NOT NULL DEFAULT 0, -- kept, so a reader that syncs later deletes it too
+    body       TEXT NOT NULL DEFAULT '{}',
+    updated_at INTEGER NOT NULL,           -- Unix seconds
+    PRIMARY KEY (user_id, kind, document, id)
+);
+CREATE INDEX IF NOT EXISTS idx_reader_items ON reader_items(user_id, kind, document, revision);
+-- How long a book was read on one day, from an e-reader that counts by the day (an Xteink). A day sent again keeps the
+-- larger value. The reading log shows what its timed sittings leave over (reading_sessions, source 'xteink').
+CREATE TABLE IF NOT EXISTS reader_days (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book    TEXT NOT NULL,                 -- 'b<book id>', or 't<title>' for a book NovelCheck doesn't know
+    day     TEXT NOT NULL,                 -- YYYY-MM-DD, the reader's own day
+    seconds INTEGER NOT NULL,
+    PRIMARY KEY (user_id, book, day)
 );

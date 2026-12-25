@@ -70,10 +70,15 @@ func Estimate(marks []store.ReadingMark, measured []store.ReadingSession, from, 
 	return out
 }
 
-// covered: a measured sitting of the same book was going on around the time this place was synced.
+// covered: a measured sitting of the same book was going on around the time this place was synced. A day's total with no
+// clock time (an Xteink's, stored at noon) covers its whole day.
 func covered(measured []store.ReadingSession, m store.ReadingMark) bool {
 	for _, s := range measured {
-		if s.BookID != nil && *s.BookID == m.BookID && m.At >= s.StartedAt-nearSit && m.At <= s.EndedAt+nearSit {
+		lo, hi := s.StartedAt-nearSit, s.EndedAt+nearSit
+		if s.WholeDay {
+			lo, hi = s.StartedAt-12*3600, s.StartedAt+12*3600
+		}
+		if s.BookID != nil && *s.BookID == m.BookID && m.At >= lo && m.At <= hi {
 			return true
 		}
 	}

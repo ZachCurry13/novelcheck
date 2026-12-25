@@ -1,10 +1,12 @@
 package api
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/zachcurry13/novelcheck/internal/db"
 	"github.com/zachcurry13/novelcheck/internal/store"
+	xteinkapp "github.com/zachcurry13/novelcheck/xteink-app"
 )
 
 func TestVersionsBehind(t *testing.T) {
@@ -42,5 +44,13 @@ func TestNudgeOncePerVersion(t *testing.T) {
 	_ = st.SetSetting(nudgeKey(id, "Her Kindle", "app"), "")
 	if n := s.nudgeOnce(); n != 0 {
 		t.Fatalf("not nagged when silent: %d", n)
+	}
+	st.SaveDeviceInfo(id, "Her Xteink", "xteink 0.9.0")
+	st.SaveDeviceInfo(id, "Her new Xteink", "xteink "+xteinkapp.Version)
+	if n := s.nudgeOnce(); n != 1 {
+		t.Fatalf("the older of two Xteinks: %d", n)
+	}
+	if _, body := nudgeText("xteink", "2.0.0"); !strings.Contains(body, "then tap the button to install it") {
+		t.Fatalf("the way to update: %s", body)
 	}
 }

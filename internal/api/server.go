@@ -72,6 +72,7 @@ type Server struct {
 	rcache      respCache       // short-lived copies of the heavy list pages (respcache.go)
 	later       laterSync       // Calibre re-reads after a save, in the background (synclater.go)
 	covers      coverJob        // the cover finder (coverfinder.go)
+	syncSeen    syncTrace       // what the e-readers' own sync asked for (synctrace.go)
 	agentAsked  sync.Map        // book id -> an AI app was given the rules to rate it (agentrate.go)
 	trash       trashCache      // Calibre's recycle bin, read in the background (caltrash_cache.go)
 	titleMu     sync.Mutex      // one title save at a time
@@ -113,6 +114,10 @@ func (s *Server) Router() http.Handler {
 	r.Get("/opds/{token}/book/{id}/{name}", s.handleOPDSBook)
 	// KOReader progress sync: signed in with the NovelCheck name and a sync code.
 	r.Route("/kosync", s.kosyncRoutes)
+	r.Group(func(r chi.Router) { // the same sync for a reader that takes only a plain address (an Xteink)
+		r.Use(noStore, s.kosyncWrites)
+		s.readerSyncRoutes(r)
+	})
 	// KOReader's reading statistics (Cloud sync): a private WebDAV folder, same sign-in.
 	r.Handle("/dav", http.HandlerFunc(s.handleDAV))
 	r.Handle("/dav/*", http.HandlerFunc(s.handleDAV))
@@ -191,6 +196,7 @@ func (s *Server) Router() http.Handler {
 				r.Post("/admin/users/{id}/kosync", s.handleUserKosync)
 				r.Get("/admin/users/{id}/koplugin.zip", s.handleUserPluginZip)
 				r.Get("/admin/users/{id}/kindle-app.zip", s.handleUserKindleAppZip)
+				r.Get("/admin/users/{id}/xteink-app.xtapp", s.handleUserXteinkApp)
 				r.Get("/admin/kids-sharing", s.handleKidsSharing)
 				r.Put("/admin/users/{id}/sharing", s.handleKidSharing)
 				r.Get("/admin/users/{id}/reading", s.handleUserReading)

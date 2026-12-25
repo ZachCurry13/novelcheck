@@ -1,7 +1,7 @@
 // Reading log: one day at a time, like a trip log. Each sitting with a book: when, how long, the pages, how far it
-// moved, the device. "Measured" sittings come from KOReader's page turns or NovelCheck's reader; "Estimated" ones
-// from a reader that only syncs its place (an Xteink, the Kindle app): their time is guessed from your pace in that
-// book, and left out when there is no pace yet. The day is this device's own day.
+// moved, the device. "Measured" sittings come from KOReader's page turns or NovelCheck's reader; an Xteink measures too, but
+// gives a book's time for the whole day (whole_day). "Estimated" ones come from a reader that only syncs its place (the Kindle
+// app): their time is guessed from your pace in that book, and left out when there is no pace yet. The day is this device's own.
 import { get } from "./api.js";
 import { statsTabsHTML } from "./statstabs.js";
 import { esc } from "./ui.js";
@@ -22,9 +22,10 @@ function summaryHTML(list) {
   const books = new Set(list.map((s) => s.book_id || s.title)).size;
   const measured = list.filter((s) => !s.estimated && s.pages > 0);
   const per = measured.length ? Math.round(measured.reduce((n, s) => n + s.seconds, 0) / measured.reduce((n, s) => n + s.pages, 0)) : 0;
-  const first = list[0].started_at, last = list[list.length - 1].ended_at;
-  return `<p>You read <b>${secs ? mins(secs) : "for an unknown time"}</b> over ${list.length} ${list.length === 1 ? "sitting" : "sittings"}${pages ? `, ${list.some((s) => s.estimated && s.pages) ? "about " : ""}<b>${pages} pages</b>` : ""} in ${books} ${books === 1 ? "book" : "books"}.</p>
-    <p class="text-xs text-slate-400">From ${clock(first)} to ${clock(last)}${guessed ? ` · ${mins(guessed)} of it estimated` : ""}${per ? ` · ${per} s a page when measured` : ""}</p>
+  const timed = list.filter((s) => !s.whole_day);
+  const when = [timed.length ? `From ${clock(timed[0].started_at)} to ${clock(timed[timed.length - 1].ended_at)}` : "", guessed ? `${mins(guessed)} of it estimated` : "", per ? `${per} s a page when measured` : ""];
+  return `<p>You read <b>${secs ? mins(secs) : "for an unknown time"}</b>${timed.length ? ` over ${timed.length} ${timed.length === 1 ? "sitting" : "sittings"}` : ""}${pages ? `, ${list.some((s) => s.estimated && s.pages) ? "about " : ""}<b>${pages} pages</b>` : ""} in ${books} ${books === 1 ? "book" : "books"}.</p>
+    <p class="text-xs text-slate-400">${when.filter(Boolean).join(" · ")}</p>
     <div class="mt-2 grid grid-cols-3 gap-2 text-center">
       <div><b class="text-2xl tabular-nums">${secs ? mins(secs) : "?"}</b><span class="block text-xs text-slate-400">Reading</span></div>
       <div><b class="text-2xl tabular-nums">${pages || "?"}</b><span class="block text-xs text-slate-400">Pages</span></div>
@@ -42,11 +43,11 @@ function sessionHTML(s) {
   return `<li class="${card}"><${s.book_id ? `a href="#/library?book=${s.book_id}"` : "div"} class="flex gap-3">
     <span class="shrink-0">${cover}</span>
     <span class="min-w-0 flex-1">
-      <span class="flex items-baseline justify-between gap-2"><b class="text-lg">${esc(len)}</b><span class="text-sm text-slate-400">${clock(s.started_at)}</span></span>
+      <span class="flex items-baseline justify-between gap-2"><b class="text-lg">${esc(len)}</b><span class="text-sm text-slate-400">${s.whole_day ? "in all that day" : clock(s.started_at)}</span></span>
       <span class="block truncate font-semibold">${esc(s.title || "A book")}</span>
       <span class="block truncate text-sm text-slate-400">${esc(s.authors || "")}${pages}${s.source === "audio" ? " · 🎧 listened" : ""}</span>
-      <span class="mt-2 block h-2 overflow-hidden rounded-full bg-slate-800"><span class="block h-2 bg-indigo-400" data-left="${(s.from_pct * 100).toFixed(1)}" data-pct="${Math.max(moved * 100, 0.8).toFixed(1)}"></span></span>
-      <span class="mt-1 flex justify-between text-xs text-slate-400"><span>${pct(s.from_pct)} → ${pct(s.to_pct)}</span><span>${pace}</span></span>
+      ${s.whole_day ? "" : `<span class="mt-2 block h-2 overflow-hidden rounded-full bg-slate-800"><span class="block h-2 bg-indigo-400" data-left="${(s.from_pct * 100).toFixed(1)}" data-pct="${Math.max(moved * 100, 0.8).toFixed(1)}"></span></span>
+      <span class="mt-1 flex justify-between text-xs text-slate-400"><span>${pct(s.from_pct)} → ${pct(s.to_pct)}</span><span>${pace}</span></span>`}
       <span class="mt-2 flex flex-wrap gap-2 text-xs"><span class="chip-none">${esc(s.device || "")}</span>${s.estimated ? `<span class="chip-none text-sky-300">Estimated</span>` : `<span class="chip-none text-emerald-300">Measured</span>`}</span>
     </span></${s.book_id ? "a" : "div"}></li>`;
 }
@@ -65,7 +66,7 @@ export async function renderReadingLog(view) {
     </div>
     <div id="rl-summary" class="card mb-3 p-3"><p class="text-slate-400">Loading…</p></div>
     <ul id="rl-list" class="space-y-2"></ul>
-    <p class="mt-3 text-xs text-slate-400">Measured: the minutes and pages came from KOReader or NovelCheck's reader. Estimated: the reader only sent where you were (an Xteink, the Kindle app), so the time is worked out from your pace in that book. Estimated time is never sent to Hardcover.</p>`;
+    <p class="mt-3 text-xs text-slate-400">Measured: the time came from KOReader, NovelCheck's reader or an Xteink's own statistics. Estimated: the reader only sent where you were (the Kindle app, or an Xteink without the NovelCheck app), so the time is worked out from your pace in that book. Estimated time is never sent to Hardcover.</p>`;
   const from = Math.floor(day / 1000), to = Math.floor(next / 1000);
   const data = await get(`/api/me/reading-log?from=${from}&to=${to}`).catch(() => null);
   if (!view.isConnected) return;

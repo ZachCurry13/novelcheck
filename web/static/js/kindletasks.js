@@ -1,7 +1,7 @@
 // Admin → Library → "Kindle tasks": ask a Kindle (in NovelCheck, from anywhere) to do something at its next sync:
 // back up, tidy its books, delete crash logs, delete books NovelCheck holds a copy of, move books into a folder, or
 // download library books. The plugin (js-free, plugin 1.59) asks for the waiting tasks, does them and reports back
-// (api/kindletasks_handlers.go). Only these tasks exist.
+// (api/kindletasks_handlers.go). Only these tasks exist, and the Kindle app and the Xteink app know a few of them.
 import { get, post, del } from "./api.js";
 import { esc, attempt } from "./ui.js";
 
@@ -12,6 +12,8 @@ const KIND = { backup: "Back up", tidy: "Tidy the books", crashlogs: "Delete cra
 const SWITCH = { auto_report: "Report books", auto_download: "Download Nightstand", auto_stats: "Reading stats",
   auto_highlights: "Highlights", auto_finish: "Ask for stars at the end", auto_backup: "Daily backup (on the charger)",
   auto_crashlogs: "Delete crash logs" };
+const BUTTONS = { plugin: ["backup", "tidy", "crashlogs", "report", "highlights", "stats", "download_nightstand", "tidy_names", "selftest", "update_plugin", "stop", "resume_auto"],
+  app: ["backup", "crashlogs", "download_nightstand", "selftest"], xteink: ["backup", "report", "download_nightstand", "selftest"] };
 const mb = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
 // user: whose Kindles ("" = your own; a parent can pick a kid's or, as the main admin, anyone's, from people).
@@ -24,18 +26,18 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
     ${people.map((p) => `<option value="${p.id}" ${String(p.id) === String(user) ? "selected" : ""}>${esc(p.username)}</option>`).join("")}</select></label>` : "";
   const bindUser = () => { const s = host.querySelector("#kt-user"); if (s) s.onchange = () => renderKindleTasks(host, "", s.value, people); };
   if (!r) { host.innerHTML = `${pick}<p>Couldn't load that just now.</p>`; bindUser(); return; }
-  if (!r.devices.length) { host.innerHTML = `${pick}<p>No Kindle yet. On the Kindle, run NovelCheck > Sync now (or Sync now in the Kindle app).</p>`; bindUser(); return; }
+  if (!r.devices.length) { host.innerHTML = `${pick}<p>No e-reader yet. On it, run NovelCheck > Sync now (or Sync now in the Kindle or Xteink app).</p>`; bindUser(); return; }
   const dev = r.device;
   const task = (t) => `<li class="flex items-center justify-between gap-2 py-1"><span class="min-w-0"><b>${esc(KIND[t.kind] || t.kind)}</b> <span class="text-slate-400">${esc(t.device || "any Kindle")}</span>
     ${t.note ? `<span class="block text-xs text-slate-400">${esc(t.note)}</span>` : ""}</span>
     ${t.status === "waiting" ? `<button type="button" data-kt-cancel="${t.id}" class="btn-ghost shrink-0 py-0.5 text-xs">Take back</button>` : `<span class="shrink-0 text-xs ${t.status === "done" ? "text-emerald-400" : "text-slate-400"}">${esc(t.status)}</span>`}</li>`;
-  const plugin = !r.app; // the KOReader plugin's Kindle (the Kindle app can't tidy or delete files)
+  const plugin = r.kind === "plugin"; // the KOReader plugin's Kindle (the Kindle app can't tidy or delete files)
+  const xteink = r.kind === "xteink"; // its app reports, downloads and backs up, and nothing on it is changed from here
   host.innerHTML = `${pick}${plugin ? `<p class="mb-2"><button type="button" data-kt-clean class="btn-primary">Clean up this Kindle</button>
-      <span class="block text-xs text-slate-400">Moves its books into KOReader's library folder (Books/NovelCheck) and deletes the extra copies of the same book, keeping the one read furthest${(r.duplicates || []).length ? ` (${r.duplicates.length} book${r.duplicates.length === 1 ? "" : "s"} with extra copies)` : ""}.</span></p>` : ""}<p class="mb-2">The Kindle does these at its next sync. Only backed-up books can be deleted; Amazon store books can be removed, since they stay in the Amazon cloud.</p>
-    <label class="mb-2 block text-xs text-slate-400">Kindle <select id="kt-dev" class="input mt-1">${r.devices.map((d) => `<option ${d.name === dev ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label>
-    <p class="mb-2 flex flex-wrap gap-2">${(r.app ? ["backup", "crashlogs", "download_nightstand", "selftest"] : ["backup", "tidy", "crashlogs", "report", "highlights", "stats", "download_nightstand", "tidy_names", "selftest", "update_plugin", "stop", "resume_auto"])
-      .map((k) => `<button type="button" data-kt="${k}" class="btn-secondary py-1 text-sm">${esc(k === "tidy" ? "Tidy its books into Books/NovelCheck" : KIND[k])}</button>`).join("")}</p>
-    <details class="mb-3"><summary class="cursor-pointer text-sm text-slate-300">Its automatic switches</summary>
+      <span class="block text-xs text-slate-400">Moves its books into KOReader's library folder (Books/NovelCheck) and deletes the extra copies of the same book, keeping the one read furthest${(r.duplicates || []).length ? ` (${r.duplicates.length} book${r.duplicates.length === 1 ? "" : "s"} with extra copies)` : ""}.</span></p>` : ""}<p class="mb-2">${xteink ? "It does these the next time NovelCheck is open on it." : "The Kindle does these at its next sync. Only backed-up books can be deleted; Amazon store books can be removed, since they stay in the Amazon cloud."}</p>
+    <label class="mb-2 block text-xs text-slate-400">E-reader <select id="kt-dev" class="input mt-1">${r.devices.map((d) => `<option ${d.name === dev ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label>
+    <p class="mb-2 flex flex-wrap gap-2">${BUTTONS[r.kind].map((k) => `<button type="button" data-kt="${k}" class="btn-secondary py-1 text-sm">${esc(k === "tidy" ? "Tidy its books into Books/NovelCheck" : KIND[k])}</button>`).join("")}</p>
+    ${xteink ? "" : `<details class="mb-3"><summary class="cursor-pointer text-sm text-slate-300">Its automatic switches</summary>
       <ul class="mt-1 divide-y divide-slate-800 text-sm">${Object.entries(SWITCH).map(([k, l]) => `<li class="flex items-center justify-between gap-2 py-1"><span class="min-w-0">${esc(l)}</span>
         <span class="flex shrink-0 gap-1"><button type="button" data-kt-sw="${k}" data-on="1" class="btn-ghost py-0.5 text-xs">Turn on</button><button type="button" data-kt-sw="${k}" data-on="0" class="btn-ghost py-0.5 text-xs">Turn off</button></span></li>`).join("")}</ul>
       <p class="mt-1 text-xs text-slate-500">Changes apply at the next sync. A plugin update needs a KOReader restart.</p></details>
@@ -49,15 +51,15 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
       <span class="min-w-0 flex-1"><span class="block break-words">${esc(f.title || f.filename)}${f.author ? ` <span class="text-slate-400">· ${esc(f.author)}</span>` : ""}</span>
       <span class="block break-words text-xs text-slate-500">${esc(f.filename)} · ${mb(f.size)}</span></span>
       <span class="shrink-0 text-xs ${f.backed_up || f.store ? "text-emerald-400" : "text-amber-400"}">${f.store ? "Amazon store" : f.backed_up ? "backed up ✓" : "not backed up"}</span></li>`).join("") || `<li class="py-2 text-slate-500">No books reported yet.</li>`}</ul>
-    <p class="mt-2 flex flex-wrap items-center gap-2">${r.app ? `<button type="button" data-kt="remove_store" class="btn-secondary py-1 text-sm">Remove the ticked store books (they stay in the Amazon cloud)</button>` : ""}<button type="button" data-kt="delete_books" class="btn-secondary py-1 text-sm">Delete the ticked books from the Kindle</button>
-      <input id="kt-folder" class="input w-44" placeholder="folder under Books" maxlength="60"><button type="button" data-kt="move_books" class="btn-secondary py-1 text-sm">Move the ticked books there</button></p>
-    <h4 class="label mt-4">Send library books to this Kindle</h4>
+    <p class="mt-2 flex flex-wrap items-center gap-2">${r.kind === "app" ? `<button type="button" data-kt="remove_store" class="btn-secondary py-1 text-sm">Remove the ticked store books (they stay in the Amazon cloud)</button>` : ""}<button type="button" data-kt="delete_books" class="btn-secondary py-1 text-sm">Delete the ticked books from the Kindle</button>
+      <input id="kt-folder" class="input w-44" placeholder="folder under Books" maxlength="60"><button type="button" data-kt="move_books" class="btn-secondary py-1 text-sm">Move the ticked books there</button></p>`}
+    <h4 class="label mt-4">Send library books to this ${xteink ? "reader" : "Kindle"}</h4>
     <p class="flex gap-2"><input id="kt-q" class="input flex-1" placeholder="Search title or author"><button type="button" id="kt-search" class="btn-secondary py-1 text-sm">Search</button></p>
     <ul id="kt-hits" class="mt-1 divide-y divide-slate-800 text-sm"></ul>
     <h4 class="label mt-4">Tasks</h4>
     <ul class="divide-y divide-slate-800 text-sm">${r.tasks.map(task).join("") || `<li class="py-1 text-slate-500">None yet.</li>`}</ul>`;
   const again = () => renderKindleTasks(host, host.querySelector("#kt-dev")?.value || dev, user, people);
-  const make = async (kind, extra = {}, msg = "Queued: it happens at the Kindle's next sync") => {
+  const make = async (kind, extra = {}, msg = `Queued: it happens at the ${xteink ? "reader" : "Kindle"}'s next sync`) => {
     const res = await attempt(() => post(`/api/me/kindle-tasks?${qs("")}`, { device: host.querySelector("#kt-dev").value, kind, ...extra }), msg);
     if (res) again();
   };

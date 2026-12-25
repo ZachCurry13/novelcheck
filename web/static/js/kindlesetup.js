@@ -1,5 +1,5 @@
 // Kindle → Setup (2.1.88; it was Settings → My Kindle & KOReader, plus the delivery card from Settings → General):
-// how books reach your e-reader, the KOReader plugin, reading sync and the manual KOReader steps. A friend's account
+// how books reach your e-reader, the KOReader plugin, the Xteink app, reading sync and the manual KOReader steps. A friend's account
 // has no Kindle page, so Settings → General still shows the delivery card for a friend (deliveryHTML, bindDelivery).
 import { put } from "./api.js";
 import { $, esc, attempt } from "./ui.js";
@@ -8,6 +8,7 @@ import { on, deliveryOptions } from "./modules.js";
 import { amazonStepsHTML, openKOReaderSetup } from "./delivery.js";
 import { renderSyncStatus } from "./syncstatus.js";
 import { renderPluginCard } from "./pluginmanage.js";
+import { renderXteinkCard } from "./xteinksetup.js";
 import { tabStrip } from "./tabs.js";
 
 export const kindleTabsHTML = (active) => tabStrip({ id: "kindle-tabs", label: "Kindle", active, tabs: [["books", "Books", "#/kindle", false], ["setup", "Setup", "#/kindle?tab=setup", false]] });
@@ -43,6 +44,7 @@ export function renderKindleSetup(view, state) {
     <div class="grid gap-4 lg:grid-cols-2">
       ${deliveryHTML(u)}
       <div id="plugin-card" class="card space-y-2${off}"></div>
+      <div id="xteink-card" class="card space-y-2${off}"></div>
       <div id="sync-card" class="card space-y-2${off}"></div>
       <div class="card space-y-2${off}"><details><summary class="cursor-pointer text-lg font-semibold">Without the plugin: manual KOReader setup</summary>
         <p class="mt-1 text-sm text-slate-400">The catalog address, QR code and reading-sync steps, for a phone or an e-reader without the plugin. With the plugin, <b>NovelCheck → Settings → Set up</b> does all of it.</p>
@@ -53,5 +55,6 @@ export function renderKindleSetup(view, state) {
   if (on(u, "koreader")) {
     renderSyncStatus($("#sync-card", view));
     renderPluginCard($("#plugin-card", view));
+    renderXteinkCard($("#xteink-card", view));
   }
 }

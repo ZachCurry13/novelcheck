@@ -32,16 +32,7 @@ func (s *Server) handleBugLink(w http.ResponseWriter, r *http.Request) {
 	s.Store.NoteBugLinkSeen()
 	var b strings.Builder
 	b.WriteString(s.diagnosticsText())
-	logs, _ := s.Store.RecentLogs(bugLinkLogs)
-	fmt.Fprintf(&b, "\n\n== Reports sent from devices and browsers (newest first, %d) ==\n", len(logs))
-	for _, l := range logs {
-		entry := fmt.Sprintf("\n--- #%d · %s · %s · version %s · %s UTC ---\n%s\n", l.ID, l.Device, l.Username, l.Version, l.CreatedAt, l.Body)
-		if b.Len()+len(entry) > bugLinkMax {
-			b.WriteString("\n(more reports are in Settings → Developer)\n")
-			break
-		}
-		b.WriteString(entry)
-	}
+	s.writeDeviceLogs(&b)
 	problems, _ := s.Store.ProblemReports()
 	fmt.Fprintf(&b, "\n== Problems and ideas reported by the family (open, newest first, %d) ==\n", len(problems))
 	for _, p := range problems {

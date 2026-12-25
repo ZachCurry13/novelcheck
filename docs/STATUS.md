@@ -1,5 +1,7 @@
 # Status
 
+- **2026-12-25:** 2.1.106: an app for Xteink readers (spec 355). No dependency changed. The package installs on a real X4 Pro; what the app does there is only tested on a stand-in. Not built yet: its reading time under Reading stats, in summaries and on the family page. Next: read what the reader reports about itself after the update; the heavy-scenes work of 2026-12-24 (built as 2.1.105, spec 354) waits on its own branch for the owner's OK.
+
 - **2026-12-24 (later):** 2.1.104 released: the smart library and Deep Scans split a text a local AI can't handle instead of giving up on it (spec 353). No dependency changed. Found and not fixed: "Ask about this book" with a local AI, and a heads-up list that marks too much (both in `HANDOFF.md`). Checked on the owner's server after the update: the smart library no longer stands still, and the parts left out before are read. Next: the heads-up list or "Ask about this book", as the owner decides.
 
 - **2026-12-24:** scan for 2.1.103: `golang.org/x/net` updated to 0.64.0 (GO-2026-7051 and GO-2026-7052), which took `golang.org/x/crypto` to 0.60.0; build, vet and tests pass. Five findings are left, all in the standard library of Go 1.26.11 and fixed in 1.26.12: the container build takes the newest 1.26. Checked in the release run's log: it did, 2.1.103 was built with 1.26.12.

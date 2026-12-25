@@ -1,0 +1,119 @@
+-- The end of a book: how long it took, stars, and the next one in its series.
+local A = require('app')
+local U = require('ui')
+local C = require('conf')
+local N = require('net')
+local D = require('down')
+local R = require('reader')
+local P = require('pics')
+local L = require('lists')
+local F = {}
+
+-- time is "6 h 12 min over 9 days"
+local function time(b)
+  if (b.sec or 0) < 60 then return nil end
+  local h, m, days = b.sec // 3600, b.sec % 3600 // 60, 0
+  for _, d in ipairs(R.days(A.date(A.day() - 364), A.today())) do if R.same(d.title, b.title) then days = days + 1 end end
+  return (h > 0 and h .. ' h ' or '') .. m .. ' min' .. (days > 0 and ' over ' .. A.count(days, 'day') or '')
+end
+
+-- open asks about a book; b is {id (NovelCheck's), title, author}
+function F.open(b)
+  local r = R.find(b.title, b.author, true) or {}
+  local s = { title = 'Finished', b = b }
+  local took = time({ sec = math.floor(r.sec or 0), title = b.title })
+  if r.id then P.reader(r.id) elseif b.id then P.book(b.id) end
+
+  local function done(stars)
+    if s.sent then return end
+    s.stars, s.sent = stars, true
+    local got
+    for id, g in pairs(D.got) do if id == tostring(b.id) or R.same(g.title, b.title) then got = g end end
+    local body = { md5 = got and got.md5 or '', filename = got and got.name or b.title .. '.epub', title = b.title, author = b.author or '', device = C.v.device, stars = stars, day = A.today() }
+    N.post('/kosync/plugin/finish', body, function(d, err, status)
+      if d then
+        s.next = d.next
+        A.say(stars > 0 and 'Saved: ' .. A.count(stars, 'star') .. '.' or 'Marked as finished.')
+      elseif status == 0 then
+        local S = require('sync')
+        S.v.unsent[#S.v.unsent + 1] = body
+        S.save()
+        A.say('No connection: this is sent at the next sync.')
+      else
+        s.sent = false
+        A.say(err)
+      end
+    end, true)
+  end
+
+  function s:draw()
+    U.header('NovelCheck', #A.stack > 1)
+    U.cover(P.get('r' .. tostring(r.id)) or P.get('b' .. tostring(b.id)), 170, 76, 140, 210, b.title)
+    local lines = U.wrap('Finished “' .. b.title .. '”', 'large', 440, 2, true)
+    if #lines == 2 then lines = U.wrap('Finished “' .. b.title .. '”', 'medium', 440, 2, true) end
+    for i, l in ipairs(lines) do U.center(20, 302 + (i - 1) * 27, 440, l, #lines == 2 and 'medium' or 'large', true) end
+    if took then U.center(20, 360, 440, took, 'small') end
+    U.center(20, 398, 440, s.sent and s.stars == 0 and 'Marked as finished' or s.sent and 'Your stars' or 'How many stars?', 'medium')
+    for n = 1, 5 do
+      local x = 24 + (n - 1) * 88
+      U.box(x, 434, 80, 72, 2)
+      U.star(x + 40, 470, 25, n <= (s.stars or 0))
+      if not s.sent then U.hit(x, 434, 80, 72, function() done(n) end) end
+    end
+    if not s.sent then U.button(24, 522, 432, 52, 'Finished, no stars', function() done(0) end) end
+    local x = s.next
+    if x then
+      U.box(16, 590, 448, 106, 2)
+      U.text(32, 602, 'Next in the series', 'small')
+      U.text(32, 630, U.fit(x.title, 'medium', 316, true), 'medium', true)
+      U.text(32, 662, x.level and 'Spice level ' .. x.level .. ': ' .. L.SPICE[x.level] or 'Not rated yet', 'small')
+      U.hit(16, 590, 340, 106, function() require('book').open(x) end)
+      if x.url and D.opens(x.format) and not D.have(x) then U.button(364, 616, 84, 54, D.waits(x) and '…' or 'Get', function() D.get(x) end, true) end
+    end
+    U.strip()
+    U.tabs('Nightstand')
+  end
+  A.go(s)
+end
+
+-- check asks about a book that was finished since the last look (the newest, when there are more), if NovelCheck knows it. The
+-- first look only notes what was finished before this app came.
+function F.check()
+  local S, new, fresh = require('sync'), nil, {}
+  local first = S.v.seen == nil
+  S.v.seen = S.v.seen or {}
+  for _, b in ipairs(R.all) do
+    local k = R.key(b.title)
+    if b.finished and not S.v.seen[k] then
+      fresh[#fresh + 1] = k
+      if not new or (b.last or '') > (new.last or '') then new = b end
+    end
+  end
+  if not new and not first then return false end
+  local function noted()
+    for _, k in ipairs(fresh) do S.v.seen[k] = true end
+    S.save()
+  end
+  if first or not C.v.stars then
+    noted()
+    return false
+  end
+  for id, g in pairs(D.got) do
+    if R.same(g.title, new.title) then
+      noted()
+      F.open({ id = math.tointeger(tonumber(id)), title = new.title, author = new.author })
+      return true
+    end
+  end
+  N.get('/kosync/plugin/kindle-mine?' .. N.dev(), function(d) -- a book from elsewhere; without a connection it is asked next time
+    if not d then return end
+    noted()
+    local add, known = R.index()
+    for _, b in ipairs(d.books or {}) do if (b.id or 0) > 0 then add(b) end end
+    local b = known(new.title, new.author)
+    if b and #A.stack == 1 then F.open({ id = b.id, title = new.title, author = new.author }) end
+  end)
+  return false
+end
+
+return F

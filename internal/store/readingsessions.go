@@ -5,7 +5,7 @@ import "strings"
 // ReadingSession is one sitting with a book for the reading log. Measured ones come from KOReader's page turns or
 // NovelCheck's reader; Estimated ones are worked out from two synced places (see the readlog package).
 type ReadingSession struct {
-	Source    string  `db:"source" json:"source"` // koreader, app or sync
+	Source    string  `db:"source" json:"source"` // koreader, app, xteink or sync
 	SID       string  `db:"sid" json:"-"`
 	BookID    *int64  `db:"book_id" json:"book_id"`
 	Title     string  `db:"title" json:"title"`
@@ -18,6 +18,7 @@ type ReadingSession struct {
 	FromPct   float64 `db:"from_pct" json:"from_pct"`
 	ToPct     float64 `db:"to_pct" json:"to_pct"`
 	Estimated bool    `db:"-" json:"estimated"`
+	WholeDay  bool    `db:"whole_day" json:"whole_day,omitempty"` // a day's total with no clock time (stored at noon)
 }
 
 // ReplaceKOReaderSessions swaps in the sittings read from someone's latest KOReader statistics file (the file holds
@@ -54,7 +55,8 @@ func (s *Store) SaveAppSession(userID int64, r ReadingSession) error {
 // ReadingSessions lists someone's measured sittings that ended between from and to (Unix seconds), oldest first.
 func (s *Store) ReadingSessions(userID, from, to int64) ([]ReadingSession, error) {
 	var out []ReadingSession
-	err := s.DB.Select(&out, `SELECT source, sid, book_id, title, authors, device, started_at, ended_at, seconds, pages, from_pct, to_pct
+	err := s.DB.Select(&out, `SELECT source, sid, book_id, title, authors, device, started_at, ended_at, seconds, pages, from_pct, to_pct,
+		(source = 'xteink' AND sid LIKE 'day:%') AS whole_day
 		FROM reading_sessions WHERE user_id = ? AND ended_at >= ? AND started_at < ? ORDER BY started_at`, userID, from, to)
 	return out, err
 }
@@ -113,7 +115,7 @@ func (s *Store) BookPages(userID, bookID int64) int {
 }
 
 // FinishDays is, for each book someone finished, how many days passed from the first to the last measured sitting
-// with it (KOReader's statistics and NovelCheck's reader; books without sittings are left out).
+// with it (KOReader's statistics, NovelCheck's reader and an Xteink; books without sittings are left out).
 func (s *Store) FinishDays(userID int64) map[int64]int {
 	var rows []struct {
 		Book int64 `db:"book_id"`
@@ -121,7 +123,7 @@ func (s *Store) FinishDays(userID int64) map[int64]int {
 	}
 	_ = s.DB.Select(&rows, `SELECT r.book_id, MAX(r.ended_at) - MIN(r.started_at) AS span FROM reading_sessions r
 		JOIN queue_items q ON q.book_id = r.book_id AND q.user_id = r.user_id AND q.status = 'finished'
-		WHERE r.user_id = ? AND r.book_id IS NOT NULL AND r.source IN ('koreader', 'app') GROUP BY r.book_id`, userID)
+		WHERE r.user_id = ? AND r.book_id IS NOT NULL AND r.source IN ('koreader', 'app', 'xteink') GROUP BY r.book_id`, userID)
 	out := make(map[int64]int, len(rows))
 	for _, r := range rows {
 		out[r.Book] = int(r.Span/86400) + 1

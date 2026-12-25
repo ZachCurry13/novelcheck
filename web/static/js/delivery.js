@@ -1,7 +1,8 @@
 // "Start Reading" delivery help: the Send-to-Kindle confirmation with the
 // approved-sender steps, and KOReader setup (the private OPDS feed address,
 // a QR code and step-by-step instructions).
-import { pluginStepsHTML, whichHTML, kindleAppHTML, bindAppName } from "./pluginmanage.js";
+import { pluginStepsHTML, whichHTML, kindleAppHTML } from "./pluginmanage.js";
+import { xteinkHTML, bindXteink } from "./xteinksetup.js";
 import { get, post } from "./api.js";
 import { esc, attempt } from "./ui.js";
 import { copyText } from "./copy.js";
@@ -90,8 +91,8 @@ export async function openKOReaderSetup(userId) {
     d.innerHTML = `<div class="max-h-[85vh] space-y-4 overflow-y-auto p-5">
       <div class="flex items-start justify-between gap-3"><h2 class="text-lg font-semibold">Set up KOReader</h2>
         <button data-close class="btn-ghost px-2 text-xl" aria-label="Close">✕</button></div>${koreaderHTML(url, i.username, !userId, s ? { url: location.origin + "/opds", code: s.code } : null)}
-      ${s ? syncHTML(location.origin + s.path, s.username, s.code) + statsHTML(location.origin + s.dav, s.username, s.code) + pluginHTML(userId) : ""}</div>`;
-    bindAppName(d);
+      ${s ? syncHTML(location.origin + s.path, s.username, s.code) + statsHTML(location.origin + s.dav, s.username, s.code) + pluginHTML(userId, s) : ""}</div>`;
+    bindXteink(d); // and the Kindle app's name box
     d.onclick = async (e) => {
       const ko = e.target.closest("[data-ko]")?.dataset.ko;
       if (e.target === d || e.target.closest("[data-close]")) d.close();
@@ -158,11 +159,13 @@ function statsHTML(url, username, code) {
     <p class="text-xs text-slate-500">Menu names can differ a little between KOReader versions.</p></div>`;
 }
 
-// pluginHTML: the KOReader plugin and the Kindle app, already connected to this person's account.
-function pluginHTML(userId) {
+// pluginHTML: the KOReader plugin, the Kindle app and the Xteink app, already connected to this person's account.
+function pluginHTML(userId, sync) {
   const base = userId ? `/api/admin/users/${userId}` : "/api/me";
   return `<div class="space-y-2 border-t border-slate-800 pt-4"><h3 class="font-semibold">KOReader plugin and Kindle app</h3>
     ${whichHTML}
     ${pluginStepsHTML(`${base}/koplugin.zip`)}
-    ${kindleAppHTML(`${base}/kindle-app.zip`)}</div>`;
+    ${kindleAppHTML(`${base}/kindle-app.zip`)}
+    <h3 class="border-t border-slate-800 pt-4 font-semibold">Xteink app</h3>
+    ${xteinkHTML(`${base}/xteink-app.xtapp`, sync)}</div>`;
 }

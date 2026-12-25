@@ -75,7 +75,7 @@ func changesData(method, path string) bool {
 	}
 	// Not changes to anything the kept pages show: a reading sync, a report, a sign-in, and what the app does by itself
 	// whenever a page opens (a Libby availability check, marking notices read, the activity ping).
-	for _, p := range []string{"/kosync/syncs/", "/bug-report", "/plugin/debug", "/bugs/", "/api/auth/", "/api/libby/audio", "/api/libby/check", "/api/notifications/read", "/api/activity"} {
+	for _, p := range []string{"/syncs/progress", "/api/v1/", "/plugin/reading-days", "/bug-report", "/plugin/debug", "/bugs/", "/api/auth/", "/api/libby/audio", "/api/libby/check", "/api/notifications/read", "/api/activity"} {
 		if strings.Contains(path, p) {
 			return false
 		}
@@ -138,6 +138,9 @@ func (s *Server) errorRecorder(next http.Handler) http.Handler {
 			case s.rcache.kicker() <- struct{}{}: // the pages in use are worked out again right away (hotloop.go)
 			default:
 			}
+		}
+		if isReaderSync(r.URL.Path) {
+			s.syncSeen.add(r, rec.status, rec.detail)
 		}
 		if recordable(rec.status) && !(rec.status == http.StatusConflict && strings.Contains(string(rec.body), "already")) { // "already running" is not a fault
 			s.noteError(rec, r, rec.status)

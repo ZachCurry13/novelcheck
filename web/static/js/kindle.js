@@ -1,4 +1,4 @@
-// Kindle page (main menu): one Kindle at a time (the KOReader plugin's and the Kindle app's reports together),
+// Kindle page (main menu): one e-reader at a time (the KOReader plugin's and the Kindle app's reports together, or an Xteink's),
 // its books with cover, spice level and progress, the ones that left it, and what you can ask it to do.
 import { get, post } from "./api.js";
 import { esc, attempt, canManage } from "./ui.js";
@@ -8,8 +8,8 @@ import { renderKindleTasks } from "./kindletasks.js";
 import { pepperChip } from "./peppers.js";
 import { noCover } from "./covers.js";
 import { kindleTabsHTML, renderKindleSetup } from "./kindlesetup.js";
+import { kindOf, versionOf, KIND_NAME } from "./kindlegroups.js";
 
-const isApp = (d) => String(d.plugin_version || "").startsWith("app ");
 // A file name made readable: a store's tag in front ("_OceanofPDF.com_"), underscores for spaces and the file ending go.
 export function niceTitle(t) {
   return String(t || "").replace(/_?OceanofPDF\.com_?/gi, " ").replace(/\.(epub|mobi|azw3?|pdf|kfx)$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim() || String(t || "");
@@ -41,7 +41,8 @@ function rowHTML(b) {
 
 // whatsOn says which NovelCheck parts are on a Kindle and how they share the work.
 function whatsOn(ds) {
-  const app = ds.some(isApp), plugin = ds.some((d) => !isApp(d));
+  const has = (k) => ds.some((d) => kindOf(d) === k), app = has("app"), plugin = has("plugin");
+  if (has("xteink")) return "NovelCheck syncs and backs this reader up while it is open there. Make it the reader's home screen (More, then Settings, in the app) and it opens after every book.";
   if (app && plugin) return "Both are on this Kindle. The KOReader plugin backs it up and syncs your reading; the Kindle app picks books and shows your Amazon library. Either works alone.";
   if (app) return "Only the Kindle app is on this Kindle. To read in KOReader too, open the app's Menu and choose Install the KOReader plugin.";
   return "Only the KOReader plugin is on this Kindle. To use NovelCheck from the Kindle's home screen too, open KOReader's NovelCheck icon, then More > Settings > Install the Kindle app.";
@@ -54,7 +55,7 @@ export async function renderKindle(view, state) {
   let user = sessionStorage.getItem("nc-kindle-user") || "";
   const who = view.querySelector("#k-who");
   if (Array.isArray(people) && people.length > 1) {
-    who.innerHTML = `<label class="mb-2 block text-sm text-slate-400">Whose Kindle <select id="k-user" class="input ml-1 py-1"><option value="">Mine</option>
+    who.innerHTML = `<label class="mb-2 block text-sm text-slate-400">Whose e-reader <select id="k-user" class="input ml-1 py-1"><option value="">Mine</option>
       ${people.map((p) => `<option value="${p.id}" ${String(p.id) === user ? "selected" : ""}>${esc(p.username)}</option>`).join("")}</select></label>`;
     who.querySelector("#k-user").onchange = (e) => { user = e.target.value; sessionStorage.setItem("nc-kindle-user", user); draw(); };
   }
@@ -74,7 +75,7 @@ export async function renderKindle(view, state) {
     groups.set(g, [...(groups.get(g) || []), d]);
   }
   if (!groups.size) {
-    body.innerHTML = `<div class="card text-sm text-slate-300">No Kindle has reported yet. Install the KOReader plugin or the Kindle app from <a href="#/kindle?tab=setup" class="underline">Setup</a>, then press Sync now on the Kindle.</div>`;
+    body.innerHTML = `<div class="card text-sm text-slate-300">No e-reader has reported yet. Install the KOReader plugin, the Kindle app or the Xteink app from <a href="#/kindle?tab=setup" class="underline">Setup</a>, then press Sync now on it.</div>`;
     return;
   }
   const names = [...groups.keys()];
@@ -90,15 +91,17 @@ export async function renderKindle(view, state) {
     const test = FILTERS.find((f) => f[0] === filter)[2];
     const shown = books.filter(test);
     const last = Math.max(...ds.map((d) => d.reported_at || 0));
-    body.innerHTML = `${names.length > 1 ? `<label class="mb-2 block text-sm text-slate-400">Kindle <select id="k-pick" class="input ml-1 py-1">${names.map((n) => `<option ${n === current ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
+    const xteink = ds.some((d) => kindOf(d) === "xteink"), newest = { app: s.app_latest, xteink: s.xteink_latest };
+    const cloud = books.filter((b) => b.format === "cloud").length, it = xteink ? "reader" : "Kindle";
+    body.innerHTML = `${names.length > 1 ? `<label class="mb-2 block text-sm text-slate-400">E-reader <select id="k-pick" class="input ml-1 py-1">${names.map((n) => `<option ${n === current ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
       <div class="card mb-3 text-sm"><b>${esc(current)}</b>
-        ${ds.map((d) => `<span class="${isApp(d) && String(d.plugin_version).slice(4) !== s.app_latest ? "chip-wait" : "chip-none"}">${isApp(d) ? "Kindle app " + esc(String(d.plugin_version).slice(4)) : "KOReader plugin " + esc(d.plugin_version)}</span>`).join(" ")}
+        ${ds.map((d) => `<span class="${(newest[kindOf(d)] || versionOf(d)) !== versionOf(d) ? "chip-wait" : "chip-none"}">${KIND_NAME[kindOf(d)]} ${esc(versionOf(d))}</span>`).join(" ")}
         <p class="mt-1 text-xs text-slate-400">${whatsOn(ds)}</p>
-        <p class="text-xs text-slate-400">Last report ${esc(ago(last))} · ${books.filter((b) => b.format !== "cloud").length} on this Kindle · ${books.filter((b) => b.format === "cloud").length} only in the Amazon library</p></div>
-      <div class="mb-2 flex flex-wrap gap-1">${FILTERS.map(([k, label]) => `<button type="button" data-f="${k}" class="chip-filter${k === filter ? " on" : ""}">${label}</button>`).join("")}</div>
+        <p class="text-xs text-slate-400">Last report ${esc(ago(last))} · ${books.length - cloud} on this ${it}${xteink ? "" : ` · ${cloud} only in the Amazon library`}</p></div>
+      <div class="mb-2 flex flex-wrap gap-1">${FILTERS.filter(([k]) => !xteink || k !== "cloud").map(([k, label]) => `<button type="button" data-f="${k}" class="chip-filter${k === filter ? " on" : ""}">${label}</button>`).join("")}</div>
       <ul class="card divide-y divide-slate-800">${shown.map(rowHTML).join("") || `<li class="py-2 text-sm text-slate-400">No books match.</li>`}</ul>
       <section id="k-left" class="mt-4"></section>
-      <section class="card mt-4 space-y-2"><h2 class="font-semibold">Ask this Kindle to…</h2><div id="k-tasks"></div></section>`;
+      <section class="card mt-4 space-y-2"><h2 class="font-semibold">Ask this ${it} to…</h2><div id="k-tasks"></div></section>`;
     body.querySelectorAll("[data-w]").forEach((e) => (e.style.width = e.dataset.w + "%")); // inline style="" is refused by the page policy
     body.querySelector("#k-pick")?.addEventListener("change", (e) => { current = e.target.value; sessionStorage.setItem("nc-kindle", current); paint(); });
     body.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; paint(); }));
@@ -115,7 +118,7 @@ export async function renderKindle(view, state) {
       });
     });
     if (!user) renderLeftBooks(body.querySelector("#k-left")); // the books that left are shown for your own Kindle
-    const plugin = ds.find((d) => !isApp(d));
+    const plugin = ds.find((d) => kindOf(d) === "plugin");
     renderKindleTasks(body.querySelector("#k-tasks"), (plugin || ds[0]).name, user, people);
   }
   paint();

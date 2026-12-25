@@ -14,7 +14,7 @@ export async function renderKeys(host, state) {
         <button type="button" class="btn-ghost py-1 text-sm" data-key-del="${k.id}">Delete</button></li>`).join("") || `<li class="text-slate-500">No keys yet.</li>`}</ul>
       <form data-key-form class="flex flex-wrap gap-2"><input name="name" required maxlength="60" class="input min-w-0 flex-1" placeholder="What it is for, like home dashboard"><select name="days" class="input" aria-label="Expires"><option value="0">Never expires</option><option value="30">Expires in 30 days</option><option value="90">Expires in 90 days</option><option value="365">Expires in 1 year</option></select>
         <button class="btn-secondary">Make a key</button>
-        ${state.user.role === "admin" ? `<label class="flex w-full items-center gap-2 text-sm text-slate-400"><input type="checkbox" name="diagnostics"> Can also read the server's errors and health (for fixing problems; still changes nothing)</label>` : ""}</form>`;
+        ${state.user.role === "admin" ? `<label class="flex w-full items-center gap-2 text-sm text-slate-400"><input type="checkbox" name="diagnostics"> Can also read the server's errors and health, and the reports e-readers send (for fixing problems; still changes nothing)</label>` : ""}</form>`;
   };
   const reload = async () => draw((await attempt(() => get("/api/me/keys"))) || []);
   await reload();

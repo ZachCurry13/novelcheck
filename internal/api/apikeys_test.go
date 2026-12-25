@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -72,6 +73,43 @@ func TestDiagnosticsKey(t *testing.T) {
 		if c := try(pk, "GET", p); c != 401 {
 			t.Errorf("plain key %s: %d, want 401", p, c)
 		}
+	}
+	// the reports e-readers send, and what their own sync asked for, only when asked for
+	_, me := admin.do("GET", "/api/me/kosync", nil, false)
+	ask := func(method, path, code, body string) {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		req.Header.Set("x-auth-user", "admin")
+		req.Header.Set("x-auth-key", code)
+		if res, err := http.DefaultClient.Do(req); err == nil {
+			res.Body.Close()
+		}
+	}
+	code := me["code"].(string)
+	ask("POST", "/kosync/plugin/debug", code, `{"device": "Bedside", "version": "xteink 1.0.0", "text": "XTEINK APP LOG (a problem)\nit broke"}`)
+	ask("PUT", "/kosync/api/v1/shelves/0123456789abcdef0123456789abcdef", code, `{"items": [{"shelf": "Secret shelf", "at": 5}]}`)
+	ask("GET", "/users/auth", "wrong", "")
+	text := func(path string) string {
+		req, _ := http.NewRequest("GET", srv.URL+path, nil)
+		req.Header.Set("Authorization", "Bearer "+dk)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
+	}
+	if got := text("/api/admin/diagnostics"); strings.Contains(got, "it broke") {
+		t.Error("the report an admin copies holds the e-readers' reports")
+	}
+	got := text("/api/admin/diagnostics?logs=1")
+	for _, want := range []string{"it broke", `PUT /kosync/api/v1/shelves/{book} -> 404, signed as "admin"`, "{items: 1 x {at: number, shelf: text}}", `GET /users/auth -> 401`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the reports lack %q:\n%s", want, got[strings.Index(got, "== What the e-readers"):])
+		}
+	}
+	if strings.Contains(got, "Secret shelf") || strings.Contains(got, "0123456789abcdef") || strings.Contains(got, code) {
+		t.Error("the reports hold a value, a fingerprint or the sync code")
 	}
 	for _, c := range []struct{ m, p string }{{"DELETE", "/api/admin/server-errors"}, {"GET", "/api/admin/jobs"}, {"GET", "/api/admin/users"}, {"GET", "/api/me/keys"}} {
 		if got := try(dk, c.m, c.p); got != 401 {

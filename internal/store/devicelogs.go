@@ -29,7 +29,7 @@ func (s *Store) SaveDeviceLog(u *User, device, version, body string) error {
 		body = strings.ReplaceAll(body, code, "(sync code)")
 	}
 	if cleanSyncLog(body) { // a sync that went fine says nothing new: it replaces the last one instead of piling up
-		_, _ = s.DB.Exec(`DELETE FROM device_logs WHERE user_id = ? AND device = ? AND body LIKE 'KINDLE APP LOG (after a sync)%' AND body NOT LIKE '%fail%'
+		_, _ = s.DB.Exec(`DELETE FROM device_logs WHERE user_id = ? AND device = ? AND body LIKE '% APP LOG (after a sync)%' AND body NOT LIKE '%fail%'
 			AND body NOT LIKE '%Couldn''t%' AND body NOT LIKE '%error%' AND body NOT LIKE '%no connection%' AND body NOT LIKE '%refused%' AND body NOT LIKE '%timed out%' AND body NOT LIKE '%no answer%'`, u.ID, device)
 	}
 	if _, err := s.DB.Exec(`INSERT INTO device_logs (user_id, username, device, version, body) VALUES (?, ?, ?, ?, ?)`,
@@ -62,9 +62,9 @@ func (s *Store) DeleteDeviceLog(id int64) error {
 	return err
 }
 
-// cleanSyncLog says whether a Kindle app's log, sent after a sync, holds no sign of trouble.
+// cleanSyncLog says whether the Kindle app's or the Xteink app's log, sent after a sync, holds no sign of trouble.
 func cleanSyncLog(body string) bool {
-	if !strings.HasPrefix(body, "KINDLE APP LOG (after a sync)") {
+	if !strings.HasPrefix(body, "KINDLE APP LOG (after a sync)") && !strings.HasPrefix(body, "XTEINK APP LOG (after a sync)") {
 		return false
 	}
 	low := strings.ToLower(body)

@@ -1,0 +1,223 @@
+-- A stand-in for the reader's firmware, as strict as the public notes on it: one request at a time, 128 KB answers in memory,
+-- 64 KB reads, plain file names, no os or io for the app. It runs the app against a NovelCheck server on this computer.
+-- It can't show what the real firmware does where nobody has written that down.
+local json = require('json')
+local Canvas = require('canvas')
+local Reader = {}
+Reader.__index = Reader
+
+local function sh(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
+local function slurp(path)
+  local f = io.open(path, 'rb')
+  if not f then return nil end
+  local s = f:read('a')
+  f:close()
+  return s
+end
+local function spit(path, s, mode)
+  local f = io.open(path, mode or 'wb')
+  if not f then return nil, 'io_error' end
+  f:write(s)
+  f:close()
+  return true
+end
+
+-- files makes the calls of a storage folder; ok says which names it takes
+local function files(dir, ok, free)
+  local F = { path = dir }
+  local function at(name) return type(name) == 'string' and ok(name) and dir .. '/' .. name or nil end
+  function F:exists(name) return at(name) and slurp(at(name)) ~= nil or false end
+  function F:read(name, off, len)
+    assert((len or 0) <= 65536, 'a read of more than 64 KB')
+    local f = at(name) and io.open(at(name), 'rb')
+    if not f then return nil, 'not_found' end
+    f:seek('set', off or 0)
+    local s = f:read(off and (len or 65536) or 'a') or ''
+    f:close()
+    return s
+  end
+  function F:size(name)
+    local f = at(name) and io.open(at(name), 'rb')
+    if not f then return nil, 'not_found' end
+    local n = f:seek('end')
+    f:close()
+    return n
+  end
+  local function put(mode)
+    return function(_, name, s)
+      assert(type(s) == 'string' and #s <= 262144, 'a write of more than 256 KB, or not a string')
+      if free == false then return nil, 'permission_denied' end
+      if not at(name) then return nil, 'invalid_argument' end
+      if name:find('/') then os.execute('mkdir -p ' .. sh((at(name):gsub('/[^/]*$', '')))) end
+      return spit(at(name), s, mode)
+    end
+  end
+  F.write, F.append = put('wb'), put('ab')
+  function F:remove(name) return at(name) and os.remove(at(name)) and true or nil, 'not_found' end
+  function F:list(sub)
+    local out = {}
+    local p = io.popen('find ' .. sh(dir .. (sub and '/' .. sub or '')) .. " -mindepth 1 -maxdepth 1 -printf '%y %s %f\\n' | sort -k3")
+    for l in p:lines() do
+      local kind, size, name = l:match('^(%a) (%d+) (.*)$')
+      out[#out + 1] = { name = name, size = tonumber(size), dir = kind == 'd' }
+    end
+    p:close()
+    return out
+  end
+  function F:usage() return { max_bytes = 134217728, max_files = 512 } end
+  return F
+end
+local function plain(name) return #name <= 64 and name:match('^[a-z0-9_-][a-z0-9._-]*$') and not name:match('%.$') end
+local function free(name)
+  for part in name:gmatch('[^/]+') do if #part > 128 or part:find('[%c\\:*?"<>|~]') or part:match('^%.') or part:match('[. ]$') then return false end end
+  return not name:match('^/')
+end
+local FOLDERS = { 'Pushed Books', 'Downloads', 'Documents', 'Public', 'Pictures', 'Music', 'Pushed Images', 'Pushed Fonts', 'Fonts' }
+
+-- new starts a reader: dir is its card and memory, books its own data ({current, stats, recent, library, days})
+function Reader.new(dir, books)
+  local r = setmetatable({ dir = dir, books = books, timers = {}, ms = 0, typed = {}, opened = {}, n = 0, home = false, asked = {} }, Reader)
+  os.execute('mkdir -p ' .. sh(dir .. '/storage') .. ' ' .. sh(dir .. '/files'))
+  for _, f in ipairs(FOLDERS) do os.execute('mkdir -p ' .. sh(dir .. '/card/' .. f)) end
+  return r
+end
+
+-- request does what the firmware's network call does, with curl
+function Reader:request(o, fn)
+  if self.job or self.hung then return nil, 'busy' end
+  assert(o.url:match('^https?://[%w%-._:]+/[%w%-._~:/?#%[%]@!$&\'()*+,;=%%]*$'), 'not an address: ' .. o.url)
+  self.asked[#self.asked + 1] = o.method .. ' ' .. o.url:match('^[^?]*')
+  if o.method ~= 'GET' and o.method ~= 'POST' or self.mute and o.url:find(self.mute) then -- one firmware never answers these
+    self.hung = true
+    return { cancel = function() self.hung = nil end }
+  end
+  self.job = function()
+    local tmp, cfg = self.dir .. '/net', {}
+    local function set(k, v) cfg[#cfg + 1] = k .. ' = "' .. tostring(v):gsub('[\\"]', '\\%0') .. '"' end
+    set('url', o.url)
+    set('request', o.method or 'GET')
+    set('max-time', (o.timeout_ms or 20000) // 1000)
+    set('output', tmp .. '.body')
+    set('dump-header', tmp .. '.head')
+    for k, v in pairs(o.headers or {}) do set('header', k .. ': ' .. v) end
+    if o.body then
+      spit(tmp .. '.send', o.body)
+      set('data-binary', '@' .. tmp .. '.send')
+    end
+    spit(tmp .. '.cfg', table.concat(cfg, '\n'))
+    os.remove(tmp .. '.body')
+    if self.refuse and o.url:find(self.refuse) then return fn(self.ctx, { ok = true, status = 404, headers = {}, body = '404 page not found' }) end
+    if self.dead and o.url:find(self.dead, 1, true) or self.offline or not os.execute('curl -s -K ' .. sh(tmp .. '.cfg')) then return fn(self.ctx, { ok = false, err = 'connect_failed' }) end
+    local res, body = { ok = true, headers = {} }, slurp(tmp .. '.body') or ''
+    for l in (slurp(tmp .. '.head') or ''):gmatch('[^\r\n]+') do
+      res.status = tonumber(l:match('^HTTP/%S+ (%d+)')) or res.status
+      local k, v = l:match('^([^:]+): (.*)$')
+      if k then res.headers[k:lower()] = v end
+    end
+    if o.save and res.status < 300 then
+      if #body > 8388608 then res.err = 'limit_exceeded' else
+        spit(self.dir .. '/files/' .. o.save.name, body)
+        res.saved = true
+      end
+    elseif #body > 131072 then res.err = 'limit_exceeded'
+    else res.body = body end
+    fn(self.ctx, res)
+  end
+  return { cancel = function() self.job = nil end }
+end
+
+function Reader:context()
+  local r, ctx, fonts = self, {}, {}
+  self.ctx = ctx
+  for name, f in pairs(Canvas.FONTS) do fonts[name] = { name = name, line_height = f[2], measure = function(_, s) return Canvas.width(s, name) end } end
+  local function list(k) return function() return r.books[k] end end
+  local function digest(tool) return function(_, s)
+    spit(r.dir .. '/sum', s)
+    local p = io.popen(tool .. ' ' .. sh(r.dir .. '/sum'))
+    local hex = p:read('a'):match('^%x+')
+    p:close()
+    return (hex:gsub('%x%x', function(h) return string.char(tonumber(h, 16)) end))
+  end end
+  ctx.fonts, ctx.json, ctx.api = fonts, json, { major = 2, minor = 43 }
+  ctx.storage, ctx.files = files(r.dir .. '/storage', plain), files(r.dir .. '/files', plain)
+  function ctx.files:folder(name) for _, f in ipairs(FOLDERS) do if f == name then return files(r.dir .. '/card/' .. name, free, not name:match('^Pushed [IF]') and name ~= 'Fonts') end end return nil, 'invalid_argument' end
+  ctx.net = { request = function(_, o, fn) return r:request(o, fn) end, keep_wifi = function(_, ms) assert(math.type(ms) == 'integer') end }
+  ctx.clock = { millis = function() return r.ms end, now = function()
+    local t = os.time()
+    local d = os.date('!*t', t)
+    return { epoch_sec = t, local_sec = t, hour = d.hour, minute = d.min, second = d.sec, year = d.year, month = d.month, day = d.day, valid = true }
+  end }
+  ctx.hash, ctx.hex = { md5 = digest('md5sum') }, { encode = function(_, s) return (s:gsub('.', function(c) return ('%02x'):format(c:byte()) end)) end }
+  ctx.device = { firmware = '26122502', model = 'XTEINK X4 Pro', battery = function() return { percent = 84, charging = false } end, display = function() return { dark = false } end }
+  ctx.budget, ctx.gc = { extend = function() return true end }, { collect = function() collectgarbage() end, count = function() return collectgarbage('count') end }
+  ctx.input = { text = function(_, o, fn)
+    assert(#o.title <= 64 and type(o.text) == 'string' and o.max_bytes >= 1 and o.max_bytes <= 256, 'the keyboard refuses this')
+    local answer = table.remove(r.typed, 1)
+    if answer then ctx:after(1, function() fn(ctx, answer) end) end
+    return true
+  end }
+  ctx.image = { decode = function(_, s)
+    assert(s:sub(1, 3) == '\xFF\xD8\xFF', 'only JPEG is safe')
+    spit(r.dir .. '/pic', s)
+    local p = io.popen('base64 -w0 ' .. sh(r.dir .. '/pic'))
+    local img = { width = 140, height = 210, data = p:read('a') }
+    p:close()
+    function img:release() self.data = nil end
+    return img
+  end }
+  ctx.reader = { current = list('current'), books = list('recent'), all_books = list('stats'), cover = function() return nil, 'not_found' end,
+    library = function(_, o) if (o.limit or 0) > 100 then return nil, 'invalid_argument' end return r.books.library end,
+    book_days = function(_, from, to)
+      local out = {}
+      for _, d in ipairs(r.books.days or {}) do if d.date >= from and d.date <= to then out[#out + 1] = d end end
+      return out
+    end, days = function() return {} end }
+  ctx.system = { is_home = function() return r.home end, can_open = function(_, what) return what ~= 'file' or not r.plain end, clear_home = function() r.home = false return true end,
+    set_home = function(_, fn) r.home = true ctx:after(1, function() fn(ctx, true) end) return true end,
+    open = function(_, what, o)
+      if what == 'files' then r.opened[#r.opened + 1] = 'All Files' return end -- it says nothing when it works
+      if what == 'file' then r.opened[#r.opened + 1] = o.name return end
+      for _, b in ipairs(r.books.library) do if b.id == o.id then r.opened[#r.opened + 1] = b.title return true end end
+      return nil, 'not_found'
+    end }
+  function ctx:invalidate() r.dirty = true end
+  function ctx:after(ms, fn)
+    r.n = r.n + 1
+    r.timers[#r.timers + 1] = { at = r.ms + ms, n = r.n, fn = fn }
+    return { cancel = function() end }
+  end
+  return ctx
+end
+
+-- start runs the app from the beginning, as after leaving it. The app sees only what the firmware gives it.
+function Reader:start(source)
+  self.timers, self.job, self.hung = {}, nil, nil
+  local env = { math = math, string = string, table = table, utf8 = utf8, coroutine = coroutine }
+  for _, k in ipairs({ 'assert', 'error', 'ipairs', 'next', 'pairs', 'pcall', 'select', 'setmetatable', 'getmetatable', 'tonumber', 'tostring', 'type', 'rawget', 'rawset' }) do env[k] = _G[k] end
+  for _, k in ipairs(self.with or {}) do env[k] = _G[k] end -- what only some firmware may give an app
+  assert(load(source, '@index.lua', 't', env))()
+  self.app = env
+  local ctx = self:context()
+  if self.twist then self.twist(ctx) end
+  env.on_load(ctx)
+end
+function Reader:leave() self.app.on_leave(self.ctx) end
+
+-- idle lets everything that waits happen: requests first, then timers by their time
+function Reader:idle(most)
+  for _ = 1, most or 20000 do
+    if self.job then
+      local job = self.job
+      self.job = nil
+      job()
+    elseif #self.timers > 0 then
+      table.sort(self.timers, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.n < b.n end)
+      local t = table.remove(self.timers, 1)
+      self.ms = math.max(self.ms, t.at)
+      t.fn(self.ctx)
+    else return end
+  end
+  if not most then error('the app never comes to rest') end
+end
+
+return Reader

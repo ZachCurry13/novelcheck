@@ -15,10 +15,16 @@ import (
 // handleDiagnostics returns a plain-text report for troubleshooting: version,
 // settings (secrets never included), worker, recent problems and the
 // remote-access log. Email addresses are partly hidden so it's safe to paste
-// into a GitHub issue.
+// into a GitHub issue. With ?logs=1 (a script or a helper with a diagnostics
+// key) the reports e-readers and browsers sent follow.
 func (s *Server) handleDiagnostics(w http.ResponseWriter, r *http.Request) {
+	var b strings.Builder
+	b.WriteString(s.diagnosticsText())
+	if r.URL.Query().Get("logs") == "1" {
+		s.writeDeviceLogs(&b)
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte(s.diagnosticsText()))
+	_, _ = w.Write([]byte(b.String()))
 }
 
 func (s *Server) diagnosticsText() string {

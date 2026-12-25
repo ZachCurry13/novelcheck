@@ -4,6 +4,20 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.106]
+
+### 📱 An app for Xteink readers
+- **NovelCheck runs on an Xteink's own firmware.** It is one file for the reader's memory card, and nothing on the reader is replaced. It shows your Nightstand, what's new, search, Discover and collections, each book's spice level and details, and downloads books straight to the reader. You can give stars, mark books finished, and add or remove them on your Nightstand. **Kindle → Setup → Xteink app** has the file, already signed in, and the steps. It needs firmware with **Ink App** in the reader's menu.
+- **It keeps NovelCheck up to date.** The app reports the reader's books, how far you are and how long you read each day, fetches books you queue for it in NovelCheck, and backs up its books, settings and reading times once a day. It only works while it is open: an app can't run in the background there. Make it the reader's home screen (**More → Settings**) and it opens and syncs after every book.
+- **Your exact page, highlights and bookmarks** travel with the reader's own KOReader progress sync, which can talk straight to NovelCheck. The setup page and the app say what to type.
+- **When something goes wrong, it tells NovelCheck by itself**: what it was doing, its last steps (they can name books) and the firmware, never the sign-in. After an installation or a firmware update it also sends one test of what the reader can do. You find both under **Admin → Server → Switches**, in Diagnostics and bug reports. {admin}
+- **New versions of the app come with a sync**, without a computer. A button on its first screen then installs it: the reader asks first. If the firmware does not let the app open its installer, the button shows the few steps by hand.
+- **Expect rough edges.** The file installs on a real X4 Pro. Everything after that was only tested on a stand-in written from what is publicly known about the firmware. EPUB and TXT open on the reader, PDF, MOBI and AZW3 don't. Its reading time counts in the reading log, your daily goal and challenges, not yet in the charts under Reading stats.
+
+### 🔧 Smaller
+- **Access keys that may read the server's errors can now also read the reports e-readers send**, and what their sync asked for. That includes keys you made before. Such a report can name books and the people whose e-reader sent it. A key still can't change anything. {admin}
+- **Reports in Diagnostics say which app sent them**: the KOReader plugin, the Kindle app or the Xteink app. {admin}
+
 ## [2.1.104]
 
 ### 📚 Smart library

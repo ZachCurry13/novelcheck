@@ -3,6 +3,7 @@ package api
 import (
 	kindleapp "github.com/zachcurry13/novelcheck/kindle-app"
 	kindleplugin "github.com/zachcurry13/novelcheck/kindle-plugin"
+	xteinkapp "github.com/zachcurry13/novelcheck/xteink-app"
 	"net/http"
 
 	"github.com/zachcurry13/novelcheck/internal/auth"
@@ -97,5 +98,5 @@ func (s *Server) handleMyReadingSync(w http.ResponseWriter, r *http.Request) {
 	}
 	books, _ := s.Store.KOReaderBooks(u.ID, 1000)
 	writeJSON(w, http.StatusOK, map[string]any{"progress_at": at, "progress_device": device, "stats_at": statsAt, "stats_books": len(books),
-		"devices": s.Store.Devices(u.ID), "webdav": s.davAttemptsFor(u), "plugin_latest": kindleplugin.Version(), "app_latest": kindleapp.Version, "links": s.Store.DeviceLinks(u.ID), "kindle_autoadd": s.Store.KindleAutoAdd(u.ID), "kindle_attention": len(s.Store.KindleAttention(u.ID))})
+		"devices": s.Store.Devices(u.ID), "webdav": s.davAttemptsFor(u), "plugin_latest": kindleplugin.Version(), "app_latest": kindleapp.Version, "xteink_latest": xteinkapp.Version, "links": s.Store.DeviceLinks(u.ID), "kindle_autoadd": s.Store.KindleAutoAdd(u.ID), "kindle_attention": len(s.Store.KindleAttention(u.ID))})
 }

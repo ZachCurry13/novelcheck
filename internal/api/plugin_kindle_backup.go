@@ -72,7 +72,7 @@ func (s *Server) handleKindleBackup(w http.ResponseWriter, r *http.Request) {
 			}
 			if strings.HasSuffix(out[i].Name, store.AppDeviceSuffix) {
 				apps = append(apps, i)
-			} else {
+			} else if uid, _ := strconv.ParseInt(u.Name(), 10, 64); s.Store.KindOfDevice(uid, out[i].Name) == "plugin" {
 				plugins = append(plugins, i)
 			}
 		}

@@ -10,7 +10,7 @@ type GoalProgress struct {
 }
 
 // FamilyGoal is how far each family member (not friends' accounts) got toward a goal between its days: books
-// finished, or hours read (KOReader's timed reading and NovelCheck's reader; the newest import counts hours by the
+// finished, or hours read (KOReader's timed reading, NovelCheck's reader and an Xteink's days; the newest import counts hours by the
 // device's own time zone only roughly, at the day's edges).
 func (s *Store) FamilyGoal(c *Challenge) ([]GoalProgress, error) {
 	out := []GoalProgress{}
@@ -21,7 +21,7 @@ func (s *Store) FamilyGoal(c *Challenge) ([]GoalProgress, error) {
 		lo, hi := from.Unix(), to.AddDate(0, 0, 1).Unix()
 		err = s.DB.Select(&out, `SELECT u.id AS user_id, u.username AS name, (
 				COALESCE((SELECT SUM(seconds) FROM reading_hours h WHERE h.user_id = u.id AND h.hour >= ? AND h.hour < ?), 0) +
-				COALESCE((SELECT SUM(seconds) FROM reading_sessions r WHERE r.user_id = u.id AND r.source = 'app' AND r.started_at >= ? AND r.started_at < ?), 0)
+				COALESCE((SELECT SUM(seconds) FROM reading_sessions r WHERE r.user_id = u.id AND r.source IN ('app', 'xteink') AND r.started_at >= ? AND r.started_at < ?), 0)
 			) / 3600.0 AS amount FROM users u WHERE u.role != ? ORDER BY amount DESC, u.username`, lo, hi, lo, hi, RoleFriend)
 	} else {
 		err = s.DB.Select(&out, `SELECT u.id AS user_id, u.username AS name, (SELECT COUNT(DISTINCT book_id) FROM (

@@ -142,15 +142,11 @@ func (s *Server) healthItems() []healthItem {
 		if stale {
 			issues = append(issues, "hasn't reported for "+ago(seen))
 		}
-		backedUp, lastBackup := false, int64(0)
+		backedUp, lastBackup, xteink := false, int64(0), store.DeviceKind(k.devs[0].Version) == store.XteinkSource
 		var remind *forgetDevice
 		for _, d := range k.devs {
 			if kind, cur, target := kindleTarget(d.Version); versionOlder(cur, target) {
-				what := "Kindle app"
-				if kind == "plugin" {
-					what = "KOReader plugin"
-				}
-				note := what + " " + cur + " is out of date (newest " + target + ")"
+				note := kindName[kind] + " " + cur + " is out of date (newest " + target + ")"
 				if n := versionsBehind(cur, target); n > 0 {
 					note += fmt.Sprintf(": %d versions behind", n)
 				}
@@ -164,7 +160,11 @@ func (s *Server) healthItems() []healthItem {
 			lastBackup = max(lastBackup, s.lastKindleBackup(d.UserID, d.Device))
 		}
 		if !stale && backedUp && lastBackup > 0 && time.Since(time.Unix(lastBackup, 0)) > 3*24*time.Hour {
-			issues = append(issues, "last backup was "+ago(time.Since(time.Unix(lastBackup, 0)))+" ago, so books added since are not in NovelCheck")
+			note := "last backup was " + ago(time.Since(time.Unix(lastBackup, 0))) + " ago"
+			if !xteink { // its own books are not part of its backup
+				note += ", so books added since are not in NovelCheck"
+			}
+			issues = append(issues, note)
 		}
 		if !stale && !backedUp {
 			issues = append(issues, "has no backup in NovelCheck")
@@ -178,10 +178,13 @@ func (s *Server) healthItems() []healthItem {
 			level = "warn"
 		}
 		fix := "Open NovelCheck on it with Wi-Fi on, press Sync now, and update if it offers. Back it up from the app's Menu or KOReader's Copy my Kindle."
+		if xteink {
+			fix = "Open NovelCheck on it with Wi-Fi on: it syncs and backs up by itself. A newer version shows under More in the app."
+		}
 		it := healthItem{ID: "kindle-" + label, Level: level, Title: label, Detail: strings.Join(issues, "; "), Fix: fix, Link: "#/kindle", Remind: remind}
 		if stale {
 			it.Forget = &forgetDevice{UserID: k.userID, Device: k.devs[0].Device}
-			it.Fix = "If this Kindle is gone or replaced, forget it (its backup files stay). Otherwise open NovelCheck on it with Wi-Fi on."
+			it.Fix = "If this e-reader is gone or replaced, forget it (its backup files stay). Otherwise open NovelCheck on it with Wi-Fi on."
 		}
 		out = append(out, it)
 	}

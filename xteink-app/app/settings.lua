@@ -1,0 +1,123 @@
+-- Settings: what happens by itself, where books go, this reader's name, restore, and the sign-in.
+local A = require('app')
+local C = require('conf')
+local D = require('down')
+local R = require('reader')
+local M = require('menu')
+local S = require('sync')
+local T = {}
+
+local EVERY = { { 15, 'Each time it opens', 'At most every 15 minutes' }, { 180, 'Every 3 hours', 'When NovelCheck opens' }, { 720, 'Every 12 hours', 'When NovelCheck opens' }, { 0, 'Only when I tap Sync now' } }
+
+local function folders()
+  local list = {}
+  for _, name in ipairs({ 'Pushed Books', 'Downloads', 'Documents', 'Public' }) do
+    if D.folder(name) then list[#list + 1] = { name, name } end
+  end
+  M.choose('Books go to', 'Books you download from now on go here. The ones already on the reader stay where they are.', list, C.v.folder, function(v) C.set('folder', v) end)
+end
+
+-- home makes this app the reader's home screen, which is what lets it sync by itself: it then opens after every book
+local function home(is)
+  if is then
+    A.try(function() A.ctx.system:clear_home() end)
+    return A.say("The reader's own home screen is back.")
+  end
+  local ok, err = A.try(function()
+    return A.ctx.system:set_home(function(c, done)
+      A.ctx = c or A.ctx
+      A.say(done and 'NovelCheck is the home screen now.' or 'The home screen stays as it was.')
+    end)
+  end)
+  if err or ok == false then
+    A.problem('not taken as the home screen: ' .. tostring(err))
+    A.say('This firmware does not let an app be the home screen (' .. tostring(err) .. ').')
+  end
+end
+
+-- space offers to delete downloads that are finished
+local function space()
+  local done = {}
+  R.load()
+  D.check()
+  for id, g in pairs(D.got) do
+    local b = R.find(g.title, g.author)
+    if b and b.finished then done[#done + 1] = { id = id, title = g.title, size = g.size or 0 } end
+  end
+  if #done == 0 then return A.say('No finished book that came from NovelCheck is on this reader.') end
+  local names, bytes = {}, 0
+  for i, b in ipairs(done) do
+    bytes = bytes + b.size // 1024
+    if i <= 8 then names[i] = b.title end
+  end
+  M.ask('Free up space', 'Delete ' .. A.count(#done, 'finished book') .. ' (' .. string.format('%.1f', math.max(bytes / 1024, 0.1)) .. ' MB) from this reader? ' ..
+    table.concat(names, ', ') .. (#done > 8 and ' and ' .. #done - 8 .. ' more' or '') .. '. NovelCheck keeps every one.', { { 'Delete them here', function()
+      local n = 0
+      for _, b in ipairs(done) do if D.remove(b.id) then n = n + 1 end end
+      A.say(A.count(n, 'book') .. ' deleted from this reader.')
+      D.done()
+    end }, { 'Keep them' } })
+end
+
+local function about()
+  local fw = A.try(function() return A.ctx.device.firmware end)
+  A.go(M.page('About', 'NovelCheck for Xteink, version ' .. A.version .. '\nReader firmware ' .. tostring(fw or 'unknown') .. '\n\nServer: ' .. C.v.server .. '\nSigned in as ' .. C.v.user ..
+    '\nAt home it uses: ' .. ((C.v.home or '') ~= '' and C.v.home or 'the same address (an admin can set a home address in NovelCheck)') ..
+    '\n\nNovelCheck syncs while it is open: when you open it, or after every book when it is the home screen. An app can not work in the background on this reader.' ..
+    '\n\nThe backup holds the shared folders (Documents, Downloads, Public, Pushed Books, pictures, fonts), your settings here and your reading history. It can not reach books in other folders of the card or the settings of the reader itself.' ..
+    '\n\nWhen something goes wrong, the app sends a note to your own NovelCheck by itself: what it was doing, its last steps (they can name books), the firmware and the battery. Never your password or sync key, and nothing goes to anyone else.', 'More'))
+end
+
+function T.screen()
+  local function flip(k)
+    return function()
+      C.set(k, not C.v[k])
+      A.redraw()
+    end
+  end
+  local s = M.screen({ title = 'Settings', tab = 'More', rows = function()
+    local every
+    for _, e in ipairs(EVERY) do if e[1] == C.v.every then every = e[2] end end
+    local is = A.try(function() return A.ctx.system:is_home() end) == true
+    return {
+      { 'Sync by itself', every or 'Every ' .. C.v.every .. ' minutes', function()
+        M.choose('Sync by itself', 'An app only runs while it is open. As the home screen it opens after every book, so it can keep NovelCheck up to date without you.', EVERY, C.v.every, function(v) C.set('every', v) end)
+      end },
+      { 'NovelCheck as home screen', 'Opens after every book and syncs', function() home(is) end, mark = is },
+      { 'Get my Nightstand by itself', 'Downloads new books at each sync', flip('nightstand'), mark = C.v.nightstand },
+      { 'Ask for stars', 'When you finish a book', flip('stars'), mark = C.v.stars },
+      { 'Back up by itself', 'Once a day, after a sync', flip('backup'), mark = C.v.backup },
+      { 'Books go to', C.v.folder ~= '' and C.v.folder or 'Chosen at the first download', folders },
+      { 'Name of this reader', C.v.device, function()
+        A.typed('Name of this reader', C.v.device, function(t) C.set('device', C.name(t)) end)
+      end },
+      { 'Free up space', 'Delete finished books that came from NovelCheck', space },
+      { 'Books I hid', 'Show them again', function() require('more').hidden() end },
+      { 'Restore from NovelCheck', 'Files that are missing here, and these settings', function()
+        M.ask('Restore', 'Bring back the files from the backup of “' .. C.v.device .. '” that are missing on this reader, and the settings of this app? Files that are here stay as they are.', { { 'Restore', require('backup').restore }, { 'Not now' } })
+      end },
+      { 'Look for an update', 'This is version ' .. A.version, function()
+        A.say('Looking…')
+        require('job').go(function()
+          local X = require('update')
+          local ok, err = X.check()
+          if X.new() then return X.get() end
+          A.say(ok and 'This is the newest version.' or err)
+        end)
+      end },
+      { 'Something not working?', 'Send a check to NovelCheck', function() require('check').open() end },
+      { 'Sign in again', C.v.user .. ' at ' .. C.v.server, function() A.go(require('signin').screen()) end },
+      { 'Sign out', 'Downloads stay on the reader', function()
+        M.ask('Sign out?', 'This reader stops syncing until someone signs in again. Books stay on it.', { { 'Sign out', function()
+          C.set('key', '')
+          A.start()
+        end }, { 'Stay signed in' } })
+      end },
+      { 'About', 'Version ' .. A.version, about },
+    }
+  end })
+  s.again = A.redraw
+  return s
+end
+
+return T

@@ -33,7 +33,8 @@ func (s *Store) KosyncCode(userID int64, renew bool) (string, error) {
 }
 
 // KosyncUser is the account a KOReader login belongs to: key is the MD5 of
-// the sync code (KOReader sends that, not the code).
+// the sync code (KOReader sends that, not the code) or the code itself (a
+// reader that sends the password as it was typed).
 func (s *Store) KosyncUser(username, key string) (*User, bool) {
 	u, err := s.UserByName(strings.TrimSpace(username))
 	if err != nil || u.IsFriend() { // a friend's account never reaches the libraries' files
@@ -44,8 +45,10 @@ func (s *Store) KosyncUser(username, key string) (*User, bool) {
 		return nil, false
 	}
 	sum := md5.Sum([]byte(code))
-	want := hex.EncodeToString(sum[:])
-	return u, subtle.ConstantTimeCompare([]byte(want), []byte(strings.ToLower(strings.TrimSpace(key)))) == 1
+	want, got := hex.EncodeToString(sum[:]), strings.ToLower(strings.TrimSpace(key))
+	hashed := subtle.ConstantTimeCompare([]byte(want), []byte(got))
+	plain := subtle.ConstantTimeCompare([]byte(strings.ToLower(code)), []byte(got))
+	return u, hashed|plain == 1
 }
 
 // KosyncProgress is where a reader is in a book, as KOReader sends it.

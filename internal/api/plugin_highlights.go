@@ -1,9 +1,7 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
-	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -78,13 +76,7 @@ func (s *Server) handlePluginHighlights(w http.ResponseWriter, r *http.Request) 
 		matched++
 		added += n
 	}
-	if added > 0 && s.Store.ReadwiseToken(u.ID) != "" {
-		go func(id int64) { // new highlights go on to Readwise by themselves; a failure leaves them waiting
-			if err := s.pushReadwise(context.Background(), id); err != nil {
-				log.Printf("readwise for user %d: %v", id, err)
-			}
-		}(u.ID)
-	}
+	s.readwiseSoon(u.ID, added)
 	kosyncJSON(w, http.StatusOK, map[string]any{"books": matched, "added": added, "unmatched": unmatched, "ok": ok})
 }
 

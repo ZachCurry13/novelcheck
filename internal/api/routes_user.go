@@ -35,6 +35,7 @@ func (s *Server) userRoutes(r chi.Router) {
 	r.Post("/me/kosync", s.handleMyKosync)
 	r.Get("/me/koplugin.zip", s.handleMyPluginZip)
 	r.Get("/me/kindle-app.zip", s.handleMyKindleAppZip)
+	r.Get("/me/xteink-app.xtapp", s.handleMyXteinkApp)
 	r.Get("/me/content-prefs", s.handleContentPrefs) // Hide / Heads-up / Don't mention, per person
 	r.Put("/me/content-prefs", s.handleContentPrefs)
 	r.Put("/me/device-link", s.handleDeviceLink)  // the plugin and the app are one Kindle

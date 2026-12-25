@@ -6,7 +6,7 @@ import { esc, attempt } from "./ui.js";
 import { ago } from "./progress.js";
 import { openKindleBooks } from "./kindlebooks.js";
 import { renderLeftBooks } from "./leftbooks.js";
-import { devicesHTML, bindDevices } from "./kindlegroups.js";
+import { devicesHTML, bindDevices, kindOf, versionOf, KIND_NAME } from "./kindlegroups.js";
 
 // semverLess says whether version a is older than b ("1.2.0" < "1.10.0").
 export function older(a, b) {
@@ -28,17 +28,18 @@ export function pluginStepsHTML(zipUrl, latest) {
     </ol>`;
 }
 
-// whichHTML says when to use the KOReader plugin, the Kindle app, or both.
+// whichHTML says when to use the KOReader plugin, the Kindle app, or both, and that an Xteink has an app of its own.
 export const whichHTML = `<div class="space-y-1 rounded bg-slate-800/60 p-2 text-sm text-slate-300"><p class="font-medium">Plugin or app?</p>
     <ul class="list-disc space-y-1 pl-5">
       <li><b>KOReader plugin:</b> the Kindle reads in KOReader. Does the most: Nightstand downloads, reading progress and stats, highlights, stars at the end of a book, backups and tidying.</li>
       <li><b>Kindle app:</b> a jailbroken Kindle with KindleForge and no KOReader, reading in Amazon's own reader. Browse, check the spice level, download (as AZW3) and report the Kindle's books, Amazon store books too. No progress or highlights yet.</li>
       <li><b>Both:</b> KOReader is installed but some books are read in Amazon's reader (store or Kindle Unlimited books). The plugin covers KOReader; the app reports the store books and puts books in Amazon's library.</li>
+      <li><b>Xteink:</b> it has its own app; see <b>Xteink app</b>.</li>
     </ul></div>`;
 
 // kindleAppHTML offers the Kindle app (kindle-app/) set up for the person zipUrl belongs to. Naming the Kindle
 // ("Sam Paperwhite", the name its KOReader plugin uses) lets NovelCheck see the app and the plugin as one Kindle.
-export const kindleAppHTML = (zipUrl) => `<div class="space-y-2 border-t border-slate-800 pt-2 text-sm"><p class="font-semibold">Kindle app (no KOReader)</p>
+export const kindleAppHTML = (zipUrl) => `<div data-app class="space-y-2 border-t border-slate-800 pt-2 text-sm"><p class="font-semibold">Kindle app (no KOReader)</p>
     <label class="block text-xs text-slate-400">Name of this Kindle (the same name as its KOReader plugin, if it has one)
       <input data-app-name class="input mt-1" maxlength="40" placeholder="Sam Paperwhite"></label>
     <a href="${esc(zipUrl)}" data-app-zip download class="btn-primary inline-flex">⬇ Download the Kindle app</a>
@@ -54,13 +55,13 @@ export async function renderPluginCard(host) {
   const s = await get("/api/me/reading-sync").catch(() => null);
   if (!s) return;
   const devices = s.devices || [];
-  const appOld = (d) => older(String(d.plugin_version).slice(4), s.app_latest);
-  const badge = (d) => (String(d.plugin_version).startsWith("app ")
-    ? appOld(d) ? `<span class="chip-wait" title="Open NovelCheck on the Kindle: it updates when it opens (an app before 1.3.2 shows an Update button to tap once)">Kindle ${esc(d.plugin_version)}: update to ${esc(s.app_latest)}</span>`
-      : `<span class="chip-none">Kindle ${esc(d.plugin_version)}</span>`
-    : !d.plugin_version ? `<span class="chip-pending">plugin before 1.38</span>`
-    : older(d.plugin_version, s.plugin_latest) ? `<span class="chip-wait">plugin ${esc(d.plugin_version)}: update to ${esc(s.plugin_latest)}</span>`
-      : `<span class="chip-none">plugin ${esc(d.plugin_version)}</span>`);
+  const newest = { plugin: s.plugin_latest, app: s.app_latest, xteink: s.xteink_latest };
+  const how = { plugin: "", app: "Open NovelCheck on the Kindle: it updates when it opens (an app before 1.3.2 shows an Update button to tap once)", xteink: "Open NovelCheck on the reader and let it sync, then tap the button to install it" };
+  const badge = (d) => {
+    const k = kindOf(d), v = versionOf(d), name = k === "plugin" ? "plugin" : KIND_NAME[k];
+    if (!v) return `<span class="chip-pending">plugin before 1.38</span>`;
+    return older(v, newest[k]) ? `<span class="chip-wait" title="${how[k]}">${name} ${esc(v)}: update to ${esc(newest[k])}</span>` : `<span class="chip-none">${name} ${esc(v)}</span>`;
+  };
   host.innerHTML = `<h2 class="text-lg font-semibold">KOReader plugin and Kindle app</h2>
     <p class="text-sm text-slate-400">Nightstand on your e-reader, one-tap downloads, a list of what's on it with delete, and reports back to NovelCheck.</p>
     ${whichHTML}
@@ -78,10 +79,11 @@ export async function renderPluginCard(host) {
   host.querySelector("[data-autoadd]").onchange = (e) => attempt(() => put("/api/me/kindle-autoadd", { enabled: e.target.checked }), e.target.checked ? "Books on your e-reader will join your Nightstand" : "Switched off");
 }
 
-// bindAppName puts the typed Kindle name into the app download's address.
+// bindAppName puts the typed name of the e-reader into the app download's address, in each [data-app] part.
 export function bindAppName(root) {
-  const input = root.querySelector("[data-app-name]"), a = root.querySelector("[data-app-zip]");
-  if (!input || !a) return;
-  const base = a.getAttribute("href").split("?")[0];
-  input.oninput = () => a.setAttribute("href", input.value.trim() ? `${base}?name=${encodeURIComponent(input.value.trim())}` : base);
+  root.querySelectorAll("[data-app]").forEach((part) => {
+    const input = part.querySelector("[data-app-name]"), a = part.querySelector("[data-app-zip]");
+    const base = a.getAttribute("href").split("?")[0];
+    input.oninput = () => a.setAttribute("href", input.value.trim() ? `${base}?name=${encodeURIComponent(input.value.trim())}` : base);
+  });
 }

@@ -2,6 +2,7 @@
 // record of recent taps and errors (sent by itself when something breaks, or by
 // hand with a note); for admins also the logs the KOReader plugin sent, the
 // server's errors, the secret link to all of it, and the server report.
+import { KIND_NAME, kindOf, versionOf } from "./kindlegroups.js";
 import { get, post, del } from "./api.js";
 import { esc, attempt, toast } from "./ui.js";
 import { clearNotes, report, autoSendOn, setAutoSend } from "./debugrec.js";
@@ -52,7 +53,7 @@ export async function renderDevTab(host, user, opts = {}) {
     const r = await attempt(() => get("/api/admin/device-logs"));
     if (!r) return;
     box.innerHTML = r.logs.length ? r.logs.map((l) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-800/60 p-2 text-sm">
-        <span class="min-w-0"><b>#${l.id} ${esc(l.device || "device")}</b> · ${esc(l.username)} · ${l.device.startsWith("Browser") ? "app" : "plugin"} ${esc(l.version)}<br><span class="text-xs text-slate-400">${esc(when(l.created_at))} · ${Math.round(l.size / 1024) || 1} KB</span></span>
+        <span class="min-w-0"><b>#${l.id} ${esc(l.device || "device")}</b> · ${esc(l.username)} · ${l.device.startsWith("Browser") ? "app" : KIND_NAME[kindOf({ plugin_version: l.version })]} ${esc(versionOf({ plugin_version: l.version }))}<br><span class="text-xs text-slate-400">${esc(when(l.created_at))} · ${Math.round(l.size / 1024) || 1} KB</span></span>
         <span class="flex gap-2"><button type="button" data-dev="log" data-id="${l.id}" class="btn-secondary py-1 text-sm">Copy</button>
           <button type="button" data-dev="rm" data-id="${l.id}" class="btn-ghost py-1 text-sm">Delete</button></span></div>`).join("")
       : `<p class="text-sm text-slate-400">No reports. Anything the Kindle or a browser sends shows up here.</p>`;

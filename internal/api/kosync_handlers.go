@@ -45,7 +45,7 @@ func (s *Server) kosyncUser(w http.ResponseWriter, r *http.Request) *store.User 
 	u, ok := s.Store.KosyncUser(r.Header.Get("x-auth-user"), r.Header.Get("x-auth-key"))
 	if !ok {
 		s.codeGuesses.fail(remoteHost(r))
-		kosyncJSON(w, http.StatusUnauthorized, map[string]string{"message": "Unauthorized: use your NovelCheck name and the sync code from Settings → KOReader setup"})
+		syncError(w, http.StatusUnauthorized, 2001, "Unauthorized: use your NovelCheck name and the sync code from Kindle → Setup")
 		return nil
 	}
 	return u
@@ -68,7 +68,7 @@ func (s *Server) handleKosyncCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, ok := s.Store.KosyncUser(body.Username, body.Password); !ok {
 		s.codeGuesses.fail(remoteHost(r))
-		kosyncJSON(w, http.StatusPaymentRequired, map[string]string{"message": "Use your NovelCheck name and the sync code from Settings → KOReader"})
+		kosyncJSON(w, http.StatusPaymentRequired, map[string]string{"message": "Use your NovelCheck name and the sync code from Kindle → Setup"})
 		return
 	}
 	kosyncJSON(w, http.StatusCreated, map[string]string{"username": body.Username})
@@ -92,24 +92,11 @@ func (s *Server) handleKosyncPut(w http.ResponseWriter, r *http.Request) {
 		kosyncJSON(w, http.StatusBadRequest, map[string]string{"message": "bad request"})
 		return
 	}
-	p.Document = strings.ToLower(strings.TrimSpace(p.Document))
 	p.Timestamp = time.Now().Unix()
-	if err := s.Store.SaveKosync(u.ID, p); err != nil {
+	if err := s.savePlace(u, &p); err != nil {
+		setDetail(w, err)
 		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
 		return
-	}
-	book := s.kosyncBook(u.ID, p.Document)
-	if book == 0 && p.Metadata != nil && strings.TrimSpace(p.Metadata.Title) != "" {
-		// A book NovelCheck never sent to this reader (so no fingerprint is known): the title and author
-		// KOReader sends say which library book it is. Remember the fingerprint so the next sync finds it at once.
-		if id := s.Store.MatchBook(p.Metadata.Title, p.Metadata.Authors); id > 0 && s.Store.Owned(id) {
-			book = id
-			s.Store.SetDocBook(p.Document, id)
-		}
-	}
-	if book > 0 && p.Percentage > 0 {
-		_, _ = s.Store.SyncReading(u.ID, book, p.Percentage >= store.FinishedAt)
-		s.Store.AddReadingMark(u.ID, store.ReadingMark{BookID: book, Device: p.Device, Pct: min(p.Percentage, 1), At: p.Timestamp}) // the reading log's estimates
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"document": p.Document, "timestamp": p.Timestamp})
 }

@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/push"
+	"github.com/zachcurry13/novelcheck/internal/store"
 	kindleapp "github.com/zachcurry13/novelcheck/kindle-app"
 	kindleplugin "github.com/zachcurry13/novelcheck/kindle-plugin"
+	xteinkapp "github.com/zachcurry13/novelcheck/xteink-app"
 )
 
 // Update nudges: when a new Kindle app or KOReader plugin comes out, each person whose Kindle runs an older one gets one phone
@@ -17,13 +19,21 @@ import (
 
 const nudgeStale = 60 * 24 * time.Hour // a Kindle that has not reported for two months is not nagged
 
-// kindleTarget says what a Kindle's reported version should be: "app" or "plugin", and the newest of that kind.
+// kindleTarget says what an e-reader's reported version should be: its kind (store.DeviceKind) and the newest of that kind.
 func kindleTarget(reported string) (kind, current, target string) {
-	if v, ok := strings.CutPrefix(reported, "app "); ok {
-		return "app", v, kindleapp.Version
+	kind = store.DeviceKind(reported)
+	current = strings.TrimPrefix(reported, kind+" ")
+	switch kind {
+	case "app":
+		return kind, current, kindleapp.Version
+	case "xteink":
+		return kind, current, xteinkapp.Version
 	}
-	return "plugin", reported, kindleplugin.Version()
+	return kind, current, kindleplugin.Version()
 }
+
+// kindName is what people call each kind.
+var kindName = map[string]string{"app": "Kindle app", "xteink": "Xteink app", "plugin": "KOReader plugin"}
 
 // versionsBehind counts how many minor versions a is behind b ("1.2.0" behind "1.26.0" is 24); 0 when it is not behind or the
 // major versions differ.
@@ -38,8 +48,11 @@ func versionsBehind(a, b string) int {
 }
 
 func nudgeText(kind, target string) (title, body string) {
-	if kind == "app" {
+	switch kind {
+	case "app":
 		return "📲 A new NovelCheck Kindle app is ready", "Version " + target + ". Open NovelCheck on your Kindle with Wi-Fi on and it updates itself. If it doesn't, open KindleForge once and try again."
+	case "xteink":
+		return "📲 A new NovelCheck app for your Xteink is ready", "Version " + target + ". Open NovelCheck on the reader and let it sync, then tap the button to install it. Your settings stay."
 	}
 	return "📲 A new NovelCheck KOReader plugin is ready", "Version " + target + ". Open KOReader with Wi-Fi on; NovelCheck updates itself (NovelCheck, Settings, Update if it asks)."
 }

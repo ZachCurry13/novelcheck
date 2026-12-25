@@ -44,14 +44,14 @@ func (s *Store) NoteReminded(userID int64, day string) {
 }
 
 // ReadingByDay is someone's measured reading time per day (YYYY-MM-DD in loc) since from: KOReader's timed reading
-// (by the hour it happened in) and NovelCheck's reader.
+// (by the hour it happened in), NovelCheck's reader and an Xteink's days.
 func (s *Store) ReadingByDay(userID int64, from time.Time, loc *time.Location) map[string]int64 {
 	var rows []struct {
 		At   int64 `db:"at"`
 		Secs int64 `db:"secs"`
 	}
 	_ = s.DB.Select(&rows, `SELECT hour AS at, seconds AS secs FROM reading_hours WHERE user_id = ? AND hour >= ?
-		UNION ALL SELECT started_at AS at, seconds AS secs FROM reading_sessions WHERE user_id = ? AND source = 'app' AND started_at >= ?`,
+		UNION ALL SELECT started_at AS at, seconds AS secs FROM reading_sessions WHERE user_id = ? AND source IN ('app', 'xteink') AND started_at >= ?`,
 		userID, from.Unix(), userID, from.Unix())
 	out := map[string]int64{}
 	for _, r := range rows {

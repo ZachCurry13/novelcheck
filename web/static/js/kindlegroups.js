@@ -1,30 +1,34 @@
 // Kindle → Setup → Your e-readers: the KOReader plugin and the Kindle app on one Kindle are listed
 // together. Each report (the plugin's, the app's) says which Kindle it belongs to ("Same Kindle as…"); names that
-// match ("Sam Paperwhite" and "Sam Paperwhite (Amazon reader)") are linked by NovelCheck by itself.
+// match ("Sam Paperwhite" and "Sam Paperwhite (Amazon reader)") are linked by NovelCheck by itself. An Xteink is always
+// a reader of its own.
 import { put } from "./api.js";
 import { esc, attempt } from "./ui.js";
 import { ago } from "./progress.js";
 
-const isApp = (d) => String(d.plugin_version || "").startsWith("app ");
+// An e-reader's reports come from the KOReader plugin ("1.70.0"), the Kindle app ("app 1.30.0") or the Xteink app ("xteink 1.0.0").
+export const kindOf = (d) => (/^(app|xteink) /.exec(d.plugin_version || "") || [])[1] || "plugin";
+export const versionOf = (d) => String(d.plugin_version || "").replace(/^(app|xteink) /, "");
+export const KIND_NAME = { plugin: "KOReader plugin", app: "Kindle app", xteink: "Xteink app" };
 const groupOf = (d, links) => links[d.name] || d.name;
 
 // devicesHTML lists the Kindles; badge(d) is the version chip (out of date or not).
 export function devicesHTML(devices, links, badge) {
-  if (!devices.length) return `<p class="text-xs text-slate-500">None yet. After installing, open <b>NovelCheck → Sync now</b> in KOReader, or <b>Sync now</b> in the Kindle app.</p>`;
+  if (!devices.length) return `<p class="text-xs text-slate-500">None yet. After installing, open <b>NovelCheck → Sync now</b> in KOReader, or <b>Sync now</b> in the Kindle or Xteink app.</p>`;
   const groups = new Map();
   for (const d of devices) {
     const g = groupOf(d, links);
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(d);
   }
-  const names = [...groups.keys()];
-  const part = (d, g) => `<li class="flex flex-wrap items-center justify-between gap-2 py-1"><span class="min-w-0">${isApp(d) ? "📱 Kindle app" : "📖 KOReader plugin"} ${badge(d)}<br>
+  const names = [...groups.keys()].filter((g) => groups.get(g).some((d) => kindOf(d) !== "xteink"));
+  const part = (d, g) => `<li class="flex flex-wrap items-center justify-between gap-2 py-1"><span class="min-w-0">${kindOf(d) === "plugin" ? "📖" : "📱"} ${KIND_NAME[kindOf(d)]} ${badge(d)}<br>
       <span class="text-xs text-slate-400">${esc(d.name)} · ${d.books} book${d.books === 1 ? "" : "s"}, ${d.in_library} in your library · reported ${esc(ago(d.reported_at))}</span></span>
-    ${names.length > 1 || groups.get(g).length > 1 ? `<label class="text-xs text-slate-400">Same Kindle as <select data-link="${esc(d.name)}" class="input mt-1 py-0.5 text-xs">
+    ${kindOf(d) !== "xteink" && (names.length > 1 || groups.get(g).length > 1) ? `<label class="text-xs text-slate-400">Same Kindle as <select data-link="${esc(d.name)}" class="input mt-1 py-0.5 text-xs">
       <option value="">(its own Kindle)</option>${names.filter((n) => n !== g || groups.get(g).length > 1).map((n) => `<option value="${esc(n)}" ${n === g && groups.get(g).length > 1 ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}</li>`;
   // a plugin and an app that are not linked yet: offer the link
   const loose = [...groups.entries()].filter(([, ds]) => ds.length === 1).map(([, ds]) => ds[0]);
-  const plugin = loose.find((d) => !isApp(d)), app = loose.find(isApp);
+  const plugin = loose.find((d) => kindOf(d) === "plugin"), app = loose.find((d) => kindOf(d) === "app");
   const hint = plugin && app ? `<p class="rounded bg-slate-800/60 p-2 text-xs text-slate-300">Are <b>${esc(plugin.name)}</b> (KOReader) and <b>${esc(app.name)}</b> (the app) the same Kindle?
       <button type="button" data-link-pair="${esc(plugin.name)}|${esc(app.name)}" class="btn-secondary ml-1 py-0.5 text-xs">Yes, same Kindle</button></p>` : "";
   return `${hint}<ul class="space-y-3">${[...groups.entries()].map(([g, ds]) => `<li class="rounded-lg border border-slate-800 p-2"><p class="font-semibold">${esc(g)}${ds.length > 1 ? ` <span class="text-xs font-normal text-slate-400">· plugin and app</span>` : ""}</p>

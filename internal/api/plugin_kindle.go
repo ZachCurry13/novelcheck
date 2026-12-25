@@ -192,7 +192,7 @@ func (s *Server) finishKindleFile(r *http.Request, userID int64, device, dest, r
 	return map[string]any{"stored": true, "locked": locked, "added_to_calibre": added, "on_nightstand": onShelf}
 }
 
-// handlePluginKindleChunk: PUT /kosync/plugin/kindle/chunk?device=&path=&mode=&mtime=&offset=&total= with the next
+// handlePluginKindleChunk: PUT (or POST) /kosync/plugin/kindle/chunk?device=&path=&mode=&mtime=&offset=&total= with the next
 // piece of a file as the body (about half a megabyte). The plugin sends a file in pieces so the Kindle's screen keeps
 // answering between them; offset 0 starts the file again, any other offset must be where the last piece ended
 // (409 with "have" says where to carry on). The last piece (offset + length = total) completes the file.

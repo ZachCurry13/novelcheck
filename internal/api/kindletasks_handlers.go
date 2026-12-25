@@ -113,7 +113,7 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"devices": devices, "device": device, "files": files, "duplicates": dups, "tasks": s.Store.KindleTasksOf(u.ID, 30),
-			"app": device != "" && s.Store.IsAppDevice(u.ID, device)})
+			"kind": s.Store.KindOfDevice(u.ID, device)})
 		return
 	}
 	var body struct {
@@ -188,7 +188,7 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 			args["folder"] = folder
 		}
 	case "remove_store": // the Kindle app: downloaded Amazon store books, which stay in the Amazon cloud
-		if !s.Store.IsAppDevice(u.ID, body.Device) {
+		if s.Store.KindOfDevice(u.ID, body.Device) != "app" {
 			writeErr(w, http.StatusBadRequest, "pick a Kindle that has the NovelCheck Kindle app")
 			return
 		}
@@ -264,7 +264,8 @@ func (s *Server) handleKindleTaskCancel(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// handlePluginTasks: GET /kosync/plugin/tasks?device= gives the Kindle its waiting tasks.
+// handlePluginTasks: GET /kosync/plugin/tasks?device=[&kind=xteink] gives the Kindle its waiting tasks. An Xteink gets only the
+// ones addressed to it: a task for whichever checks in first is meant for a Kindle.
 func (s *Server) handlePluginTasks(w http.ResponseWriter, r *http.Request) {
 	u := s.kosyncUser(w, r)
 	if u == nil {
@@ -277,7 +278,9 @@ func (s *Server) handlePluginTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []task{}
 	for _, t := range s.Store.WaitingKindleTasks(u.ID, strings.TrimSpace(r.URL.Query().Get("device"))) {
-		out = append(out, task{t.ID, t.Kind, json.RawMessage(t.Args)})
+		if t.Device != "" || r.URL.Query().Get("kind") != store.XteinkSource {
+			out = append(out, task{t.ID, t.Kind, json.RawMessage(t.Args)})
+		}
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"tasks": out, "home": s.homeAddress()}) // the home address rides along, so a change reaches every Kindle at its next sync
 }

@@ -77,7 +77,7 @@ func (s *Server) opdsUser(w http.ResponseWriter, r *http.Request) (*store.User, 
 			s.codeGuesses.fail(remoteHost(r))
 		}
 		w.Header().Set("WWW-Authenticate", `Basic realm="NovelCheck"`)
-		http.Error(w, "Use your NovelCheck username and the sync code from Settings → KOReader setup", http.StatusUnauthorized)
+		http.Error(w, "Use your NovelCheck username and the sync code from Kindle → Setup", http.StatusUnauthorized)
 		return nil, false
 	}
 	return u, true

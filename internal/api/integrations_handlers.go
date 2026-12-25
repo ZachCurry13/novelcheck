@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/version"
-	kindleplugin "github.com/zachcurry13/novelcheck/kindle-plugin"
 )
 
 // Admin → Integrations: the requests behind the page (the rows are built in integrations.go).
@@ -26,11 +25,12 @@ func (s *Server) pluginDevices() string {
 	behind := false
 	for _, r := range rows {
 		parts = append(parts, r.Device+": "+r.Plugin)
-		behind = behind || r.Plugin != kindleplugin.Version()
+		_, cur, target := kindleTarget(r.Plugin)
+		behind = behind || versionOlder(cur, target)
 	}
 	out := "On your e-readers: " + strings.Join(parts, " · ") + "."
 	if behind {
-		out += " An older one updates from its own menu: NovelCheck → Update plugin."
+		out += " An older one updates from its own menu (KOReader: NovelCheck → Update plugin)."
 	}
 	return out
 }

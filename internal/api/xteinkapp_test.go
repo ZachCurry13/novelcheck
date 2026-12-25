@@ -1,0 +1,330 @@
+package api_test
+
+import (
+	"bytes"
+	"crypto/md5"
+	"encoding/hex"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/zachcurry13/novelcheck/internal/api"
+	"github.com/zachcurry13/novelcheck/internal/config"
+	"github.com/zachcurry13/novelcheck/internal/covers"
+	"github.com/zachcurry13/novelcheck/internal/enrich"
+	"github.com/zachcurry13/novelcheck/internal/kosync"
+	"github.com/zachcurry13/novelcheck/internal/store"
+	xteinkapp "github.com/zachcurry13/novelcheck/xteink-app"
+)
+
+// xteink is a NovelCheck with a small library and an e-reader that runs the app (a stand-in: xteink-app/testdata).
+type xteink struct {
+	t             *testing.T
+	srv           *httptest.Server
+	st            *store.Store
+	admin         *client
+	lua, dir      string
+	data, library string
+	ids           map[string]int64
+}
+
+func newXteink(t *testing.T) *xteink {
+	x := &xteink{t: t, dir: t.TempDir(), data: t.TempDir(), library: t.TempDir(), ids: map[string]int64{}}
+	for _, name := range []string{"lua5.5", "lua5.4", "lua"} {
+		if p, err := exec.LookPath(name); err == nil && x.lua == "" {
+			x.lua = p
+		}
+	}
+	if x.lua == "" || runtime.GOOS != "linux" {
+		t.Skip("the app on a stand-in reader needs Linux with lua5.5 or lua5.4")
+	}
+	fake := fakeBooks(t)
+	x.srv, x.st = setupWith(t, func(s *api.Server) {
+		s.Cfg = config.Config{CalibreDir: x.library, DataDir: x.data, SessionDays: 1}
+		s.Covers = covers.Cache{Dir: t.TempDir(), OpenLibraryURL: fake.URL, SearchURL: fake.URL, GoogleURL: fake.URL, AmazonURL: fake.URL}
+		s.Worker.NewEnricher = func() *enrich.Client {
+			c := enrich.New("")
+			c.OpenLibraryURL, c.GoogleBooksURL = fake.URL, fake.URL
+			return c
+		}
+	})
+	_ = x.st.SetSetting(store.KeyModuleKOReader, "true")
+	_ = x.st.SetSetting(store.KeyLLMBaseURL, fake.URL)
+	_ = x.st.SetSetting(store.KeyLLMModel, "test-model")
+	x.admin = login(t, x.srv, "admin", "adminpass1")
+
+	x.book("The Quiet Harbor", "Mara Ellison", "Harbor Lights", 1, "epub", 63<<10, 1)
+	x.book("The Lantern Keeper", "Theo Marsh", "Lanterns", 1, "epub", 200<<10, 2)
+	x.book("The Lantern Keeper's Oath", "Theo Marsh", "Lanterns", 2, "epub", 5<<10, 2)
+	x.book("Salt & Starlight: A Novel of the Outer Islands and the People Who Stayed There", "Inés Calder", "", 0, "epub", 9<<20, 4)
+	x.book("Winter at Fallow House", "Priya Anand", "", 0, "pdf", 30<<10, -1)
+	x.book("A Paper Moon", "Oskar Lind", "", 0, "epub", 4<<10, 0)
+	for _, n := range []string{"Ash", "Birch", "Cedar", "Elm", "Fir", "Hazel", "Juniper", "Larch"} {
+		x.book("The "+n+" Tree", "June Whitlock", "Woodland", 0, "epub", 3<<10, 0)
+	}
+	u, _ := x.st.UserByName("admin")
+	_ = x.st.Enqueue(u.ID, x.ids["The Quiet Harbor"])
+	_ = x.st.Enqueue(u.ID, x.ids["The Lantern Keeper"])
+	_ = x.st.Enqueue(u.ID, x.ids["Winter at Fallow House"])
+	col, _ := x.st.CreateCollection(store.NewCollection{Name: "Trees and houses", Description: "Quiet books about places", By: "admin"})
+	_, _ = x.st.AddToCollection(col, []int64{x.ids["The Ash Tree"], x.ids["The Elm Tree"], x.ids["Winter at Fallow House"]}, nil)
+	x.source(xteinkapp.SignIn{})
+	return x
+}
+
+// book puts a book of this size into the library, with a cover and (level 0 or more) a rating.
+func (x *xteink) book(title, author, series string, index float64, format string, size, level int) {
+	dir := filepath.Join(x.library, author, strings.ReplaceAll(title, ":", "_"))
+	_ = os.MkdirAll(dir, 0o755)
+	file := filepath.Join(dir, "book."+format)
+	body := bytes.Repeat([]byte(title+" by "+author+". "), size/len(title)+1)[:size]
+	copy(body, "PK\x03\x04")
+	_ = os.WriteFile(file, body, 0o644)
+	pic := image.NewGray(image.Rect(0, 0, 200, 300))
+	for i := range pic.Pix {
+		pic.Set(i%200, i/200, color.Gray{uint8(60 + (i%200+i/200+int(title[len(title)/2])*3)%150)})
+	}
+	var jpg bytes.Buffer
+	_ = jpeg.Encode(&jpg, pic, nil)
+	_ = os.WriteFile(filepath.Join(dir, "cover.jpg"), jpg.Bytes(), 0o644)
+	cat, _ := x.st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	id, err := x.st.UpsertBook(title, author, "", "")
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	_ = x.st.SetBlurb(id, "A keeper of an old light finds letters that were never sent, and the people they were meant for.")
+	_ = x.st.AddCopy(cat, id, file, format, itoa(id))
+	_, _ = x.st.DB.Exec(`UPDATE books SET series = ?, series_index = ? WHERE id = ?`, series, index, id)
+	if level >= 0 {
+		_ = x.st.SaveAnalysis(id, store.Analysis{SpiceLevel: &level, SpiceReason: "Kissing, and one scene that ends at the bedroom door.", Confidence: "high", Model: "test-model",
+			SummaryVerdict: "A warm story about a town and its secrets."})
+	}
+	x.ids[title] = id
+}
+
+// source writes the app the reader runs.
+func (x *xteink) source(in xteinkapp.SignIn) {
+	src, err := xteinkapp.Source(in)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(x.dir, "index.lua"), src, 0o644)
+	}
+	if err != nil {
+		x.t.Fatal(err)
+	}
+}
+
+// run uses the app the way a script in xteink-app/testdata says. XTEINK_PICS=<folder> keeps the pictures of its screens.
+func (x *xteink) run(script string) {
+	x.t.Helper()
+	at := filepath.Join("..", "..", "xteink-app", "testdata")
+	out, err := exec.Command(x.lua, filepath.Join(at, "run.lua"), x.dir, x.srv.URL, filepath.Join(at, script)).CombinedOutput()
+	if to := os.Getenv("XTEINK_PICS"); to != "" {
+		_ = os.CopyFS(to, os.DirFS(filepath.Join(x.dir, "pics")))
+		_ = os.RemoveAll(filepath.Join(x.dir, "pics"))
+	}
+	if err != nil {
+		x.t.Fatalf("%s: %v\n%s", script, err, out)
+	}
+	if len(out) > 0 {
+		x.t.Logf("%s: %s", script, out)
+	}
+}
+
+// key is what the app signs its requests with.
+func (x *xteink) key() string {
+	_, ks := x.admin.do("GET", "/api/me/kosync", nil, false)
+	sum := md5.Sum([]byte(ks["code"].(string)))
+	return hex.EncodeToString(sum[:])
+}
+
+func TestXteinkApp(t *testing.T) {
+	x := newXteink(t)
+	const device = "Sam's Xteink"
+	x.run("first.lua")
+
+	// what the first evening left in NovelCheck
+	u, _ := x.st.UserByName("admin")
+	_, sync := x.admin.do("GET", "/api/me/reading-sync", nil, false)
+	devices := sync["devices"].([]any)
+	if one := devices[0].(map[string]any); len(devices) != 1 || one["name"] != device || one["plugin_version"] != "xteink "+xteinkapp.Version {
+		t.Fatalf("the reader's report: %v", devices)
+	}
+	if doc, _ := kosync.PartialMD5(filepath.Join(x.library, "Theo Marsh", "The Lantern Keeper", "book.epub")); !x.reported(u.ID, device, doc) {
+		t.Fatal("the fingerprint the app made is not the one KOReader makes")
+	}
+
+	// jobs for it, one it can't do and one for any Kindle
+	for _, task := range []map[string]any{{"kind": "selftest"}, {"kind": "download_books", "book_ids": []int64{x.ids["The Ash Tree"]}}, {"kind": "backup"}, {"kind": "tidy"}} {
+		task["device"] = device
+		if res, out := x.admin.do("POST", "/api/me/kindle-tasks", task, true); res.StatusCode != 200 {
+			t.Fatalf("%v: %d %v", task, res.StatusCode, out)
+		}
+	}
+	x.admin.do("POST", "/api/me/kindle-tasks", map[string]any{"kind": "report"}, true)
+	_ = x.st.SetSetting("home_address", strings.Replace(x.srv.URL, "127.0.0.1", "localhost", 1))
+	x.run("again.lua")
+
+	status := map[string]string{}
+	for _, task := range x.st.KindleTasksOf(u.ID, 30) {
+		status[task.Kind] = task.Status
+	}
+	for kind, want := range map[string]string{"selftest": "done", "download_books": "done", "backup": "done", "tidy": "waiting", "report": "waiting"} {
+		if status[kind] != want {
+			t.Errorf("the job %s is %q, not %q", kind, status[kind], want)
+		}
+	}
+	if a, b := x.st.RatingOf(u.ID, x.ids["The Quiet Harbor"]), x.st.RatingOf(u.ID, x.ids["The Lantern Keeper"]); a != 4 || b != 5 {
+		t.Errorf("stars: %v and %v", a, b)
+	}
+	var secs int64
+	for _, n := range x.st.ReadingByDay(u.ID, time.Now().AddDate(0, 0, -3), time.UTC) {
+		secs += n
+	}
+	if secs != 5400 {
+		t.Errorf("reading time: %d seconds", secs)
+	}
+	if left := x.st.LeftBooks(u.ID); len(left) != 0 {
+		t.Errorf("still to decide: %v", left)
+	}
+
+	// the backup: the person's files and the app's own, without the library's books and without the sign-in
+	root := filepath.Join(x.data, "kindle-backup", itoa(u.ID), device)
+	if got, _ := os.ReadFile(filepath.Join(root, "Documents", "Recipes.txt")); !bytes.Equal(got, bytes.Repeat([]byte("flour, sugar, butter\n"), 9000)) {
+		t.Errorf("the backup of a document: %d bytes", len(got))
+	}
+	key := x.key()
+	_ = filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		if b, _ := os.ReadFile(p); bytes.Contains(b, []byte(key)) || strings.HasSuffix(p, ".epub") || strings.HasSuffix(p, ".xtapp") {
+			t.Errorf("%s does not belong in the backup", p)
+		}
+		return nil
+	})
+	var bodies string
+	_ = x.st.DB.Get(&bodies, `SELECT group_concat(body, '') FROM device_logs`)
+	for _, want := range []string{"XTEINK APP LOG (a check", "folder Documents: files 1, write true", "library: 3 × "} {
+		if !strings.Contains(bodies, want) {
+			t.Errorf("the logs lack %q", want)
+		}
+	}
+	if strings.Contains(bodies, key) {
+		t.Error("the logs hold the sign-in")
+	}
+}
+
+// What goes wrong on the reader is told by itself, once, with the file and the line it happened in.
+func TestXteinkAppTellsItsProblems(t *testing.T) {
+	x := newXteink(t)
+	u, _ := x.st.UserByName("admin")
+	code, _ := x.st.KosyncCode(u.ID, false)
+	x.source(xteinkapp.NewSignIn(x.srv.URL, "admin", code, "Sam's Xteink"))
+	x.run("problems.lua")
+
+	logs, _ := x.st.RecentLogs(20)
+	var all string
+	for _, l := range logs {
+		all += l.Body + "\n"
+	}
+	at := regexp.MustCompile(`Problem: ui\.lua:(\d+): attempt to call`).FindStringSubmatch(all)
+	if at == nil {
+		t.Fatalf("no problem with its place in the logs:\n%s", all)
+	}
+	src, _ := os.ReadFile("../../xteink-app/app/ui.lua")
+	n, _ := strconv.Atoi(at[1])
+	if line := strings.Split(string(src), "\n")[n-1]; !strings.Contains(line, "polygon") {
+		t.Errorf("line %d of ui.lua is not where it broke: %s", n, line)
+	}
+	for _, want := range []string{"no new books, offline", "the report broke", "stack traceback", "GET /kosync/plugin/hidden: the reader never answered", "the app was closed in the middle of: "} {
+		if strings.Count(all, "Problem: ") == 0 || !regexp.MustCompile(`Problem: .*`+regexp.QuoteMeta(want)+`|`+regexp.QuoteMeta(want)).MatchString(all) {
+			t.Errorf("the logs lack %q", want)
+		}
+	}
+	if n := strings.Count(all, "Problem: ui.lua"); n != 1 {
+		t.Errorf("the same problem was told in full %d times", n)
+	}
+	if strings.Contains(all, x.key()) {
+		t.Error("the logs hold the sign-in")
+	}
+}
+
+// A kid's reader, set up with the file a parent downloads: signed in at once, and a book above the limit is only asked for.
+func TestXteinkAppForAKid(t *testing.T) {
+	x := newXteink(t)
+	x.admin.do("POST", "/api/admin/users", map[string]any{"username": "kid", "password": "kidpass12", "role": "restricted"}, true)
+	_, _ = x.st.DB.Exec(`UPDATE users SET max_spice = 1, ai_features = 1 WHERE username = 'kid'`)
+	kid, _ := x.st.UserByName("kid")
+	code, _ := x.st.KosyncCode(kid.ID, false)
+	x.source(xteinkapp.NewSignIn(x.srv.URL, "kid", code, "Kid's reader"))
+	x.run("kid.lua")
+	if _, q := x.admin.do("GET", "/api/requests", nil, false); len(q["open"].([]any)) != 1 {
+		t.Fatalf("what the kid asked for: %v", q)
+	}
+}
+
+// The downloads: signed in for the right person, never kept by a browser, and closed to everyone else.
+func TestXteinkAppDownload(t *testing.T) {
+	srv, st := setup(t)
+	_ = st.SetSetting(store.KeyModuleKOReader, "true")
+	admin := login(t, srv, "admin", "adminpass1")
+	for name, role := range map[string]string{"kid": "restricted", "parent": "editor"} {
+		admin.do("POST", "/api/admin/users", map[string]any{"username": name, "password": name + "pass12", "role": role}, true)
+	}
+	kid, _ := st.UserByName("kid")
+	mom, _ := st.UserByName("parent")
+	get := func(c *client, path string) int {
+		t.Helper()
+		res, err := c.http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		if res.StatusCode == 200 && (string(b[:4]) != "XTAP" || res.Header.Get("Cache-Control") != "no-store" || !strings.Contains(res.Header.Get("Content-Disposition"), xteinkapp.FileName())) {
+			t.Fatalf("%s: % x %v", path, b[:4], res.Header)
+		}
+		return res.StatusCode
+	}
+	parent, child := login(t, srv, "parent", "parentpass12"), login(t, srv, "kid", "kidpass12")
+	for _, c := range []struct {
+		who  *client
+		path string
+		want int
+	}{
+		{admin, "/api/me/xteink-app.xtapp?name=Bedside", 200}, {child, "/api/me/xteink-app.xtapp", 200},
+		{parent, "/api/admin/users/" + itoa(kid.ID) + "/xteink-app.xtapp", 200}, {admin, "/api/admin/users/" + itoa(mom.ID) + "/xteink-app.xtapp", 200},
+		{child, "/api/admin/users/" + itoa(mom.ID) + "/xteink-app.xtapp", 403}, {&client{t: t, base: srv.URL, http: http.DefaultClient}, "/api/me/xteink-app.xtapp", 401},
+		{&client{t: t, base: srv.URL, http: http.DefaultClient}, "/kosync/plugin/xteink-app.xtapp", 401},
+	} {
+		if got := get(c.who, c.path); got != c.want {
+			t.Errorf("%s: %d, not %d", c.path, got, c.want)
+		}
+	}
+	_ = st.SetSetting(store.KeyModuleKOReader, "false")
+	if got := get(admin, "/api/me/xteink-app.xtapp"); got != 403 {
+		t.Errorf("with e-readers off: %d", got)
+	}
+}
+
+// reported says whether the reader told NovelCheck about a file with this fingerprint.
+func (x *xteink) reported(userID int64, device, md5 string) bool {
+	for _, f := range x.st.DeviceFiles(userID, device) {
+		if f.MD5 == md5 {
+			return true
+		}
+	}
+	return false
+}

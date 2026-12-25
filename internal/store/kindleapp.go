@@ -99,9 +99,9 @@ func (s *Store) KindleWords(userID, bookID int64) []KindleWord {
 	return out
 }
 
-// IsAppDevice says whether a device's reports come from the Kindle app (Amazon's reader), not the KOReader plugin.
-func (s *Store) IsAppDevice(userID int64, device string) bool {
+// KindOfDevice says what one device's reports come from (DeviceKind).
+func (s *Store) KindOfDevice(userID int64, device string) string {
 	var v string
 	_ = s.DB.Get(&v, `SELECT plugin_version FROM device_info WHERE user_id = ? AND device = ?`, userID, device)
-	return strings.HasPrefix(v, "app ")
+	return DeviceKind(v)
 }

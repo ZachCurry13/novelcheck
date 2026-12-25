@@ -20,6 +20,43 @@ type DeviceBook struct {
 	FinishedOn string  `json:"finished_on"`
 	Percent    float64 `json:"percent"`   // how far KOReader (or, from the Kindle app, Amazon's reader) is in it (0 to 1)
 	OpenedAt   int64   `json:"opened_at"` // the Kindle app: when Amazon's reader last opened it (Unix seconds)
+	OpenedOn   string  `json:"opened_on"` // an Xteink knows only the day a book was last read ("2026-12-25"): readAt works out a time
+}
+
+// readAt gives each book of an Xteink's report a time, as the newest place counts when a book is read on two readers: now
+// when its place moved since the last report, the same time as before when it didn't, and for a book new to the list the end
+// of the day it was last read. It returns the books whose place moved.
+func (s *Store) readAt(userID int64, device string, books []DeviceBook) []int {
+	var was []struct {
+		File    string  `db:"filename"`
+		Percent float64 `db:"percent"`
+		At      int64   `db:"opened_at"`
+	}
+	_ = s.DB.Select(&was, `SELECT filename, percent, opened_at FROM device_books WHERE user_id = ? AND device = ?`, userID, device)
+	before := map[string]int{}
+	for i, w := range was {
+		before[w.File] = i
+	}
+	var moved []int
+	now := time.Now().Unix()
+	for i := range books {
+		b := &books[i]
+		day, err := time.ParseInLocation("2006-01-02", b.OpenedOn, time.Local)
+		if b.OpenedAt != 0 || err != nil {
+			continue
+		}
+		at, known := before[b.Filename]
+		switch {
+		case known && was[at].Percent != b.Percent:
+			b.OpenedAt = now
+			moved = append(moved, i)
+		case known && was[at].At > 0: // 0: kept by a NovelCheck that didn't know the day yet
+			b.OpenedAt = was[at].At
+		default:
+			b.OpenedAt = min(now, day.AddDate(0, 0, 1).Unix()-1)
+		}
+	}
+	return moved
 }
 
 // Device is an e-reader that has reported.
@@ -50,6 +87,7 @@ func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook)
 	for i, b := range books {
 		ids[i], ignored[i], how[i] = s.matchDevice(userID, b)
 	}
+	moved := s.readAt(userID, device, books)
 	tx, err := s.DB.Beginx()
 	if err != nil {
 		return 0, err
@@ -80,6 +118,11 @@ func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook)
 		}
 	}
 	s.FinishOnDevice(userID, done)
+	for _, i := range moved { // being read on the Xteink now
+		if ids[i] > 0 && !ignored[i] && books[i].Percent > 0 && !books[i].Finished {
+			_, _ = s.SyncReading(userID, ids[i], false)
+		}
+	}
 	for i, b := range books { // the Kindle app says how far each book is and when Amazon's reader last opened it: the reading log's estimates
 		if ids[i] > 0 && !ignored[i] && b.Percent > 0 && b.OpenedAt > 0 {
 			s.AddReadingMark(userID, ReadingMark{BookID: ids[i], Device: device, Pct: min(b.Percent, 1), At: b.OpenedAt})
@@ -170,6 +213,16 @@ func (s *Store) AutoLink(userID int64, device string) {
 	_ = s.LinkDevice(userID, base+AppDeviceSuffix, base)
 }
 
+// DeviceKind says what a device's reports come from: "app" (the Kindle app), "xteink" (the Xteink app) or "plugin" (KOReader's).
+func DeviceKind(version string) string {
+	for _, k := range []string{"app", XteinkSource} {
+		if strings.HasPrefix(version, k+" ") {
+			return k
+		}
+	}
+	return "plugin"
+}
+
 // linkTheOnlyPair joins an app and a plugin report that no name ties together ("Kindle (Amazon reader)", from an app
 // installed without a name, and "Sam Paperwhite") when the person has exactly one of each that is not linked yet: one
 // person with one app and one plugin has one Kindle. With more than one of either it is a guess, so nothing is joined.
@@ -185,9 +238,10 @@ func (s *Store) linkTheOnlyPair(userID int64) {
 		if links[r.Device] != "" {
 			continue
 		}
-		if strings.HasPrefix(r.Version, "app ") {
+		switch DeviceKind(r.Version) { // an Xteink is a reader of its own
+		case "app":
 			apps = append(apps, r.Device)
-		} else {
+		case "plugin":
 			plugins = append(plugins, r.Device)
 		}
 	}

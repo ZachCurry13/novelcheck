@@ -1,0 +1,130 @@
+-- Uses the app the way a person would, on the stand-in reader, against a NovelCheck test server:
+--   lua5.5 run.lua <folder> <server> <script>
+-- folder holds index.lua (the app) and becomes the reader's card and memory; pictures of the screens go to folder/pics.
+-- script is a file that gets the helpers below as its environment. Prints what went wrong and ends with 1, or nothing.
+local dir, server, script = arg[1], arg[2], arg[3]
+package.path = arg[0]:gsub('[^/]*$', '') .. '?.lua'
+local Reader, Canvas = require('reader'), require('canvas')
+
+local E = setmetatable({ server = server, dir = dir, Canvas = Canvas }, { __index = _G })
+local wrong, seen = {}, {}
+os.execute("mkdir -p '" .. dir .. "/pics'")
+
+local function days(back) return os.date('!%Y-%m-%d', os.time() - back * 86400) end
+E.day = days
+-- what the reader knows by itself: one book begun, one finished long ago whose file is gone, one never opened
+E.books = {
+  current = { id = 'r1', title = 'The Quiet Harbor', author = 'Mara Ellison', format = 'epub', percent = 40, page = 96, total_pages = 240, finished = false, read_sec = 5400 },
+  stats = { { id = 'r1', title = 'The Quiet Harbor', author = 'Mara Ellison', percent = 40, sec = 5400, finished = false, last_date = days(0) },
+    { id = 's9', title = 'A Paper Moon', percent = 100, sec = 20000, finished = true, last_date = days(300) } },
+  recent = { { id = 'r1', title = 'The Quiet Harbor', author = 'Mara Ellison', format = 'epub', percent = 40, finished = false } },
+  library = { { id = 'r1', title = 'The Quiet Harbor', author = 'Mara Ellison', format = 'epub', percent = 40, finished = false },
+    { id = 'r2', title = 'Field Notes', author = 'Unknown', format = 'txt', percent = 0, finished = false } },
+  days = { { date = days(1), id = 'r1', title = 'The Quiet Harbor', sec = 3600 }, { date = days(0), id = 'r1', title = 'The Quiet Harbor', sec = 1800 } },
+}
+E.reader = Reader.new(dir .. '/reader', E.books)
+
+function E.source()
+  local f = assert(io.open(dir .. '/index.lua'))
+  local s = f:read('a')
+  f:close()
+  return s
+end
+-- open starts the app and lets it work until it rests; twist may change the firmware's calls first
+function E.open(source, twist)
+  E.reader.twist = twist
+  E.reader:start(source or E.source())
+  E.draw()
+  E.reader:idle()
+  E.draw()
+end
+function E.draw(name)
+  local c = Canvas.new()
+  E.reader.app.on_draw(E.reader.ctx, c)
+  E.canvas = c
+  local first = c.texts[1] and c.texts[1].s or 'an empty screen'
+  for _, w in ipairs(c:check()) do
+    if not seen[w] then seen[w], wrong[#wrong + 1] = true, (name or first) .. ': ' .. w end
+  end
+  if name then c:save(dir .. '/pics/' .. name .. '.svg') end
+end
+local function words(with)
+  local out = {}
+  for _, t in ipairs(E.canvas.texts) do out[#out + 1] = t.s end
+  return table.concat(out, with or ' | ')
+end
+local function where(text, exact)
+  E.draw()
+  for _, t in ipairs(E.canvas.texts) do -- not the title at the top
+    if t.y > 58 and (exact and t.s == text or not exact and t.s:find(text, 1, true)) then return t end
+  end
+end
+-- shows and hides look at everything written, also at words that go on in the next line
+function E.shows(text)
+  E.draw()
+  if not words(' '):find(text, 1, true) then error('“' .. text .. '” is not on the screen: ' .. words(), 2) end
+end
+function E.hides(text)
+  E.draw()
+  if words(' '):find(text, 1, true) then error('“' .. text .. '” should not be on the screen: ' .. words(), 2) end
+end
+function E.touch(x, y, gesture)
+  local r = E.reader
+  r.app.on_input(r.ctx, { type = 'pointer', phase = 'down', x = x, y = y })
+  r.app.on_input(r.ctx, { type = 'pointer', phase = 'up', gesture = gesture or 'tap', x = x, y = y })
+end
+-- tap touches the words on the screen and waits until the app rests (or not: later)
+function E.tap(text, later)
+  local t = where(text, true) or where(text)
+  if not t then error('there is no “' .. text .. '” to tap: ' .. words(), 2) end
+  E.touch(math.floor(t.x + t.w / 2), math.floor(t.y + t.h / 2))
+  E.draw()
+  if not later then
+    E.reader:idle()
+    E.draw()
+  end
+end
+-- find turns pages, from the first one on, until the words are there, then taps them
+function E.find(text)
+  for _ = 1, 30 do E.reader.app.on_input(E.reader.ctx, { type = 'pointer', phase = 'up', gesture = 'swipe_down', x = 240, y = 400 }) end
+  for _ = 1, 30 do
+    if where(text) then return E.tap(text) end
+    local before = words()
+    E.touch(240, 400, 'swipe_left')
+    E.draw()
+    if words() == before then break end
+  end
+  error('“' .. text .. '” is on no page: ' .. words(), 2)
+end
+function E.key(k)
+  local kept = E.reader.app.on_input(E.reader.ctx, { type = 'key', key = k, phase = 'down' })
+  E.reader.ms = E.reader.ms + 1000
+  E.reader:idle()
+  E.draw()
+  return kept
+end
+function E.type(...) for _, s in ipairs({ ... }) do table.insert(E.reader.typed, s) end end
+function E.close() E.reader:leave() end
+function E.file(path)
+  local f = io.open(dir .. '/reader/' .. path, 'rb')
+  if not f then return nil end
+  local s = f:read('a')
+  f:close()
+  return s
+end
+function E.put(path, s)
+  local f = assert(io.open(dir .. '/reader/' .. path, 'wb'))
+  f:write(s)
+  f:close()
+end
+
+local ok, err = xpcall(assert(loadfile(script, 't', E)), debug.traceback)
+if not ok then wrong[#wrong + 1] = err end
+if #wrong > 0 then
+  pcall(E.close) -- which writes the app's log
+  local log = E.file('storage/log.json')
+  print(table.concat(wrong, '\n'))
+  if E.reader.app then print('asked: ' .. table.concat(E.reader.asked, ', ', math.max(1, #E.reader.asked - 15))) end
+  if log then print('log: ' .. log) end
+  os.exit(1)
+end
