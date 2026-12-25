@@ -54,7 +54,7 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
         <button type="button" data-kt-keep="${gi}" class="btn-ghost mt-1 py-0.5 text-xs">Keep the ★ copy, delete the others</button></li>`).join("")}</ul>` : ""}`}
     <h4 class="label">Books on this ${it} (${r.files.length})</h4>
     ${xteink ? `<p class="mb-1 text-xs text-slate-400">Books that came from NovelCheck can be deleted from here; they stay in your library. Any other is deleted on the reader itself.</p>` : ""}
-    <ul class="max-h-80 divide-y divide-slate-800 overflow-auto text-sm">${r.files.map(file).join("") || `<li class="py-2 text-slate-500">No books reported yet.</li>`}</ul>
+    <ul class="max-h-80 divide-y divide-slate-800 overflow-auto pr-2 text-sm">${r.files.map(file).join("") || `<li class="py-2 text-slate-500">No books reported yet.</li>`}</ul>
     <p class="mt-2 flex flex-wrap items-center gap-2">${r.kind === "app" ? `<button type="button" data-kt="remove_store" class="btn-secondary py-1 text-sm">Remove the ticked store books (they stay in the Amazon cloud)</button>` : ""}<button type="button" data-kt="delete_books" class="btn-secondary py-1 text-sm">Delete the ticked books from the ${it}</button>
       ${xteink ? "" : `<input id="kt-folder" class="input w-44" placeholder="folder under Books" maxlength="60"><button type="button" data-kt="move_books" class="btn-secondary py-1 text-sm">Move the ticked books there</button>`}</p>
     <h4 class="label mt-4">Send library books to this ${it}</h4>

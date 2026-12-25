@@ -42,7 +42,7 @@ function rowHTML(b) {
 // whatsOn says which NovelCheck parts are on a Kindle and how they share the work.
 function whatsOn(ds) {
   const has = (k) => ds.some((d) => kindOf(d) === k), app = has("app"), plugin = has("plugin");
-  if (has("xteink")) return "NovelCheck syncs and backs this reader up while it is open there. Make it the reader's home screen (More, then Settings, in the app) and it opens after every book.";
+  if (has("xteink")) return "NovelCheck syncs and backs this reader up when it is opened there. As the reader's sleep screen (More, then Settings, in the app) it also sends your place and reading time each time the reader goes to sleep.";
   if (app && plugin) return "Both are on this Kindle. The KOReader plugin backs it up and syncs your reading; the Kindle app picks books and shows your Amazon library. Either works alone.";
   if (app) return "Only the Kindle app is on this Kindle. To read in KOReader too, open the app's Menu and choose Install the KOReader plugin.";
   return "Only the KOReader plugin is on this Kindle. To use NovelCheck from the Kindle's home screen too, open KOReader's NovelCheck icon, then More > Settings > Install the Kindle app.";

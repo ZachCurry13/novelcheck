@@ -1,4 +1,4 @@
-// Reading stats, the Calendar tab: a month you can move through (darker = more
+// Reading stats, the Calendar tab: a month you can move through (a stronger color = more
 // reading, tap a day to see it) and the last year at a glance.
 import { esc } from "./ui.js";
 import { byDay, dayKey, fmtDur } from "./statscalc.js";
@@ -25,7 +25,7 @@ export function calendarTab(m, month) {
       <button type="button" data-month="1" class="btn-ghost px-3 py-1" aria-label="Next month">›</button></div>
     <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-500">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<span>${x}</span>`).join("")}</div>
     <div class="grid grid-cols-7 gap-1">${cells.join("")}</div>
-    <p class="text-xs text-slate-500">Darker means longer. Tap a day to see it.</p></div>
+    <p class="text-xs text-slate-500">A stronger color means longer. Tap a day to see it.</p></div>
     <div class="card space-y-2"><h2 class="text-xl font-semibold">The last year</h2>${yearHeat(days)}</div>`;
 }
 
