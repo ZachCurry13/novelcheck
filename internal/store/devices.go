@@ -25,8 +25,9 @@ type DeviceBook struct {
 
 // readAt gives each book of an Xteink's report a time, as the newest place counts when a book is read on two readers: now
 // when its place moved since the last report, the same time as before when it didn't, and for a book new to the list the end
-// of the day it was last read. It returns the books whose place moved, and the ones finished since the last report.
-func (s *Store) readAt(userID int64, device string, books []DeviceBook) (moved, ended []int) {
+// of the day it was last read (now when it is the one being read). It returns the books whose place moved, and the ones
+// finished since the last report.
+func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading bool) (moved, ended []int) {
 	var was []struct {
 		File    string  `db:"filename"`
 		Percent float64 `db:"percent"`
@@ -54,7 +55,7 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook) (moved, 
 			}
 		}
 		switch {
-		case known && was[at].Percent != b.Percent:
+		case known && was[at].Percent != b.Percent, !known && reading:
 			b.OpenedAt = now
 			moved = append(moved, i)
 		case known && was[at].At > 0: // 0: kept by a NovelCheck that didn't know the day yet
@@ -88,20 +89,33 @@ func (s *Store) SaveDeviceInfo(userID int64, device, version string) {
 // file to the library by its fingerprint (known from downloads) or its title.
 // It returns how many matched.
 func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook) (int, error) {
+	return s.saveDeviceBooks(userID, device, books, false)
+}
+
+// SaveDevicePlace updates the book being read in a device's list and leaves the others alone: what an Xteink says when it goes
+// to sleep. It reports whether the book is in the library.
+func (s *Store) SaveDevicePlace(userID int64, device string, book DeviceBook) (bool, error) {
+	n, err := s.saveDeviceBooks(userID, device, []DeviceBook{book}, true)
+	return n > 0, err
+}
+
+func (s *Store) saveDeviceBooks(userID int64, device string, books []DeviceBook, reading bool) (int, error) {
 	ids := make([]int64, len(books))
 	ignored := make([]bool, len(books))
 	how := make([]string, len(books))
 	for i, b := range books {
 		ids[i], ignored[i], how[i] = s.matchDevice(userID, b)
 	}
-	moved, ended := s.readAt(userID, device, books)
+	moved, ended := s.readAt(userID, device, books, reading)
 	tx, err := s.DB.Beginx()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM device_books WHERE user_id = ? AND device = ?`, userID, device); err != nil {
-		return 0, err
+	if !reading {
+		if _, err := tx.Exec(`DELETE FROM device_books WHERE user_id = ? AND device = ?`, userID, device); err != nil {
+			return 0, err
+		}
 	}
 	now, matched := time.Now().Unix(), 0
 	for i, b := range books {

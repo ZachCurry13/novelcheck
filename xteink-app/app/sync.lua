@@ -7,13 +7,20 @@ local J = require('job')
 local R = require('reader')
 local D = require('down')
 local T = require('trouble')
+local B = require('report')
 local S = { v = {} }
 
+-- asleep takes over what the sleep screen (lock.lua) sent in the meantime, for the line under the book being read
+function S.asleep()
+  local p, k = S.v.place, C.read('lock.json')
+  if k and k.place and (not p or k.place.at > p.at) then S.v.place = k.place end
+end
 function S.load()
   S.v = C.read('sync.json') or {}
   S.v.left, S.v.unsent = S.v.left or {}, S.v.unsent or {}
+  S.asleep()
 end
-function S.save() C.write('sync.json', S.v) end
+function S.save() return C.write('sync.json', S.v) end
 -- ask makes a request inside a job: the answer, or nil, why not and the status
 function S.ask(o) return J.wait(function(done)
   o.done = done
@@ -34,13 +41,6 @@ function S.sent(b)
   return S.busy and 'Sending to NovelCheck…' or 'Not sent to NovelCheck yet'
 end
 
-local function row(b, g)
-  local percent = b.finished and 1 or (b.percent or 0) / 100
-  g = g or {}
-  return { md5 = g.md5 or '', filename = g.name or b.title .. '.' .. (b.format or 'epub'), title = g.title or b.title, author = g.author or b.author or '',
-    format = g.format or b.format or 'epub', size = g.size or 0, percent = percent, opened_on = b.last or '', finished = b.finished == true, finished_on = b.finished and b.last or '' }
-end
-
 -- report says what is on the reader. NovelCheck notes a book as gone only when this app had downloaded it.
 function S.report()
   R.load()
@@ -49,10 +49,10 @@ function S.report()
   local rows, named = {}, {}
   for _, g in pairs(D.got) do
     local b = R.find(g.title, g.author) or { title = g.title }
-    rows[#rows + 1], named[b] = row(b, g), true
+    rows[#rows + 1], named[b] = B.book(b, g), true
   end
   for _, b in ipairs(R.all) do
-    if b.here and not named[b] and #rows < 499 then rows[#rows + 1] = row(b) end
+    if b.here and not named[b] and #rows < 499 then rows[#rows + 1] = B.book(b) end
   end
   local now = R.current()
   local r, err = S.post('device', { device = C.v.device, plugin_version = 'xteink ' .. A.version, books = rows })
@@ -70,18 +70,20 @@ function S.report()
   return true
 end
 
+-- who makes the look-up of a book the reader names by its title
+local function who()
+  local got = B.downloads(D.got)
+  return function(title)
+    local b = R.find(title, nil, true) or { title = title }
+    return B.book(b, got(title, b.author))
+  end
+end
+
 -- days sends the reading time by day since the last sync; the day before is sent again, as it may have grown
 local function days()
   if not S.v.newest then return A.log('this NovelCheck does not take reading time yet') end -- one from before this app
-  local to, rows = A.day(), {}
-  for _, d in ipairs(R.days(A.date((S.v.days or to - 364) - 1), A.date(to))) do
-    local sec = math.floor(tonumber(d.sec) or 0)
-    if sec > 0 and type(d.title) == 'string' and #rows < 2000 then
-      local md5, author = '', (R.find(d.title, nil, true) or {}).author or ''
-      for _, g in pairs(D.got) do if R.same(g.title, d.title) then md5 = g.md5 end end
-      rows[#rows + 1] = { date = d.date, title = d.title, author = author, md5 = md5, seconds = sec }
-    end
-  end
+  local to = A.day()
+  local rows = B.days((S.v.days or to - 364) - 1, who())
   if #rows > 0 then
     local r, err = S.post('reading-days', { device = C.v.device, days = rows })
     if not r then return A.log('reading time not sent: ' .. tostring(err)) end
@@ -90,13 +92,48 @@ local function days()
   S.v.days = to
 end
 
+-- passages sends what someone picked in a book with the reader's button "To NovelCheck". It is kept here first and then cleared on
+-- the reader, so that nothing gets lost without a connection or while the book isn't in the library: that gives a sentence for
+-- the person, once. The sleep screen has sent some already (seq), but can't clear them.
+local function passages()
+  local wait, seq = S.v.passages or {}, (C.read('lock.json') or {}).seq
+  repeat
+    local rows, last, n = B.passages(seq, who())
+    for _, b in ipairs(rows) do wait[#wait + 1] = b end
+    S.v.passages = wait[1] and wait
+    if last == 0 or not S.save() or not A.try(function() A.ctx.inbox:ack(last) return true end) then break end
+    local k = C.read('lock.json')
+    if k and k.seq then -- the reader may count from one again
+      k.seq = nil
+      C.write('lock.json', k)
+    end
+    seq = nil
+  until n < 50
+  if not wait[1] then return end
+  local r, err = S.post('highlights', { device = C.v.device, books = wait })
+  if not r then return A.log('passages not sent: ' .. tostring(err)) end
+  local left, lost = {}, nil
+  for i, b in ipairs(wait) do
+    local ok = r.ok and r.ok[i]
+    A.log(A.count(#b.highlights, 'passage') .. ' of ' .. b.title .. (ok and ' sent' or ': not in the library'))
+    if not ok then
+      if not b.told then lost = 'NovelCheck has no “' .. b.title .. '” yet. What you sent from it waits here until it does.' end
+      left[#left + 1], b.told = b, true
+    end
+  end
+  S.v.passages = left[1] and left
+  S.save()
+  return lost
+end
+
 -- sendlog sends the app's own log to NovelCheck's bug log, with the problems it hasn't heard of: once a day, and by itself when
 -- something goes wrong (trouble.lua). What was sent is cleared here, so it isn't reported again every day.
 function S.sendlog(why, more)
   local n, fresh = #A.lines, T.fresh()
   local problems, told = T.text()
   local parts = { 'XTEINK APP LOG (' .. why .. (fresh and why ~= 'a problem' and ', with a problem' or '') .. ')\n' .. T.about() }
-  for _, s in ipairs({ problems, more or '', table.concat(A.lines, '\n') }) do if s ~= '' then parts[#parts + 1] = s end end
+  local asleep = table.concat((C.read('lock.json') or {}).log or {}, '\n')
+  for _, s in ipairs({ problems, more or '', asleep ~= '' and 'SLEEP SCREEN\n' .. asleep or '', table.concat(A.lines, '\n') }) do if s ~= '' then parts[#parts + 1] = s end end
   local r, err = S.post('debug', { device = C.v.device, version = 'xteink ' .. A.version, text = table.concat(parts, '\n\n') })
   if r then
     A.lines = table.move(A.lines, n + 1, #A.lines, 1, {})
@@ -122,6 +159,7 @@ local function all(by_hand)
   local ok, why = S.report()
   require('update').check()
   days()
+  local lost = passages()
   require('tasks').run(t.tasks or {})
   if C.v.nightstand then
     local up = S.ask({ path = '/kosync/plugin/up-next', big = true })
@@ -145,7 +183,7 @@ local function all(by_hand)
     if not told then S.v.checked = nil end
   elseif T.fresh() or A.now().epoch - (S.v.log or 0) >= 86400 then told = S.sendlog('after a sync') end
   if told then S.v.log = A.now().epoch end
-  if by_hand and not A.note then A.say(ok and 'In step with NovelCheck.' or why) end
+  if lost or by_hand and not A.note then A.say(lost or ok and 'In step with NovelCheck.' or why) end
 end
 
 function S.run(by_hand)

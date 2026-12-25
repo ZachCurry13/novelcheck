@@ -5,8 +5,10 @@
   "author": "NovelCheck",
   "description": "Your Nightstand, spice levels, downloads, reading time and backups, in step with your own NovelCheck server.",
   "entry": "index.lua",
-  "api": "2.34",
+  "api": "2.39",
   "permissions": ["net", "reader", "folders"],
   "home": true,
-  "requires": ["pointer"]
+  "requires": ["pointer"],
+  "lockscreen": { "enabled": true, "entry": "lockscreen.lua", "interval_sec": 3600, "net": true },
+  "reader_actions": [{ "id": "send", "on": ["text"], "name": "To NovelCheck" }]
 }

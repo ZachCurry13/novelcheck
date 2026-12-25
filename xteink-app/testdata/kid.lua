@@ -1,5 +1,6 @@
 -- A kid's reader: the file is signed in already, and NovelCheck decides which books show.
 open()
+tap('Not now') -- the question about the sleep screen
 shows('Nothing here yet.')
 draw('40-kid-home')
 tap('Search')

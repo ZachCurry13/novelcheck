@@ -45,7 +45,7 @@ function Canvas:rect(x, y, w, h, o)
   num(x, y, w, h)
   assert(w > 0 and h > 0, 'a box without size')
   if x < 0 or y < 0 or x + w > 480 or y + h > 800 then self.wrong[#self.wrong + 1] = ('box outside the screen: %d %d %d %d'):format(x, y, w, h) end
-  if o and o.fill then self:add('<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="#111"/>', x, y, w, h, o.radius or 0)
+  if o and o.fill then self:add('<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="%s"/>', x, y, w, h, o.radius or 0, o.color == 0 and '#fbfaf6' or '#111')
   else self:add('<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="none" stroke="#111" stroke-width="%s"/>', x, y, w, h, o and o.radius or 0, o and o.line_width or 1) end
 end
 function Canvas:polygon(p, o)

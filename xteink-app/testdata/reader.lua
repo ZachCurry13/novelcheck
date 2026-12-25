@@ -5,6 +5,7 @@ local json = require('json')
 local Canvas = require('canvas')
 local Reader = {}
 Reader.__index = Reader
+require('lockscreen')(Reader)
 
 local function sh(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
 local function slurp(path)
@@ -76,7 +77,7 @@ local FOLDERS = { 'Pushed Books', 'Downloads', 'Documents', 'Public', 'Pictures'
 
 -- new starts a reader: dir is its card and memory, books its own data ({current, stats, recent, library, days})
 function Reader.new(dir, books)
-  local r = setmetatable({ dir = dir, books = books, timers = {}, ms = 0, typed = {}, opened = {}, n = 0, home = false, asked = {} }, Reader)
+  local r = setmetatable({ dir = dir, books = books, timers = {}, ms = 0, typed = {}, opened = {}, inbox = {}, later = 0, n = 0, home = false, asked = {} }, Reader)
   os.execute('mkdir -p ' .. sh(dir .. '/storage') .. ' ' .. sh(dir .. '/files'))
   for _, f in ipairs(FOLDERS) do os.execute('mkdir -p ' .. sh(dir .. '/card/' .. f)) end
   return r
@@ -143,9 +144,9 @@ function Reader:context()
   function ctx.files:folder(name) for _, f in ipairs(FOLDERS) do if f == name then return files(r.dir .. '/card/' .. name, free, not name:match('^Pushed [IF]') and name ~= 'Fonts') end end return nil, 'invalid_argument' end
   ctx.net = { request = function(_, o, fn) return r:request(o, fn) end, keep_wifi = function(_, ms) assert(math.type(ms) == 'integer') end }
   ctx.clock = { millis = function() return r.ms end, now = function()
-    local t = os.time()
+    local t = os.time() + r.later
     local d = os.date('!*t', t)
-    return { epoch_sec = t, local_sec = t, hour = d.hour, minute = d.min, second = d.sec, year = d.year, month = d.month, day = d.day, valid = true }
+    return { epoch_sec = t, local_sec = t, hour = d.hour, minute = d.min, second = d.sec, year = d.year, month = d.month, day = d.day, valid = true, hour12 = r.twelve == true }
   end }
   ctx.hash, ctx.hex = { md5 = digest('md5sum') }, { encode = function(_, s) return (s:gsub('.', function(c) return ('%02x'):format(c:byte()) end)) end }
   ctx.device = { firmware = '26122502', model = 'XTEINK X4 Pro', battery = function() return { percent = 84, charging = false } end, display = function() return { dark = false } end }
@@ -156,16 +157,21 @@ function Reader:context()
     if answer then ctx:after(1, function() fn(ctx, answer) end) end
     return true
   end }
-  ctx.image = { decode = function(_, s)
+  local function decode(s, w, h)
     assert(s:sub(1, 3) == '\xFF\xD8\xFF', 'only JPEG is safe')
     spit(r.dir .. '/pic', s)
     local p = io.popen('base64 -w0 ' .. sh(r.dir .. '/pic'))
-    local img = { width = 140, height = 210, data = p:read('a') }
+    local img = { width = w, height = h, data = p:read('a') }
     p:close()
     function img:release() self.data = nil end
     return img
-  end }
-  ctx.reader = { current = list('current'), books = list('recent'), all_books = list('stats'), cover = function() return nil, 'not_found' end,
+  end
+  ctx.image = { decode = function(_, s) return decode(s, 140, 210) end }
+  ctx.reader = { current = list('current'), books = list('recent'), all_books = list('stats'),
+    cover = function(_, _, o) -- the one inside the book, at the size asked for; the reader's own small one is missing
+      if o and o.source == 'epub' and r.books.cover then return decode(r.books.cover, o.max_h * 2 // 3, o.max_h) end
+      return nil, 'not_found'
+    end,
     library = function(_, o) if (o.limit or 0) > 100 then return nil, 'invalid_argument' end return r.books.library end,
     book_days = function(_, from, to)
       local out = {}
@@ -186,18 +192,23 @@ function Reader:context()
     r.timers[#r.timers + 1] = { at = r.ms + ms, n = r.n, fn = fn }
     return { cancel = function() end }
   end
+  self:sleeping(ctx)
   return ctx
 end
 
--- start runs the app from the beginning, as after leaving it. The app sees only what the firmware gives it.
-function Reader:start(source)
+-- start runs the app from the beginning, as after leaving it.
+function Reader:start(source) self:run(source, '@index.lua') end
+
+-- run gives a file only what the firmware gives it; less takes away some more.
+function Reader:run(source, name, less)
   self.timers, self.job, self.hung = {}, nil, nil
   local env = { math = math, string = string, table = table, utf8 = utf8, coroutine = coroutine }
   for _, k in ipairs({ 'assert', 'error', 'ipairs', 'next', 'pairs', 'pcall', 'select', 'setmetatable', 'getmetatable', 'tonumber', 'tostring', 'type', 'rawget', 'rawset' }) do env[k] = _G[k] end
   for _, k in ipairs(self.with or {}) do env[k] = _G[k] end -- what only some firmware may give an app
-  assert(load(source, '@index.lua', 't', env))()
+  assert(load(source, name, 't', env))()
   self.app = env
   local ctx = self:context()
+  if less then less(ctx) end
   if self.twist then self.twist(ctx) end
   env.on_load(ctx)
 end

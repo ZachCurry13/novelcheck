@@ -5,20 +5,9 @@ local A = require('app')
 local C = require('conf')
 local J = require('job')
 local N = require('net')
-local P = require('package')
 local T = { list = {} }
 local doing, crashes, open, most = nil, 0, nil, 0
 local noting, waiting, resting, sent = false, false, false, nil
-
--- readable turns a line of the one file this app is packed as into the file and the line it was written in
-local function readable(text)
-  text = tostring(text):gsub('%[string "[^"]*"%]', 'index')
-  return (text:gsub('[%w%._/%-]+:(%d+)([:>])', function(n, after)
-    local name, first
-    for _, m in ipairs(P.lines) do if m[1] <= tonumber(n) then first, name = m[1], m[2] end end
-    return name and name .. '.lua:' .. tonumber(n) - first + 1 .. after
-  end))
-end
 
 -- memory is what the app uses now, in the firmware's own measure; most is the highest seen since it opened
 local function memory()
@@ -69,11 +58,6 @@ function A.problem(text)
   noting = false
   soon()
 end
-function A.failed(err)
-  local text = readable(err)
-  A.problem(text:sub(1, 1500))
-  return text:match('^[^\n]*')
-end
 
 -- at notes on the card what the app is about to do. When the reader closes it in the middle (out of memory, too slow), the next
 -- start can say what that was. After three quiet seconds the app is doing nothing. Until the first screen is drawn it stays at
@@ -112,6 +96,12 @@ function T.load()
     A.problem('the app was closed in the middle of: ' .. doing)
   elseif was.open then A.log('the last visit had no end: asleep or switched off?') end
   A.log('open, version ' .. A.version)
+  local k = C.read('lock.json')
+  if k and k.problem then -- the sleep screen had one and could not tell it
+    A.problem('on the sleep screen: ' .. k.problem)
+    k.problem = nil
+    C.write('lock.json', k)
+  end
   local why = crashes > 1 and 'NovelCheck was closed ' .. crashes .. ' times in a row, in the middle of: ' .. tostring(doing) or nil
   A.at('opening')
   soon()

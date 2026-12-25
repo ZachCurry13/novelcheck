@@ -7,6 +7,15 @@ local M = require('menu')
 local S = require('sync')
 local T = {}
 
+local SLEEP = [[
+The reader asks whether NovelCheck may be the sleep screen. Tap OK there.
+
+It shows only while the reader's own setting is right: Settings, Display, Off wallpaper must be on Default.
+
+To try it, open a book, then put the reader to sleep. The cover comes up at once, and some ten seconds later the line at the bottom says that it is in step with NovelCheck.
+
+Settings, NovelCheck as sleep screen, switches it off again.]]
+
 local EVERY = { { 15, 'Each time it opens', 'At most every 15 minutes' }, { 180, 'Every 3 hours', 'When NovelCheck opens' }, { 720, 'Every 12 hours', 'When NovelCheck opens' }, { 0, 'Only when I tap Sync now' } }
 
 local function folders()
@@ -33,6 +42,32 @@ local function home(is)
     A.problem('not taken as the home screen: ' .. tostring(err))
     A.say('This firmware does not let an app be the home screen (' .. tostring(err) .. ').')
   end
+end
+
+-- asleep says whether NovelCheck is the sleep screen (lock.lua); sleep switches it. The reader asks the person itself, and shows
+-- it only while its own setting for the screen is on Default, which an app can't see.
+local function asleep() return A.ctx.lockscreen ~= nil and A.try(function() return A.ctx.lockscreen:is_default() end) == true end
+local function sleep()
+  local L = A.ctx.lockscreen
+  if not L then return A.say('This firmware does not let an app be the sleep screen.') end
+  if asleep() then
+    A.try(function() L:clear_default() end)
+    return A.say("The reader's own sleep screen is back.")
+  end
+  local ok, err = A.try(function() return L:set_default() end)
+  if err or ok == false then
+    A.problem('not taken as the sleep screen: ' .. tostring(err))
+    return A.say('The reader did not take it (' .. tostring(err) .. ').')
+  end
+  A.go(M.page('Sleep screen', SLEEP, 'More'))
+end
+
+-- offer asks once whether it is wanted, as nobody would look for it
+function T.offer()
+  if C.v.offered or not A.ctx.lockscreen or asleep() then return end
+  C.set('offered', true)
+  M.ask('Sleep screen', 'When the reader sleeps, it can show the cover of your book with your place in it. Each time it goes to sleep it then sends your place and reading time to NovelCheck by itself, without opening this app.', {
+    { 'Use it', sleep }, { 'Not now' } })
 end
 
 -- space offers to delete downloads that are finished
@@ -63,7 +98,7 @@ local function about()
   local fw = A.try(function() return A.ctx.device.firmware end)
   A.go(M.page('About', 'NovelCheck for Xteink, version ' .. A.version .. '\nReader firmware ' .. tostring(fw or 'unknown') .. '\n\nServer: ' .. C.v.server .. '\nSigned in as ' .. C.v.user ..
     '\nAt home it uses: ' .. ((C.v.home or '') ~= '' and C.v.home or 'the same address (an admin can set a home address in NovelCheck)') ..
-    '\n\nNovelCheck syncs while it is open: when you open it, or after every book when it is the home screen. An app can not work in the background on this reader.' ..
+    '\n\nNovelCheck syncs while it is open: when you open it, or after every book when it is the home screen. As the sleep screen it also sends your place, your reading time and what you picked in a book each time the reader goes to sleep. More than that an app can not do in the background on this reader.' ..
     '\n\nThe backup holds the shared folders (Documents, Downloads, Public, Pushed Books, pictures, fonts), your settings here and your reading history. It can not reach books in other folders of the card or the settings of the reader itself.' ..
     '\n\nWhen something goes wrong, the app sends a note to your own NovelCheck by itself: what it was doing, its last steps (they can name books), the firmware and the battery. Never your password or sync key, and nothing goes to anyone else.', 'More'))
 end
@@ -78,11 +113,12 @@ function T.screen()
   local s = M.screen({ title = 'Settings', tab = 'More', rows = function()
     local every
     for _, e in ipairs(EVERY) do if e[1] == C.v.every then every = e[2] end end
-    local is = A.try(function() return A.ctx.system:is_home() end) == true
+    local is, dark, k = A.try(function() return A.ctx.system:is_home() end) == true, asleep(), C.read('lock.json') or {}
     return {
       { 'Sync by itself', every or 'Every ' .. C.v.every .. ' minutes', function()
-        M.choose('Sync by itself', 'An app only runs while it is open. As the home screen it opens after every book, so it can keep NovelCheck up to date without you.', EVERY, C.v.every, function(v) C.set('every', v) end)
+        M.choose('Sync by itself', 'An app only runs while it is open. As the home screen it opens after every book, and as the sleep screen it sends your place whenever the reader sleeps.', EVERY, C.v.every, function(v) C.set('every', v) end)
       end },
+      { 'NovelCheck as sleep screen', not dark and 'Your book and place, and it syncs' or k.ran and 'Last shown ' .. A.clock(k.ran) or 'Set Display, Off wallpaper to Default', sleep, mark = dark },
       { 'NovelCheck as home screen', 'Opens after every book and syncs', function() home(is) end, mark = is },
       { 'Get my Nightstand by itself', 'Downloads new books at each sync', flip('nightstand'), mark = C.v.nightstand },
       { 'Ask for stars', 'When you finish a book', flip('stars'), mark = C.v.stars },

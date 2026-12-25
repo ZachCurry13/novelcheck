@@ -34,6 +34,12 @@ func (f pluginFile) device() store.DeviceBook {
 		Title: f.Title, Author: f.Author}
 }
 
+// bookHighlights is a book as a reader names it, with what was marked in it.
+type bookHighlights struct {
+	pluginFile
+	Highlights []pluginHighlight `json:"highlights"`
+}
+
 // handlePluginHighlights: POST /kosync/plugin/highlights {"device", "books": [{md5, filename, title, author,
 // highlights: [{text, note, chapter, page, datetime}]}]}. Each book is matched the way the device report matches
 // it; highlights sent before are not added twice.
@@ -43,23 +49,35 @@ func (s *Server) handlePluginHighlights(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var body struct {
-		Device string `json:"device"`
-		Books  []struct {
-			pluginFile
-			Highlights []pluginHighlight `json:"highlights"`
-		} `json:"books"`
+		Device string           `json:"device"`
+		Books  []bookHighlights `json:"books"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&body); err != nil || len(body.Books) > 500 {
 		kosyncJSON(w, http.StatusBadRequest, map[string]string{"message": "bad request"})
 		return
 	}
-	device := strings.TrimSpace(body.Device)
-	matched, added, unmatched := 0, 0, 0
-	ok := make([]bool, len(body.Books)) // which books were in the library, in the order sent
-	for i, b := range body.Books {
+	ok, added, err := s.saveBookHighlights(u, strings.TrimSpace(body.Device), body.Books)
+	if err != nil {
+		setDetail(w, err)
+		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
+		return
+	}
+	matched := 0
+	for _, one := range ok {
+		if one {
+			matched++
+		}
+	}
+	kosyncJSON(w, http.StatusOK, map[string]any{"books": matched, "added": added, "unmatched": len(ok) - matched, "ok": ok})
+}
+
+// saveBookHighlights keeps what was marked in each book that is in the library: which ones were, in the order sent, and how
+// many highlights are new.
+func (s *Server) saveBookHighlights(u *store.User, device string, books []bookHighlights) (ok []bool, added int, err error) {
+	ok = make([]bool, len(books))
+	for i, b := range books {
 		id, ignored := s.Store.LibraryBookForDevice(u.ID, b.device())
 		if id == 0 || ignored {
-			unmatched++
 			continue
 		}
 		list := make([]store.Highlight, 0, len(b.Highlights))
@@ -68,16 +86,13 @@ func (s *Server) handlePluginHighlights(w http.ResponseWriter, r *http.Request) 
 		}
 		n, err := s.Store.SaveHighlights(u.ID, id, list)
 		if err != nil {
-			setDetail(w, err)
-			kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
-			return
+			return ok, added, err
 		}
 		ok[i] = true
-		matched++
 		added += n
 	}
 	s.readwiseSoon(u.ID, added)
-	kosyncJSON(w, http.StatusOK, map[string]any{"books": matched, "added": added, "unmatched": unmatched, "ok": ok})
+	return ok, added, nil
 }
 
 // handleBookHighlights: GET /api/books/{id}/highlights, the person's own highlights of a book.

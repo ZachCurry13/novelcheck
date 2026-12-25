@@ -45,7 +45,8 @@ function K.text()
   add('storage', tried(function() return c.storage:usage() end))
   add('home screen', tried(function() return c.system:is_home() end))
   add('ctx', tried(function() return offers(c) end))
-  for _, k in ipairs({ 'system', 'reader', 'files', 'storage', 'net', 'apps', 'launch', 'device' }) do add('ctx.' .. k, tried(function() return offers(c[k]) end)) end
+  add('sleep screen', tried(function() return c.lockscreen:is_default() end))
+  for _, k in ipairs({ 'system', 'reader', 'files', 'storage', 'net', 'apps', 'launch', 'device', 'lockscreen', 'inbox', 'screen' }) do add('ctx.' .. k, tried(function() return offers(c[k]) end)) end
   for _, k in ipairs({ 'files', 'file', 'package', 'installer', 'shelf', 'apps', 'settings', 'sync' }) do add('can open ' .. k, tried(function() return c.system:can_open(k) end)) end
   add('can open an app file', tried(function()
     c.files:write('test.xtapp', 'XTAP')

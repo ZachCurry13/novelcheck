@@ -49,7 +49,7 @@ local lookup = function() end
 
 local function calls(name, ...)
   local arg = table.pack(...)
-  local t = A.try(function() return A.ctx.reader[name](A.ctx.reader, table.unpack(arg, 1, arg.n)) end)
+  local t = A.try(function() return (A.ctx.reader[name] or error('no reader:' .. name))(A.ctx.reader, table.unpack(arg, 1, arg.n)) end)
   return type(t) == 'table' and t or nil
 end
 
@@ -57,6 +57,7 @@ function R.current()
   local b = calls('current')
   return b and b.title and b or nil
 end
+function R.recent() return calls('books') or {} end
 function R.days(from, to) return calls('book_days', from, to) or {} end
 function R.cover(id) return A.try(function() return A.ctx.reader:cover(id) end) end
 
@@ -66,7 +67,7 @@ function R.cover(id) return A.try(function() return A.ctx.reader:cover(id) end) 
 function R.load()
   A.at("reading the reader's own lists")
   A.try(function() A.ctx.budget:extend() end)
-  local stats, last = calls('all_books') or {}, calls('books') or {}
+  local stats, last = calls('all_books') or {}, R.recent()
   local shelf = calls('library', { sort = 'added', limit = 500 }) or calls('library', { sort = 'added', limit = 100 }) or {}
   R.all = {}
   local add, find = R.index()

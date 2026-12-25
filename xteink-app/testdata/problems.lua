@@ -9,6 +9,7 @@ end
 
 -- a screen that can't be drawn gives way to a page that says so; the note names the file and the line
 open()
+tap('Not now') -- the question about the sleep screen
 Canvas.polygon = nil
 finished()
 shows('Something went wrong here.')

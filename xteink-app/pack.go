@@ -41,6 +41,9 @@ type manifest struct {
 	Home        bool     `json:"home"`
 	Requires    []string `json:"requires"`
 
+	Sleep   json.RawMessage `json:"lockscreen,omitempty"`     // the sleep screen's file, and how often it runs
+	Actions json.RawMessage `json:"reader_actions,omitempty"` // the app's button in the reader's own book page
+
 	WrapAlg   string `json:"dek_wrap_alg"`
 	WrapKeyID string `json:"dek_wrap_key_id"`
 	WrapPub   string `json:"dek_wrap_ephemeral_pub"`
@@ -51,8 +54,14 @@ type manifest struct {
 
 var le = binary.LittleEndian
 
+// codeFile is one Lua file of the package.
+type codeFile struct {
+	name string
+	code []byte
+}
+
 // pack builds the container for the reader whose public key (hex, uncompressed P-256) is pub.
-func pack(m manifest, code []byte, icon image.Image, pub string) ([]byte, error) {
+func pack(m manifest, code []codeFile, icon image.Image, pub string) ([]byte, error) {
 	random := make([]byte, 32) // the code's key, then the counter's start
 	if _, err := rand.Read(random); err != nil {
 		return nil, err
@@ -62,7 +71,7 @@ func pack(m manifest, code []byte, icon image.Image, pub string) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	body := codeTable(m.Entry, code)
+	body := codeTable(code)
 	if len(body) > maxCode {
 		return nil, errors.New("the app's code is too large for one package")
 	}
@@ -102,17 +111,24 @@ func pack(m manifest, code []byte, icon image.Image, pub string) ([]byte, error)
 	return out, nil
 }
 
-// codeTable is the code section before encryption: a table with one file in it.
-func codeTable(name string, code []byte) []byte {
-	const entry = 104
-	b := make([]byte, 16+entry, 16+entry+len(code))
+// codeTable is the code section before encryption: a row for each file (its name, where it starts after the table, its length),
+// then the files.
+func codeTable(files []codeFile) []byte {
+	const head, entry = 16, 104
+	end := head + entry*len(files)
+	b := make([]byte, end)
 	copy(b, "XTCO")
 	le.PutUint16(b[4:], 1)
-	le.PutUint32(b[8:], 1)
-	le.PutUint32(b[12:], uint32(len(b)))
-	copy(b[16:16+95], name)
-	le.PutUint32(b[16+100:], uint32(len(code)))
-	return append(b, code...)
+	le.PutUint32(b[8:], uint32(len(files)))
+	le.PutUint32(b[12:], uint32(end))
+	for i, f := range files {
+		row := b[head+entry*i:]
+		copy(row[:95], f.name)
+		le.PutUint32(row[96:], uint32(len(b)-end))
+		le.PutUint32(row[100:], uint32(len(f.code)))
+		b = append(b, f.code...)
+	}
+	return b
 }
 
 // iconTable is the icons section: one picture, one bit per dot, a set bit is black.

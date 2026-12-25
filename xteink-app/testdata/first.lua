@@ -13,6 +13,15 @@ type('adminpass1')
 tap('Password')
 tap('Sign in')
 
+-- the one question at the start: the reader asks as well, and the sleep screen is this app's from now on
+shows('When the reader sleeps, it can show the cover')
+draw('33-sleep-offer')
+tap('Use it')
+shows('Off wallpaper must be on Default')
+draw('34-sleep-steps')
+assert(reader.sleeps)
+key('back')
+
 -- the Nightstand: the book being read is above the list, not in it, and its place was sent
 shows('Reading now')
 shows('40%')

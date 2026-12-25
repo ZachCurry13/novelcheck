@@ -170,6 +170,12 @@ func syncDevice(name string) string {
 	return clipText(name, 60)
 }
 
+// readingDay is a day's reading time of a book as a reader names it.
+type readingDay struct {
+	pluginFile
+	syncDay
+}
+
 // handlePluginReadingDays: POST /kosync/plugin/reading-days {"device", "days": [{date, title, author, md5, seconds}]}. The
 // NovelCheck app on an Xteink reads these from the reader's own statistics, so they arrive even with its sync off.
 func (s *Server) handlePluginReadingDays(w http.ResponseWriter, r *http.Request) {
@@ -178,31 +184,33 @@ func (s *Server) handlePluginReadingDays(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var body struct {
-		Device string `json:"device"`
-		Days   []struct {
-			pluginFile
-			syncDay
-		} `json:"days"`
+		Device string       `json:"device"`
+		Days   []readingDay `json:"days"`
 	}
 	if !readSync(w, r, &body, 1<<20) {
 		return
 	}
-	saved, known := 0, map[string]store.ReaderDay{}
-	for _, d := range body.Days[:min(len(body.Days), 2000)] {
-		one, seen := known[d.Title+"\x00"+d.Author]
+	kosyncJSON(w, http.StatusOK, map[string]any{"saved": s.saveReadingDays(u, body.Device, body.Days)})
+}
+
+// saveReadingDays keeps the days that have a date and a book, and says how many those were.
+func (s *Server) saveReadingDays(u *store.User, device string, days []readingDay) int {
+	saved, known := 0, map[pluginFile]store.ReaderDay{}
+	for _, d := range days[:min(len(days), 2000)] {
+		one, seen := known[d.pluginFile]
 		if !seen {
-			one = store.ReaderDay{Title: clipText(strings.TrimSpace(d.Title), 300), Authors: clipText(d.Author, 200), Device: syncDevice(body.Device)}
+			one = store.ReaderDay{Title: clipText(strings.TrimSpace(d.Title), 300), Authors: clipText(d.Author, 200), Device: syncDevice(device)}
 			if id, ignored := s.Store.LibraryBookForDevice(u.ID, d.device()); id > 0 && !ignored {
 				if b, err := s.Store.BookByID(id, u); err == nil {
 					one.BookID, one.Title, one.Authors = b.ID, b.Title, b.Author
 				}
 			}
-			known[d.Title+"\x00"+d.Author] = one
+			known[d.pluginFile] = one
 		}
 		one.Day, one.Seconds = d.Date, d.Seconds
 		if s.Store.SaveReaderDay(u.ID, one) == nil {
 			saved++
 		}
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"saved": saved})
+	return saved
 }

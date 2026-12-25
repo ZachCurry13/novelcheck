@@ -28,8 +28,8 @@ func TestWrapKey(t *testing.T) {
 	}
 }
 
-// open reads a package as a reader with this private key would: the code file and the manifest.
-func open(t *testing.T, pkg []byte, reader *ecdh.PrivateKey) (manifest, string, []byte) {
+// open reads a package as a reader with this private key would: the manifest, the code files and the icons.
+func open(t *testing.T, pkg []byte, reader *ecdh.PrivateKey) (manifest, map[string]string, []byte) {
 	t.Helper()
 	if string(pkg[:4]) != "XTAP" || int(le.Uint32(pkg[8:])) != len(pkg) || le.Uint32(pkg[12:]) != 2 {
 		t.Fatalf("header: % x", pkg[:16])
@@ -63,17 +63,20 @@ func open(t *testing.T, pkg []byte, reader *ecdh.PrivateKey) (manifest, string, 
 	iv, _ := hex.DecodeString(m.IV)
 	block, _ := aes.NewCipher(key)
 	cipher.NewCTR(block, iv).XORKeyStream(code, code)
-	if string(code[:4]) != "XTCO" || le.Uint32(code[8:]) != 1 {
+	n := le.Uint32(code[8:])
+	if string(code[:4]) != "XTCO" || le.Uint32(code[12:]) != 16+104*n {
 		t.Fatalf("code table: % x", code[:16])
 	}
-	if name := string(bytes.TrimRight(code[16:112], "\x00")); name != m.Entry {
-		t.Fatalf("the entry file is called %q", name)
+	files := map[string]string{}
+	for i := range n {
+		row := code[16+104*i:]
+		start := le.Uint32(code[12:]) + le.Uint32(row[96:])
+		files[string(bytes.TrimRight(row[:96], "\x00"))] = string(code[start : start+le.Uint32(row[100:])])
 	}
-	start := le.Uint32(code[12:]) + le.Uint32(code[112:])
 	if s := section(0x30); string(s[:4]) != "XTAB" || !bytes.HasPrefix(s[64:], []byte("app_icon_s\x00")) || int(le.Uint32(s[20:])) != len(s) || string(s[104:107]) != "XIC" {
 		t.Fatalf("icons: % x", s[:110])
 	}
-	return m, string(code[start : start+le.Uint32(code[116:])]), section(0x30)
+	return m, files, section(0x30)
 }
 
 // unwrap undoes wrapKey and checks its marker.
@@ -100,13 +103,13 @@ func TestPackage(t *testing.T) {
 	dot := image.NewGray(image.Rect(0, 0, 9, 2)) // black, with one white dot at the end of the first row
 	dot.Set(8, 0, color.White)
 	src := strings.Repeat("local a = 1 -- code\n", 500)
-	pkg, err := pack(manifest{AppID: "novelcheck", Entry: "index.lua", API: "2.34"}, []byte(src), dot, hex.EncodeToString(reader.PublicKey().Bytes()))
+	pkg, err := pack(manifest{AppID: "novelcheck", Entry: "index.lua", API: "2.34"}, []codeFile{{"index.lua", []byte(src)}, {"lockscreen.lua", []byte("asleep")}}, dot, hex.EncodeToString(reader.PublicKey().Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, code, icons := open(t, pkg, reader)
-	if code != src || m.AppID != "novelcheck" || m.API != "2.34" {
-		t.Fatalf("read back %d of %d bytes, manifest %+v", len(code), len(src), m)
+	if len(code) != 2 || code["index.lua"] != src || code["lockscreen.lua"] != "asleep" || m.AppID != "novelcheck" || m.API != "2.34" {
+		t.Fatalf("read back %d files, %d of %d bytes, manifest %+v", len(code), len(code["index.lua"]), len(src), m)
 	}
 	if got := icons[104+24:]; !bytes.Equal(got, []byte{0xff, 0x00, 0xff, 0x80}) {
 		t.Fatalf("the icon's dots: % x", got)

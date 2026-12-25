@@ -106,7 +106,7 @@ end
 
 -- header: the name of the screen, the time and the battery; back shows an arrow that goes back
 function U.header(title, back)
-  local x, t = U.M, A.now()
+  local x = U.M
   if back then
     for i = 0, 2 do
       U.g:line(x + 10 + i, 23, x + 2 + i, 33)
@@ -116,7 +116,7 @@ function U.header(title, back)
     x = x + 26
   end
   local b = A.try(function() return A.ctx.device:battery().percent end)
-  local right = string.format('%d:%02d', t.hour, t.minute) .. (b and '   ' .. b .. '%' or '')
+  local right = A.clock(A.now().here) .. (b and '   ' .. b .. '%' or '')
   U.right(U.W - U.M, 24, right, 'small')
   U.text(x, 17, U.fit(title, 'large', U.W - U.M - x - U.width(right, 'small') - 16, true), 'large', true)
   U.line(U.TOP)

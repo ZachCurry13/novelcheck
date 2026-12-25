@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -114,14 +115,18 @@ func (x *xteink) book(title, author, series string, index float64, format string
 	x.ids[title] = id
 }
 
-// source writes the app the reader runs.
+// source writes the app the reader runs, its sleep screen, and the cover inside a book.
 func (x *xteink) source(in xteinkapp.SignIn) {
 	src, err := xteinkapp.Source(in)
-	if err == nil {
-		err = os.WriteFile(filepath.Join(x.dir, "index.lua"), src, 0o644)
-	}
-	if err != nil {
+	sleep, err2 := xteinkapp.SleepSource(in)
+	cover, err3 := os.ReadFile(filepath.Join(x.library, "Mara Ellison", "The Quiet Harbor", "cover.jpg"))
+	if err := errors.Join(err, err2, err3); err != nil {
 		x.t.Fatal(err)
+	}
+	for name, b := range map[string][]byte{"index.lua": src, "lockscreen.lua": sleep, "cover.jpg": cover} {
+		if err := os.WriteFile(filepath.Join(x.dir, name), b, 0o644); err != nil {
+			x.t.Fatal(err)
+		}
 	}
 }
 
@@ -272,6 +277,39 @@ func TestXteinkAppForAKid(t *testing.T) {
 	x.run("kid.lua")
 	if _, q := x.admin.do("GET", "/api/requests", nil, false); len(q["open"].([]any)) != 1 {
 		t.Fatalf("what the kid asked for: %v", q)
+	}
+}
+
+// The sleep screen tells NovelCheck the place, the reading time and the passages by itself, each once, and what goes wrong.
+func TestXteinkSleepScreen(t *testing.T) {
+	x := newXteink(t)
+	u, _ := x.st.UserByName("admin")
+	code, _ := x.st.KosyncCode(u.ID, false)
+	x.source(xteinkapp.NewSignIn(x.srv.URL, "admin", code, "Sam's Xteink"))
+	x.run("sleep.lua")
+
+	harbor := x.ids["The Quiet Harbor"]
+	list := x.st.Highlights(u.ID, harbor)
+	if len(list) != 3 || list[0].Text != "The light had been out for years." || list[0].Device != "Sam's Xteink" || len(list[0].TakenAt) != 19 {
+		t.Errorf("the passages: %+v", list)
+	}
+	var secs int64
+	for _, n := range x.st.ReadingByDay(u.ID, time.Now().AddDate(0, 0, -3), time.UTC) {
+		secs += n
+	}
+	if secs != 3600+3000 {
+		t.Errorf("reading time: %d seconds", secs)
+	}
+	var status, day string
+	_ = x.st.DB.Get(&status, `SELECT status FROM queue_items WHERE user_id = ? AND book_id = ?`, u.ID, harbor)
+	_ = x.st.DB.Get(&day, `SELECT finished FROM imported_reads WHERE user_id = ? AND book_id = ?`, u.ID, harbor)
+	if status != "finished" || day == "" {
+		t.Errorf("the finished book is %q on the Nightstand, finished on %q", status, day)
+	}
+	var bodies string
+	_ = x.st.DB.Get(&bodies, `SELECT group_concat(body, '') FROM device_logs`)
+	if strings.Contains(bodies, x.key()) || strings.Count(bodies, "(the sleep screen)\nProblem: ") != 1 || !strings.Contains(bodies, "SLEEP SCREEN\n") {
+		t.Errorf("the logs: %s", bodies)
 	}
 }
 

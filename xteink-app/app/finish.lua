@@ -107,11 +107,12 @@ function F.check()
   end
   N.get('/kosync/plugin/kindle-mine?' .. N.dev(), function(d) -- a book from elsewhere; without a connection it is asked next time
     if not d then return end
-    noted()
     local add, known = R.index()
     for _, b in ipairs(d.books or {}) do if (b.id or 0) > 0 then add(b) end end
     local b = known(new.title, new.author)
-    if b and #A.stack == 1 then F.open({ id = b.id, title = new.title, author = new.author }) end
+    if b and #A.stack > 1 then return end -- on another page by now: the next time
+    noted()
+    if b then F.open({ id = b.id, title = new.title, author = new.author }) end
   end)
   return false
 end

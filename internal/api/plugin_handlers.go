@@ -101,13 +101,7 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range body.Books {
-		b := &body.Books[i]
-		b.MD5, b.Format = strings.ToLower(strings.TrimSpace(b.MD5)), strings.ToLower(b.Format)
-		b.Author = store.StripJunkToken(b.Author)                             // an identifier Amazon puts after an author
-		b.Filename = filepath.Base(strings.ReplaceAll(b.Filename, "\\", "/")) // never a folder
-		if len(b.Title) > 300 {
-			b.Title = b.Title[:300]
-		}
+		cleanDeviceBook(&body.Books[i])
 	}
 	s.Store.SaveDeviceInfo(u.ID, device, strings.TrimSpace(body.Plugin))
 	s.Store.AutoLink(u.ID, device) // the plugin and the app on one Kindle, when their names say so
@@ -140,6 +134,16 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"books": len(body.Books), "matched": matched, "added": added, "left": left, "backup_last": s.lastKindleBackup(u.ID, device)})
+}
+
+// cleanDeviceBook tidies what an e-reader says about one book.
+func cleanDeviceBook(b *store.DeviceBook) {
+	b.MD5, b.Format = strings.ToLower(strings.TrimSpace(b.MD5)), strings.ToLower(b.Format)
+	b.Author = store.StripJunkToken(b.Author)                             // an identifier Amazon puts after an author
+	b.Filename = filepath.Base(strings.ReplaceAll(b.Filename, "\\", "/")) // never a folder
+	if len(b.Title) > 300 {
+		b.Title = b.Title[:300]
+	}
 }
 
 // handlePluginVersion tells the plugin which version this NovelCheck has and

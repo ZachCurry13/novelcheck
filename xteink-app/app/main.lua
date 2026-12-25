@@ -25,7 +25,10 @@ function A.start()
     D.check()
     require('update').tidy()
     A.top():again()
-    if not require('finish').check() and D.line[1] then D.run() end
+    if not require('finish').check() then
+      if D.line[1] then D.run() end
+      require('settings').offer()
+    end
     if S.due() then S.run() end
   end)
 end
@@ -107,6 +110,17 @@ function on_input(ctx, ev)
     if said and A.note == said then A.say(nil) end -- a message goes away with the next touch
   end)
   return true
+end
+
+-- back from one of the reader's own dialogs, or from sleep
+function on_resume(ctx)
+  A.ctx = ctx
+  if not A.drawn then return end
+  A.guard(function()
+    S.asleep()
+    if S.due() then S.run() end
+    A.redraw()
+  end)
 end
 
 function on_leave(ctx)

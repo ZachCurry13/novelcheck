@@ -19,6 +19,7 @@ func (s *Server) kosyncRoutes(r chi.Router) {
 	r.Get("/plugin/up-next", s.handlePluginUpNext)
 	r.Post("/plugin/device", s.handlePluginDevice)
 	r.Post("/plugin/reading-days", s.handlePluginReadingDays) // the Xteink app
+	r.Post("/plugin/asleep", s.handlePluginAsleep)            // … and its sleep screen
 	r.Post("/plugin/debug", s.handlePluginDebug)
 	r.Get("/plugin/book/{id}/{name}", s.handlePluginBook)
 	r.Get("/plugin/version", s.handlePluginVersion)

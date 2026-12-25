@@ -1,6 +1,7 @@
 -- Uses the app the way a person would, on the stand-in reader, against a NovelCheck test server:
 --   lua5.5 run.lua <folder> <server> <script>
--- folder holds index.lua (the app) and becomes the reader's card and memory; pictures of the screens go to folder/pics.
+-- folder holds index.lua (the app), lockscreen.lua (its sleep screen) and cover.jpg, and becomes the reader's card and memory;
+-- pictures of the screens go to folder/pics.
 -- script is a file that gets the helpers below as its environment. Prints what went wrong and ends with 1, or nothing.
 local dir, server, script = arg[1], arg[2], arg[3]
 package.path = arg[0]:gsub('[^/]*$', '') .. '?.lua'
@@ -24,12 +25,13 @@ E.books = {
 }
 E.reader = Reader.new(dir .. '/reader', E.books)
 
-function E.source()
-  local f = assert(io.open(dir .. '/index.lua'))
+function E.source(name)
+  local f = assert(io.open(dir .. '/' .. (name or 'index.lua'), 'rb'))
   local s = f:read('a')
   f:close()
   return s
 end
+E.books.cover = E.source('cover.jpg')
 -- open starts the app and lets it work until it rests; twist may change the firmware's calls first
 function E.open(source, twist)
   E.reader.twist = twist
@@ -37,6 +39,15 @@ function E.open(source, twist)
   E.draw()
   E.reader:idle()
   E.draw()
+end
+-- asleep puts the reader to sleep: the sleep screen is drawn at once, and again when it has its answer
+function E.asleep(name, reason, twist)
+  E.reader.twist = twist
+  E.reader:sleep(E.source('lockscreen.lua'), reason)
+  E.draw()
+  E.reader:idle()
+  E.draw(name)
+  assert(E.reader.over, 'the sleep screen never says that it is done')
 end
 function E.draw(name)
   local c = Canvas.new()
