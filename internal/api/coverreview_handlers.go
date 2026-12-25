@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -47,7 +48,7 @@ func searchUnder(title, clean string) string {
 }
 
 // handleCoverPreview: GET /api/admin/covers/preview?u=… shows a candidate image through NovelCheck (the page may
-// only load its own images), for the two catalogs Review covers searches.
+// only load its own images), for the two catalogs Review covers searches. With &w= it is a plain JPEG of that width at most.
 func (s *Server) handleCoverPreview(w http.ResponseWriter, r *http.Request) {
 	u := r.URL.Query().Get("u")
 	if !covers.AllowedImage(u) {
@@ -71,9 +72,21 @@ func (s *Server) handleCoverPreview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "no image there")
 		return
 	}
+	pic := io.LimitReader(resp.Body, 2<<20)
+	if width := queryInt(r, "w"); width > 0 {
+		body, err := io.ReadAll(pic)
+		if err == nil {
+			body, err = covers.Smaller(body, min(max(width, 40), covers.Large))
+		}
+		if err != nil {
+			writeErr(w, http.StatusNotFound, "that picture can't be read")
+			return
+		}
+		ct, pic = "image/jpeg", bytes.NewReader(body)
+	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
-	_, _ = io.Copy(w, io.LimitReader(resp.Body, 2<<20))
+	_, _ = io.Copy(w, pic)
 }
 
 // handleCoverChoose: POST /api/admin/covers/choose {"id", "url"} makes that image the book's cover in NovelCheck.

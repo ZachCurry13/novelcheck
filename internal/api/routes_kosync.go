@@ -25,6 +25,7 @@ func (s *Server) kosyncRoutes(r chi.Router) {
 	r.Get("/plugin/version", s.handlePluginVersion)
 	r.Get("/plugin/config.lua", s.handlePluginConfig)
 	r.Get("/plugin/names", s.handlePluginNames)
+	r.Post("/plugin/match", s.handlePluginMatch) // the Xteink app: which library book one of its books is
 	r.Get("/plugin/search", s.handlePluginSearch)
 	r.Get("/plugin/new", s.handlePluginNew)
 	r.Get("/plugin/info/{id}", s.handlePluginInfo)

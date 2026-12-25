@@ -80,8 +80,8 @@ function A.clock(at)
   return MONTHS[tonumber(d:sub(6, 7))] .. ' ' .. tonumber(d:sub(9, 10))
 end
 
--- ----- screens: a table with draw(self); it may have open(self), again(self) for coming back to it, and the page shown (at)
--- of so many (pages), which draw sets
+-- ----- screens: a table with draw(self); it may have open(self), again(self) for coming back to it, close(self), and the page
+-- shown (at) of so many (pages), which draw sets
 function A.redraw() pcall(function() A.ctx:invalidate() end) end
 function A.top() return A.stack[#A.stack] end
 function A.after(ms, fn)
@@ -117,18 +117,22 @@ function A.go(s)
   if s.open then s:open() end
   A.redraw()
 end
+local function drop()
+  local s = table.remove(A.stack)
+  if s and s.close then s:close() end
+end
 -- swap replaces the screen on top (a book's page drawn again, a question that was answered)
 function A.swap(s)
-  A.stack[#A.stack] = nil
+  drop()
   A.go(s)
 end
 function A.root(s)
-  A.stack = {}
+  while A.stack[1] do drop() end
   A.go(s)
 end
 function A.back()
   if #A.stack < 2 then return false end
-  table.remove(A.stack)
+  drop()
   A.note = nil
   local t = A.top()
   if t.again then t:again() end

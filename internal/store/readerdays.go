@@ -14,10 +14,12 @@ import (
 // XteinkSource marks an Xteink's rows in reading_sessions: a sitting's sid starts with "sit:", the rest of a day's with "day:".
 const XteinkSource = "xteink"
 
-// ReaderDay is how long one book was read on one day (YYYY-MM-DD). BookID is 0 for a book NovelCheck doesn't know.
+// ReaderDay is how long one book was read on one day (YYYY-MM-DD). BookID is 0 for a book NovelCheck doesn't know; Own is what
+// the reader calls it, when that isn't Title.
 type ReaderDay struct {
 	BookID         int64
 	Title, Authors string
+	Own            string
 	Device, Day    string
 	Seconds        int64
 }
@@ -39,7 +41,9 @@ func (s *Store) SaveReaderDay(userID int64, d ReaderDay) error {
 	d.Seconds = min(max(d.Seconds, 0), 86400)
 	if d.BookID > 0 { // reported by its title before it was in the library
 		old := d
-		old.BookID = 0
+		if old.BookID = 0; d.Own != "" {
+			old.Title = d.Own
+		}
 		if _, err := s.DB.Exec(`DELETE FROM reader_days WHERE user_id = ? AND book = ? AND day = ?`, userID, old.key(), d.Day); err != nil {
 			return err
 		}
@@ -67,6 +71,23 @@ func (s *Store) SaveReaderSitting(userID int64, r ReadingSession, day string) er
 		return err
 	}
 	return s.restOfDay(userID, ReaderDay{BookID: *r.BookID, Title: r.Title, Authors: r.Authors, Device: r.Device, Day: day})
+}
+
+// MoveReaderBook is for a book on an Xteink that was taken for the library book was and is another one (to, or 0 when that isn't
+// known). Its daily totals are dropped, as the app then sends the last year of them again; the passages that reader sent from the
+// book move to the right one. Timed sittings stay: the reader's own sync sends those by the file.
+func (s *Store) MoveReaderBook(userID int64, device string, was, to int64) error {
+	if _, err := s.DB.Exec(`DELETE FROM reader_days WHERE user_id = ? AND book = ?`, userID, ReaderDay{BookID: was}.key()); err != nil {
+		return err
+	}
+	if _, err := s.DB.Exec(`DELETE FROM reading_sessions WHERE user_id = ? AND source = ? AND sid LIKE 'day:%' AND book_id = ?`, userID, XteinkSource, was); err != nil {
+		return err
+	}
+	if to == 0 {
+		return nil
+	}
+	_, err := s.DB.Exec(`UPDATE OR REPLACE book_highlights SET book_id = ? WHERE user_id = ? AND book_id = ? AND device = ?`, to, userID, was, device)
+	return err
 }
 
 // restOfDay writes what a day's timed sittings leave over of its total as one row at noon (or removes it).

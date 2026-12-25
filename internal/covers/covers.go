@@ -5,6 +5,7 @@
 package covers
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"fmt"
 	"image"
@@ -94,6 +95,24 @@ func (c Cache) Thumb(src string, info os.FileInfo, width int) (string, error) {
 		return "", err
 	}
 	return out, nil
+}
+
+// Smaller makes a plain JPEG of a picture, at most width pixels wide, for a screen that reads nothing else.
+func Smaller(data []byte, width int) ([]byte, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Width*cfg.Height > 40_000_000 {
+		return nil, fmt.Errorf("a picture of %d by %d is too large", cfg.Width, cfg.Height)
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	err = jpeg.Encode(&out, shrink(img, width), &jpeg.Options{Quality: 85})
+	return out.Bytes(), err
 }
 
 // shrink scales img down to at most w pixels wide, averaging the source

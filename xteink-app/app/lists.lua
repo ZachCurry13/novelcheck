@@ -82,6 +82,7 @@ end
 
 -- under is the second line of a row
 local function under(b)
+  if b.taken then return 'In NovelCheck: ' .. b.taken end
   local t = {}
   if (b.author or '') ~= '' then t[1] = b.author end
   if b.level then t[#t + 1] = 'Spice level ' .. b.level elseif b.id then t[#t + 1] = 'not rated yet' end

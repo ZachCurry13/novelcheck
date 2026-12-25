@@ -29,8 +29,9 @@ func TestReaderDaysCountOnce(t *testing.T) {
 		}
 	}
 	must(st.SaveReaderDay(uid, day)) // before the book was known: by its title
+	day.Title, day.Own = "The Quiet Harbor: A Novel", "The Quiet Harbor"
 	day.BookID = id
-	must(st.SaveReaderDay(uid, day)) // the same reading, now matched
+	must(st.SaveReaderDay(uid, day)) // the same reading, now matched to a book of a longer name
 	if total() != 1200 {
 		t.Fatalf("matched later: %d", total())
 	}
@@ -193,5 +194,29 @@ func TestFinishDayFromAnXteink(t *testing.T) {
 	}
 	if day := st.FinishedOn(u.ID, field); day != "2025-03-04" {
 		t.Fatalf("a day given by hand: %q", day)
+	}
+}
+
+// A book on an Xteink that was taken for the wrong one: its days are dropped (the app sends them again), its passages move.
+func TestMoveReaderBook(t *testing.T) {
+	st := newStore(t)
+	u, _ := st.CreateUser("reader", "x", store.RoleAdmin)
+	was, _ := st.UpsertBook("The Lantern Keeper", "Theo Marsh", "", "")
+	to, _ := st.UpsertBook("The Lantern Keeper", "Ida Brandt", "", "")
+	today := time.Now().Format("2006-01-02")
+	day := store.ReaderDay{BookID: was, Title: "The Lantern Keeper", Device: "Xteink", Day: today, Seconds: 1200}
+	if err := st.SaveReaderDay(u.ID, day); err != nil {
+		t.Fatal(err)
+	}
+	mine := store.Highlight{Text: "Nobody lit it that night.", TakenAt: "2026-11-02 21:00:00", Device: "Xteink"}
+	_, _ = st.SaveHighlights(u.ID, was, []store.Highlight{mine, {Text: "From the Kindle.", Device: "Kindle"}})
+	if err := st.MoveReaderBook(u.ID, "Xteink", was, to); err != nil {
+		t.Fatal(err)
+	}
+	if n := st.ReadingByDay(u.ID, time.Now().AddDate(0, 0, -2), time.Local); len(n) != 0 {
+		t.Errorf("reading time left with the wrong book: %v", n)
+	}
+	if a, b := st.Highlights(u.ID, was), st.Highlights(u.ID, to); len(a) != 1 || a[0].Device != "Kindle" || len(b) != 1 || b[0].Text != mine.Text {
+		t.Errorf("the passages: %+v and %+v", a, b)
 	}
 }

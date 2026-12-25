@@ -30,7 +30,7 @@ func (s *Server) handleKindleCoverOptions(w http.ResponseWriter, r *http.Request
 }
 
 // handleKindleCoverPreview: GET /kosync/plugin/cover-preview?u=, a candidate's picture (the app needs the sign-in on
-// every picture, and the page's own address doesn't allow other sites' pictures).
+// every picture, and the page's own address doesn't allow other sites' pictures); &w=140 makes it small, for an Xteink.
 func (s *Server) handleKindleCoverPreview(w http.ResponseWriter, r *http.Request) {
 	if s.kosyncUser(w, r) == nil {
 		return

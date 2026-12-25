@@ -94,6 +94,18 @@ local function more(s)
         ask(s, f)
       end)
     end
+    if not i.rating_only and not i.blocked then
+      add('Change cover', 'Pick another one', function()
+        A.back()
+        require('covers').open(b)
+      end)
+    end
+    if b.own then
+      add('Wrong book?', 'The reader has it as “' .. b.own.title .. '”', function()
+        A.back()
+        require('match').wrong(b)
+      end)
+    end
     if D.there(b.id) then
       add('Delete it from this reader', 'It stays in NovelCheck', function()
         A.back()

@@ -96,6 +96,52 @@ func (s *Server) handleKindleMatch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]int{"added": added})
 }
 
+// handlePluginMatch: POST /kosync/plugin/match {"device", "filename", "md5", "title", "author", "was", "book_id"}, "Wrong book?" on an
+// Xteink itself: its book is the library book book_id, or (0) only not the one it was taken for (was).
+func (s *Server) handlePluginMatch(w http.ResponseWriter, r *http.Request) {
+	u := s.kosyncUser(w, r)
+	if u == nil {
+		return
+	}
+	var body struct {
+		pluginFile
+		Device string `json:"device"`
+		Was    int64  `json:"was"`
+		BookID int64  `json:"book_id"`
+	}
+	if !readJSON(w, r, &body, 4<<10) {
+		return
+	}
+	if strings.TrimSpace(body.Filename) == "" || body.BookID <= 0 && body.Was <= 0 {
+		kosyncJSON(w, http.StatusBadRequest, map[string]string{"message": "which book?"})
+		return
+	}
+	if body.BookID > 0 {
+		if _, err := s.Store.BookByID(body.BookID, u); err != nil { // kids' rules still apply
+			kosyncJSON(w, http.StatusNotFound, map[string]string{"message": "that book isn't in your library"})
+			return
+		}
+	}
+	b, err := body.device(), error(nil)
+	ref := store.MatchRef{Kind: "device", Device: strings.TrimSpace(body.Device), Filename: b.Filename, Title: b.Title, Authors: b.Author, MD5: b.MD5}
+	if body.Was > 0 && body.Was != body.BookID {
+		if err = s.Store.UnlinkDevice(u.ID, ref, body.Was); err == nil {
+			err = s.Store.MoveReaderBook(u.ID, ref.Device, body.Was, body.BookID)
+		}
+	}
+	if err == nil && body.BookID > 0 {
+		if err = s.Store.ApplyMatch(u.ID, ref, body.BookID, false); err == nil {
+			s.autoAddFromDevice(u, ref.Device)
+		}
+	}
+	if err != nil {
+		setDetail(w, err)
+		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
+		return
+	}
+	kosyncJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 // handlePluginNames tells the plugin the proper title and author of the
 // device's books that are in the library, so it can tidy the names KOReader shows.
 func (s *Server) handlePluginNames(w http.ResponseWriter, r *http.Request) {

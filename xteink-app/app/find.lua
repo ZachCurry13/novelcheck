@@ -29,7 +29,7 @@ local function check(c)
     end })
 end
 
-local function lookup(q)
+function F.lookup(q)
   A.say('Looking for “' .. q .. '” online…')
   N.call({ path = '/kosync/plugin/lookup?q=' .. N.enc(q), timeout = 40000, first = true, done = function(r, err)
     if err then return A.say(err) end
@@ -47,7 +47,7 @@ function F.search(q)
   local function again() A.typed('Title or author', q or '', function(s) if s ~= '' then A.swap(F.search(s)) end end) end
   return L.screen({ title = 'Check a book', tab = 'Search', heading = q and 'In the library', path = q and '/kosync/plugin/search?q=' .. N.enc(q) .. '&' .. N.dev(),
     empty = q and 'The library does not have it.' or 'Tap the box to search your library. A book it does not have can be looked up, checked and asked for.',
-    top = function() return field(q or 'Title or author', again) end, foot = q and { 'Not here? Look it up online', function() lookup(q) end } })
+    top = function() return field(q or 'Title or author', again) end, foot = q and { 'Not here? Look it up online', function() F.lookup(q) end } })
 end
 
 function F.new()
@@ -137,19 +137,25 @@ function F.collections()
   end)
 end
 
--- mine is what is on the reader: the reader's own list, with the spice levels NovelCheck knows
+-- mine is what is on the reader: the reader's own list, with the spice levels NovelCheck knows. A book NovelCheck took for one
+-- of another name says so, and its page then has "Wrong book?" (own: what it said about the reader's file).
 function F.mine()
   local function pick(d)
     local out, add, known = {}, R.index()
-    for _, k in ipairs(d.books or {}) do add(k) end
+    for _, k in ipairs(d.books or {}) do add({ title = (k.own or '') ~= '' and k.own or k.title, author = k.own and k.own_author or k.author, k = k }) end
     R.load()
     for _, b in ipairs(R.all) do
-      local k = known(b.title, b.author) or {}
-      if b.here then out[#out + 1] = { id = k.id ~= 0 and k.id or nil, title = b.title, author = b.author, level = k.level, stars = k.stars, percent = b.percent, finished = b.finished } end
+      local k = (known(b.title, b.author) or {}).k or {}
+      if b.here then
+        local id = k.id ~= 0 and k.id or nil
+        out[#out + 1] = { id = id, title = b.title, author = b.author, level = k.level, stars = k.stars, percent = b.percent, finished = b.finished,
+          taken = id and not R.same(k.title, b.title) and k.title or nil,
+          own = k.own and not (id and D.there(id)) and { filename = k.filename, md5 = k.md5, title = k.own, author = k.own_author or '' } or nil }
+      end
     end
     for id, g in pairs(D.got) do
       if not R.find(g.title, g.author) then
-        out[#out + 1] = { id = math.tointeger(tonumber(id)), title = g.title, author = g.author, level = (known(g.title, g.author) or {}).level, percent = 0 }
+        out[#out + 1] = { id = math.tointeger(tonumber(id)), title = g.title, author = g.author, level = ((known(g.title, g.author) or {}).k or {}).level, percent = 0 }
       end
     end
     return out
@@ -157,7 +163,8 @@ function F.mine()
   return L.screen({ title = 'On this reader', tab = 'More', heading = 'Your books here', path = '/kosync/plugin/kindle-mine?' .. N.dev(), saved = A.now().here, all = pick({}), pick = pick,
     side = function(b) return b.finished and 'Finished' or (b.percent or 0) > 0 and math.floor(b.percent) .. '%' or 'Not started' end,
     tap = function(b)
-      if b.id then book(b) elseif not R.open(b.title, b.author) then A.say('Open it from your library: this app could not.') end
+      if b.id then book(b) elseif b.own then require('match').unknown(b)
+      elseif not R.open(b.title, b.author) then A.say('Open it from your library: this app could not.') end
     end })
 end
 

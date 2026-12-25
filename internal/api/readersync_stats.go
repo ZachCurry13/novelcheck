@@ -200,6 +200,7 @@ func (s *Server) saveReadingDays(u *store.User, device string, days []readingDay
 		one, seen := known[d.pluginFile]
 		if !seen {
 			one = store.ReaderDay{Title: clipText(strings.TrimSpace(d.Title), 300), Authors: clipText(d.Author, 200), Device: syncDevice(device)}
+			one.Own = one.Title
 			if id, ignored := s.Store.LibraryBookForDevice(u.ID, d.device()); id > 0 && !ignored {
 				if b, err := s.Store.BookByID(id, u); err == nil {
 					one.BookID, one.Title, one.Authors = b.ID, b.Title, b.Author
