@@ -1,5 +1,5 @@
-// The "Read this year" banner at the top of the Library: books finished this year (KOReader, an imported list,
-// Hardcover and "I read this" all count), against last year by this date. Hidden for someone with no reading
+// The "Read this year" banner at the top of the Library: books finished this year (on any reader, in an imported
+// list, on Hardcover, or with "I read this"), against last year by this date. Hidden for someone with no reading
 // recorded. Its colors come from the theme (web/static/themes).
 import { get } from "./api.js";
 import { prepare } from "./statscalc.js";

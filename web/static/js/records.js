@@ -1,10 +1,9 @@
 // 🏅 Records and awards: the best of your reading, for all time or for one year, and that year's awards
 // (book of the year, fastest read, author of the year…). Worked out in this browser from the same hourly
 // reading statistics as the rest of Reading stats, so days and hours are in your own time zone.
-import { byDay, dayKey, keyDate, fmtDur, streaks } from "./statscalc.js";
+import { byDay, dayKey, finishes, keyDate, fmtDur, streaks } from "./statscalc.js";
 import { GENRES } from "./genres.js";
 
-const FINISHED = 0.97;
 const HOUR = 3600e3;
 const n = (x) => Number(x).toLocaleString();
 // A book's length: the printed page count Hardcover has when known; else what the list or the e-reader counted (an
@@ -23,19 +22,17 @@ export const yearsOf = (m) => [...new Set([...m.rows, ...(m.done || [])].map((r)
 // facts gathers everything the records and awards are read from, for one year or (year = null) all time.
 function facts(m, year) {
   const rows = m.rows.filter((r) => year == null || new Date(r.ms).getFullYear() === year).sort((a, b) => a.ms - b.ms);
-  const span = new Map(); // book -> first and last hour read (all time: a book started last year counts whole)
+  const span = new Map(); // book -> first hour and time read (all time: a book started last year counts whole)
   for (const r of m.rows) {
-    const e = span.get(r.book) || { first: r.ms, last: r.ms, sec: 0 };
+    const e = span.get(r.book) || { first: r.ms, sec: 0 };
     e.first = Math.min(e.first, r.ms);
-    e.last = Math.max(e.last, r.ms);
     e.sec += r.sec;
     span.set(r.book, e);
   }
-  const fin = [...span].map(([i, e]) => ({ b: m.books[i], ...e, days: Math.max(1, Math.round((e.last - e.first) / 864e5) + 1) }))
-    .filter((x) => x.b && (x.b.percent || 0) >= FINISHED && (year == null || new Date(x.last).getFullYear() === year));
-  for (const d of m.done || []) { // finished elsewhere (statselsewhere.js): a finished book with no reading time
-    if (m.books[d.book] && (year == null || new Date(d.ms).getFullYear() === year)) fin.push({ b: m.books[d.book], first: d.ms, last: d.ms, sec: 0, days: 1, elsewhere: true });
-  }
+  const fin = finishes(m).filter((d) => m.books[d.book] && (year == null || new Date(d.ms).getFullYear() === year)).map((d) => {
+    const e = span.get(d.book); // none: finished elsewhere (statselsewhere.js), so how long it took isn't known
+    return { b: m.books[d.book], last: d.ms, sec: e?.sec || 0, days: e ? Math.max(1, Math.round((d.ms - e.first) / 864e5) + 1) : 1, untimed: !e };
+  });
   const days = byDay(rows);
   const weeks = new Map(), months = new Map(), finMonths = new Map(), hours = new Map(), weekdays = new Map();
   for (const r of rows) {
@@ -43,14 +40,14 @@ function facts(m, year) {
     const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
     add(weeks, monday, r.sec);
     add(months, `${d.getFullYear()}-${d.getMonth()}`, r.sec);
-    add(hours, d.getHours(), r.sec);
+    if (!r.allDay) add(hours, d.getHours(), r.sec);
     add(weekdays, d.getDay(), r.sec);
   }
   for (const x of fin) add(finMonths, `${new Date(x.last).getFullYear()}-${new Date(x.last).getMonth()}`);
   // A sitting: hours in a row with reading in each (the statistics come by the hour).
   let sit = { sec: 0, at: 0 }, run = { sec: 0, at: 0, last: -Infinity };
   const perHour = new Map();
-  for (const r of rows) add(perHour, r.ms, r.sec);
+  for (const r of rows) if (!r.allDay) add(perHour, r.ms, r.sec);
   for (const [ms, sec] of [...perHour].sort((a, b) => a[0] - b[0])) {
     run = ms - run.last <= HOUR ? { sec: run.sec + sec, at: run.at, last: ms } : { sec, at: ms, last: ms };
     if (run.sec > sit.sec) sit = { sec: run.sec, at: run.at };
@@ -77,7 +74,7 @@ export function records(m, year = null) {
   const put = (icon, title, value, note = "") => out.push({ icon, title, value, note });
   if (!f.rows.length && !f.fin.length) return out;
   if (!f.rows.length) { // only an imported list or Hardcover so far: what the finished books themselves say
-    put("📚", "Books finished", plural(f.fin.length, "book"), "from your imported list or Hardcover; hours and pages a day come from KOReader");
+    put("📚", "Books finished", plural(f.fin.length, "book"), "from your imported list or Hardcover; reading time comes from an e-reader that syncs");
     const pages = f.fin.reduce((t, x) => t + (pg(x.b) || 0), 0);
     if (pages) put("📄", "Pages in those books", `${n(pages)} pages`, "");
     const fm = top(f.finMonths);
@@ -90,7 +87,7 @@ export function records(m, year = null) {
     if (se && se[1] > 1) put("🗂️", "Most-read series", se[0], `${plural(se[1], "book")} finished`);
     return out;
   }
-  put("⏱️", "Time read", fmtDur(f.sec), `${plural(f.days.size, "reading day")} · ${n(f.pages)} pages · ${plural(f.fin.length, "book")} finished`);
+  put("⏱️", "Time read", fmtDur(f.sec), `${plural(f.days.size, "reading day")}${f.pages ? ` · ${n(f.pages)} pages` : ""} · ${plural(f.fin.length, "book")} finished`);
   const dSec = top(new Map([...f.days].map(([k, v]) => [k, v.sec])));
   const dPages = top(new Map([...f.days].map(([k, v]) => [k, v.pages])));
   put("📆", "Longest day of reading", fmtDur(dSec[1]), keyText(dSec[0]));
@@ -102,10 +99,10 @@ export function records(m, year = null) {
   if (wk) put("🗓️", "Biggest week", fmtDur(wk[1]), `week of ${dayText(wk[0])}`);
   if (mo) put("📅", "Biggest month", fmtDur(mo[1]), monthText(mo[0]));
   if (fm && fm[1] > 1) put("🏁", "Most books finished in a month", plural(fm[1], "book"), monthText(fm[0]));
-  const paced = [...f.days].filter(([, v]) => v.sec >= 3600 && v.pages).map(([k, v]) => [k, Math.round(v.pages / (v.sec / 3600))]);
+  const paced = [...f.days].filter(([, v]) => v.paged >= 3600 && v.pages).map(([k, v]) => [k, Math.round(v.pages / (v.paged / 3600))]);
   const pace = top(new Map(paced));
   if (pace) put("💨", "Fastest pace", `${n(pace[1])} pages an hour`, `${keyText(pace[0])} (days with an hour or more)`);
-  const real = f.fin.filter((x) => !x.elsewhere && (pg(x.b) || 0) >= 100); // how long a book took is only known from KOReader
+  const real = f.fin.filter((x) => !x.untimed && (pg(x.b) || 0) >= 100);
   const fast = real.slice().sort((a, b) => a.days - b.days || (pg(b.b) || 0) - (pg(a.b) || 0))[0];
   const slow = real.slice().sort((a, b) => b.days - a.days)[0];
   if (fast) put("⚡", "Fastest finish", plural(fast.days, "day"), `${fast.b.title} · ${n(pg(fast.b))} pages`);
@@ -135,7 +132,7 @@ export function awards(m, year) {
   const out = [];
   const put = (icon, title, winner, why) => winner && out.push({ icon, title, winner, why });
   const by = (fn) => f.fin.slice().sort(fn)[0];
-  const real = f.fin.filter((x) => !x.elsewhere && (pg(x.b) || 0) >= 100);
+  const real = f.fin.filter((x) => !x.untimed && (pg(x.b) || 0) >= 100);
   const book = by((a, b) => b.sec - a.sec);
   put("📕", "Book of the year", book?.sec ? book.b.title : "", book && `${fmtDur(book.sec)} with it${book.b.author ? ` · ${book.b.author}` : ""}`);
   const fav = f.fin.filter((x) => x.b.rating > 0).sort((a, b) => b.b.rating - a.b.rating || b.sec - a.sec)[0];

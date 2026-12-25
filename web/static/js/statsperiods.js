@@ -129,13 +129,14 @@ export function bookDetail(m, i) {
   const days = byDay(rows);
   const sec = rows.reduce((a, r) => a + r.sec, 0);
   const pages = rows.reduce((a, r) => a + r.pages, 0);
+  const paged = rows.reduce((a, r) => a + r.paged, 0);
   return {
     book: m.books[i],
     sec,
     pages,
     days: days.size,
     avgDay: days.size ? sec / days.size : 0,
-    secPerPage: pages ? sec / pages : 0,
+    secPerPage: pages ? paged / pages : 0,
     first: rows.length ? Math.min(...rows.map((r) => r.ms)) : 0,
     last: rows.length ? Math.max(...rows.map((r) => r.ms)) : 0,
     perDay: [...days].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([key, e]) => ({ key, sec: e.sec, pages: e.pages })),

@@ -25,8 +25,8 @@ type DeviceBook struct {
 
 // readAt gives each book of an Xteink's report a time, as the newest place counts when a book is read on two readers: now
 // when its place moved since the last report, the same time as before when it didn't, and for a book new to the list the end
-// of the day it was last read. It returns the books whose place moved.
-func (s *Store) readAt(userID int64, device string, books []DeviceBook) []int {
+// of the day it was last read. It returns the books whose place moved, and the ones finished since the last report.
+func (s *Store) readAt(userID int64, device string, books []DeviceBook) (moved, ended []int) {
 	var was []struct {
 		File    string  `db:"filename"`
 		Percent float64 `db:"percent"`
@@ -37,7 +37,6 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook) []int {
 	for i, w := range was {
 		before[w.File] = i
 	}
-	var moved []int
 	now := time.Now().Unix()
 	for i := range books {
 		b := &books[i]
@@ -46,6 +45,14 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook) []int {
 			continue
 		}
 		at, known := before[b.Filename]
+		if b.Finished = b.Finished || b.Percent >= FinishedAt; b.Finished {
+			if b.FinishedOn == "" {
+				b.FinishedOn = b.OpenedOn
+			}
+			if !known || was[at].Percent < FinishedAt {
+				ended = append(ended, i)
+			}
+		}
 		switch {
 		case known && was[at].Percent != b.Percent:
 			b.OpenedAt = now
@@ -56,7 +63,7 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook) []int {
 			b.OpenedAt = min(now, day.AddDate(0, 0, 1).Unix()-1)
 		}
 	}
-	return moved
+	return moved, ended
 }
 
 // Device is an e-reader that has reported.
@@ -87,7 +94,7 @@ func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook)
 	for i, b := range books {
 		ids[i], ignored[i], how[i] = s.matchDevice(userID, b)
 	}
-	moved := s.readAt(userID, device, books)
+	moved, ended := s.readAt(userID, device, books)
 	tx, err := s.DB.Beginx()
 	if err != nil {
 		return 0, err
@@ -118,6 +125,11 @@ func (s *Store) SaveDeviceBooks(userID int64, device string, books []DeviceBook)
 		}
 	}
 	s.FinishOnDevice(userID, done)
+	for _, i := range ended {
+		if ids[i] > 0 && !ignored[i] {
+			s.KeepFinishDay(userID, ids[i], books[i].FinishedOn)
+		}
+	}
 	for _, i := range moved { // being read on the Xteink now
 		if ids[i] > 0 && !ignored[i] && books[i].Percent > 0 && !books[i].Finished {
 			_, _ = s.SyncReading(userID, ids[i], false)

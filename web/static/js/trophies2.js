@@ -1,40 +1,22 @@
 // More trophies (reading habit, book shape, series and year), added to the list in trophies.js. `add` is that
 // file's own builder, so these look and level up the same way.
-import { dayKey } from "./statscalc.js";
-
-const FINISHED = 0.97;
-
-// spans: when each book was first and last read (ms), from the page-by-page rows.
-function spans(m) {
-  const s = new Map();
-  for (const r of m.rows) {
-    const k = String(r.book);
-    const e = s.get(k) || { first: r.ms, last: r.ms };
-    e.first = Math.min(e.first, r.ms);
-    e.last = Math.max(e.last, r.ms);
-    s.set(k, e);
-  }
-  return s;
-}
+import { dayKey, finishes } from "./statscalc.js";
 
 export function moreTrophies(m, f, add) {
-  const sp = spans(m);
-  const fin = [...sp].map(([k, e]) => ({ b: m.books[k], ...e })).filter((x) => x.b && (x.b.percent || 0) >= FINISHED);
+  const first = new Map(); // when each book was first read; not known for one finished elsewhere (statselsewhere.js)
+  for (const r of m.rows) first.set(r.book, Math.min(first.get(r.book) ?? r.ms, r.ms));
+  const all = finishes(m).map((d) => ({ b: m.books[d.book], first: first.get(d.book), last: d.ms })).filter((x) => x.b);
 
   // Habit
-  const oneDay = fin.filter((x) => dayKey(x.first) === dayKey(x.last)).length;
+  const oneDay = all.filter((x) => x.first && dayKey(x.first) === dayKey(x.last)).length;
   add("Habit", "oneday", "⚡", "One sitting", "Books finished the day you started them", oneDay, [1, 5, 10, 25]);
   const lunch = new Set();
   for (const r of m.rows) {
     const h = new Date(r.ms).getHours();
-    if (h >= 11 && h < 14) lunch.add(dayKey(r.ms));
+    if (!r.allDay && h >= 11 && h < 14) lunch.add(dayKey(r.ms));
   }
   add("Habit", "lunch", "🥪", "Lunch break reader", "Days you read between 11 and 2", lunch.size, [10, 50, 100, 200]);
   add("Habit", "streak7", "🔥", "On a roll", "Longest streak, in days", f.streak, [7, 14, 30, 60, 100]);
-
-  // Books finished elsewhere (statselsewhere.js) count for the month, the year, series and book length; not
-  // for anything that needs to know how long a book took.
-  const all = [...fin, ...(m.done || []).map((d) => ({ b: m.books[d.book], first: d.ms, last: d.ms })).filter((x) => x.b)];
 
   // Book shape
   const byMonth = new Map();

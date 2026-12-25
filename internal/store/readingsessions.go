@@ -52,13 +52,34 @@ func (s *Store) SaveAppSession(userID int64, r ReadingSession) error {
 	return err
 }
 
+const sittingsSQL = `SELECT source, sid, book_id, title, authors, device, started_at, ended_at, seconds, pages, from_pct, to_pct,
+	(source = 'xteink' AND sid LIKE 'day:%') AS whole_day
+	FROM reading_sessions WHERE user_id = ? AND ended_at >= ? AND started_at < ?`
+
 // ReadingSessions lists someone's measured sittings that ended between from and to (Unix seconds), oldest first.
 func (s *Store) ReadingSessions(userID, from, to int64) ([]ReadingSession, error) {
 	var out []ReadingSession
-	err := s.DB.Select(&out, `SELECT source, sid, book_id, title, authors, device, started_at, ended_at, seconds, pages, from_pct, to_pct,
-		(source = 'xteink' AND sid LIKE 'day:%') AS whole_day
-		FROM reading_sessions WHERE user_id = ? AND ended_at >= ? AND started_at < ? ORDER BY started_at`, userID, from, to)
+	err := s.DB.Select(&out, sittingsSQL+` ORDER BY started_at`, userID, from, to)
 	return out, err
+}
+
+// notKOReader picks the sittings in NovelCheck's reader and on an Xteink. KOReader's are left out wherever its hours
+// (reading_hours) are counted: they are the same reading.
+const notKOReader = `source IN ('app', 'xteink')`
+
+// OtherSittings are ReadingSessions without KOReader's.
+func (s *Store) OtherSittings(userID, from, to int64) ([]ReadingSession, error) {
+	var out []ReadingSession
+	err := s.DB.Select(&out, sittingsSQL+` AND `+notKOReader+` ORDER BY started_at`, userID, from, to)
+	return out, err
+}
+
+// Day is the reader's own day (YYYY-MM-DD) of a whole day's total, "" for a sitting with a clock time.
+func (r ReadingSession) Day() string {
+	if !r.WholeDay || len(r.SID) < 14 {
+		return ""
+	}
+	return r.SID[4:14] // "day:2026-12-25:b12"
 }
 
 // BookPace is how long someone takes for one percent of a book, from their measured sittings with it (0 = unknown).

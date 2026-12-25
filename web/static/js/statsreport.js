@@ -19,12 +19,12 @@ export function reportHTML(m, s) {
   const sum = summary(m, s.period, s.offset);
   if (!sum.books.length) {
     return `<div class="card text-center text-slate-300"><p class="text-lg font-semibold">No reading in this period yet.</p>
-      <p class="mt-1 text-sm text-slate-400">Pick another period, or read a little and sync your Kindle.</p></div>`;
+      <p class="mt-1 text-sm text-slate-400">Pick another period, or read a little and sync your e-reader.</p></div>`;
   }
   const books = sum.books.map((x) => ({ ...m.books[x.book], idx: x.book, sec: x.sec, pagesRead: x.pages }));
   const all = [bigNum("📖", n(books.length), "Books read"), (sum.pages + sum.pagesElsewhere ? bigNum("📄", n(sum.pages + sum.pagesElsewhere), sum.pagesElsewhere ? "Pages read" : "Pages turned")
-    : bigNum("📄", "–", sum.finished ? "Pages (only KOReader counts them)" : "Pages turned")), bigNum("⏱️", fmtDur(sum.sec), "Reading time"),
-    bigNum("✍️", n(sum.authors), "Authors"), bigNum("📅", n(sum.days), plural(sum.days, "day", "days") + " reading"), bigNum("🏁", n(sum.finished), "Finished")];
+    : bigNum("📄", "–", sum.finished ? "Pages (not counted by your reader)" : "Pages turned")), bigNum("⏱️", fmtDur(sum.sec), "Reading time"),
+    bigNum("✍️", n(sum.authors), "Authors"), bigNum("📅", n(sum.days), sum.days === 1 ? "Day reading" : "Days reading"), bigNum("🏁", n(sum.finished), "Finished")];
   const parts = [`<div class="card grid grid-cols-2 gap-4 sm:grid-cols-3">${all.join("")}</div>`];
 
   parts.push(card("Books you read", `You read ${plural(books.length, "book")}${sum.finished ? `, and finished ${sum.finished}` : ""}`,
@@ -33,7 +33,7 @@ export function reportHTML(m, s) {
   const pts = series(m, s.period, s.offset);
   const pageSeries = pts.map((p) => ({ label: p.label, value: p.pages }));
   const busiest = pts.reduce((a, p) => (p.pages > a.pages ? p : a), pts[0] || { pages: 0 });
-  parts.push(card("Pages", `You turned ${plural(sum.pages, "page")}`, `${areaChart(pageSeries.map((p, i) => ({ ...p, label: i === 0 || i === pts.length - 1 ? new Date(pts[i].ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: s.period === "year" || s.period === "all" ? "numeric" : undefined }) : p.label })), n)}
+  if (sum.pages) parts.push(card("Pages", `You turned ${plural(sum.pages, "page")}`, `${areaChart(pageSeries.map((p, i) => ({ ...p, label: i === 0 || i === pts.length - 1 ? new Date(pts[i].ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: s.period === "year" || s.period === "all" ? "numeric" : undefined }) : p.label })), n)}
     ${busiest.pages ? `<p class="text-sm text-slate-400">Busiest: ${esc(new Date(busiest.ms).toLocaleDateString(undefined, s.period === "year" || s.period === "all" ? { month: "long", year: "numeric" } : { weekday: "long", month: "short", day: "numeric" }))}, ${plural(busiest.pages, "page")}.</p>` : ""}`));
 
   if (s.period === "year" || s.period === "all") {
@@ -83,7 +83,7 @@ export function reportHTML(m, s) {
   parts.push(habits(sum.rows));
 
   parts.push(card("Most read", `Your top books by time`, barRows(books.slice(0, 8).map((b) => ({
-    label: b.title, value: b.sec, text: `${fmtDur(b.sec)} · ${plural(b.pagesRead, "page")}`, attrs: `data-book="${b.idx}"`,
+    label: b.title, value: b.sec, text: `${fmtDur(b.sec)}${b.pagesRead ? ` · ${plural(b.pagesRead, "page")}` : ""}`, attrs: `data-book="${b.idx}"`,
   })))));
   return parts.filter(Boolean).join("");
 }
@@ -94,7 +94,7 @@ const gname = (key) => GENRES[key] || cap(key);
 
 function pace(m, sum, s) {
   const avg = sum.days ? sum.sec / sum.days : 0;
-  const pph = sum.sec ? (sum.pages / sum.sec) * 3600 : 0;
+  const pph = sum.paged ? (sum.pages / sum.paged) * 3600 : 0;
   const st = streaks(byDay(m.rows));
   const lines = [`<li>About <b>${fmtDur(avg)}</b> on a day you read.</li>`, pph ? `<li>Around <b>${n(Math.round(pph))} pages an hour</b>.</li>` : "",
     `<li>Reading streak: <b>${plural(st.current, "day")}</b> (best ${plural(st.longest, "day")}).</li>`];
@@ -138,6 +138,9 @@ function seriesCard(books) {
 function habits(rows) {
   const hours = byHourOfDay(rows), days = byWeekday(rows);
   const peak = hours.indexOf(Math.max(...hours)), best = days.indexOf(Math.max(...days));
+  if (!hours[peak]) { // an Xteink that sends only how long each day was
+    return card("When you read", `${DAYS[best]}s are your best day`, `<p class="text-sm text-slate-400">${fmtDur(days[best])} in total. Your e-reader counts reading by the day, so the hours aren't known.</p>`);
+  }
   const hourPts = hours.map((v, h) => ({ label: h % 6 === 0 ? hourText(h) : "", value: v }));
   return card("When you read", `You read most in the ${partOfDay(peak)}, around ${hourText(peak)}`,
     `${columns(hourPts, fmtDur)}<p class="text-sm text-slate-400">${DAYS[best]}s are your best day: ${fmtDur(days[best])} in total.</p>`);

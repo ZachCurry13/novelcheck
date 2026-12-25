@@ -48,14 +48,15 @@ func (s *Store) MarkSummarySent(userID int64, period string) {
 	_, _ = s.DB.Exec(`INSERT OR IGNORE INTO summary_sent (user_id, period, sent_at) VALUES (?, ?, ?)`, userID, period, time.Now().Unix())
 }
 
-// SummaryUsers are the people with reading by the hour stored (the notices are for them).
+// SummaryUsers are the people with timed reading stored (the notices are for them).
 func (s *Store) SummaryUsers() []int64 {
 	var ids []int64
-	_ = s.DB.Select(&ids, `SELECT DISTINCT user_id FROM reading_hours`)
+	_ = s.DB.Select(&ids, `SELECT user_id FROM reading_hours UNION SELECT user_id FROM reading_sessions WHERE `+notKOReader)
 	return ids
 }
 
-// ReadingBetween adds up someone's reading in [from, to): the seconds, the pages, and on how many days (in loc).
+// ReadingBetween adds up someone's reading in [from, to), which are starts of days in loc: the seconds, the pages, and on
+// how many days.
 func (s *Store) ReadingBetween(userID int64, from, to time.Time, loc *time.Location) (seconds int64, pages int, days int) {
 	var rows []struct {
 		Hour    int64 `db:"hour"`
@@ -63,12 +64,27 @@ func (s *Store) ReadingBetween(userID int64, from, to time.Time, loc *time.Locat
 		Pages   int   `db:"pages"`
 	}
 	_ = s.DB.Select(&rows, `SELECT hour, seconds, pages FROM reading_hours WHERE user_id = ? AND hour >= ? AND hour < ?`, userID, from.Unix(), to.Unix())
+	const date = "2006-01-02"
 	seen := map[string]bool{}
+	add := func(day string, secs int64, pp int) {
+		seconds += secs
+		pages += pp
+		if secs > 0 {
+			seen[day] = true
+		}
+	}
 	for _, r := range rows {
-		seconds += r.Seconds
-		pages += r.Pages
-		if r.Seconds > 0 {
-			seen[time.Unix(r.Hour, 0).In(loc).Format("2006-01-02")] = true
+		add(time.Unix(r.Hour, 0).In(loc).Format(date), r.Seconds, r.Pages)
+	}
+	first, end := from.In(loc).Format(date), to.In(loc).Format(date)
+	others, _ := s.OtherSittings(userID, from.Add(-24*time.Hour).Unix(), to.Add(24*time.Hour).Unix()) // a whole day stands at the server's noon
+	for _, r := range others {
+		day := r.Day()
+		if day == "" {
+			day = time.Unix(r.StartedAt, 0).In(loc).Format(date)
+		}
+		if day >= first && day < end {
+			add(day, r.Seconds, r.Pages)
 		}
 	}
 	return seconds, pages, len(seen)

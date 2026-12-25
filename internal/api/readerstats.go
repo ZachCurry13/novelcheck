@@ -17,6 +17,8 @@ type statBook struct {
 	Percent     float64  `json:"percent"`
 	ReadSeconds int64    `json:"read_seconds"`
 	LastOpen    int64    `json:"last_open"`
+	DoneAt      int64    `json:"done_at,omitempty"` // when it was finished, if its last hour of reading isn't the end
+	DoneOn      string   `json:"done_on,omitempty"` // the same, when only the day is known (YYYY-MM-DD)
 	Highlights  int      `json:"highlights"`
 	Notes       int      `json:"notes"`
 	Kind        string   `json:"kind,omitempty"` // fiction or nonfiction, when known
@@ -28,15 +30,14 @@ type statBook struct {
 }
 
 // readingStatsFor is owner's reading for the Reading stats page, as viewer may
-// see it: the books they've opened and their reading by the hour (UTC); the
-// browser works out days, weeks and streaks in its own time zone. When viewer
+// see it: the books they've opened on any reader and their reading by the hour
+// (UTC); the browser works out days, weeks and streaks in its own time zone. When viewer
 // is someone else, only books viewer is allowed to see are included (kids'
 // content rules apply), books that are not in the library (personal files) and
 // highlights and notes are left out, and kids' accounts never see pepper levels.
 func (s *Server) readingStatsFor(owner, viewer *store.User) map[string]any {
 	own := owner.ID == viewer.ID
-	books, _ := s.Store.KOReaderBooks(owner.ID, 5000)
-	hours, _ := s.Store.ReadingHours(owner.ID, maxStatHours)
+	books, hours := s.allReading(owner.ID)
 
 	visible := make([]bool, len(books))
 	var ids []int64
@@ -68,14 +69,17 @@ func (s *Server) readingStatsFor(owner, viewer *store.User) map[string]any {
 	}
 	seriesTotals := s.Store.SeriesCounts(seriesNames)
 
-	index := map[[3]string]int{}
+	index := map[int64]int64{} // place in books -> place in outBooks
 	outBooks := make([]statBook, 0, len(books))
 	for i, b := range books {
 		if !visible[i] {
 			continue
 		}
-		index[[3]string{b.Title, b.Authors, b.MD5}] = len(outBooks)
+		index[int64(i)] = int64(len(outBooks))
 		x := statBook{Title: b.Title, Author: b.Authors, BookID: b.BookID, Pages: b.Pages, Percent: b.Percent, ReadSeconds: b.ReadSeconds, LastOpen: b.LastOpen}
+		if b.done != nil {
+			x.DoneAt, x.DoneOn = b.done.at, b.done.on
+		}
 		if own { // highlights and notes are personal
 			x.Highlights, x.Notes = b.Highlights, b.Notes
 		}
@@ -83,6 +87,9 @@ func (s *Server) readingStatsFor(owner, viewer *store.User) map[string]any {
 			x.Rating = ratings[*b.BookID]
 			if br, ok := briefs[*b.BookID]; ok {
 				x.Kind, x.Genres, x.Series, x.SeriesTotal, x.PrintPages = br.Kind, br.GenreList(), br.Series, seriesTotals[br.Series], br.HCPages
+				if x.Pages == 0 { // never opened in KOReader
+					x.Pages = br.HCPages
+				}
 				if viewer.Role != store.RoleRestricted {
 					x.Spice = br.Spice
 				}
@@ -90,10 +97,11 @@ func (s *Server) readingStatsFor(owner, viewer *store.User) map[string]any {
 		}
 		outBooks = append(outBooks, x)
 	}
-	rows := make([][4]int64, 0, len(hours)) // [hour, book index, seconds, pages]
+	rows := make([][]int64, 0, len(hours)) // see allReading
 	for _, h := range hours {
-		if i, ok := index[[3]string{h.Title, h.Authors, h.MD5}]; ok {
-			rows = append(rows, [4]int64{h.Hour, int64(i), h.Seconds, int64(h.Pages)})
+		if i, ok := index[h[1]]; ok {
+			h[1] = i
+			rows = append(rows, h)
 		}
 	}
 	var synced int64

@@ -59,13 +59,16 @@ func (s *Server) handleSyncBookDays(w http.ResponseWriter, r *http.Request) {
 		if b == nil {
 			continue // not in the library: the app on the reader reports it by its title
 		}
-		if it.Completed {
-			s.Store.FinishOnDevice(u.ID, map[int64]string{b.ID: ""})
-		}
+		last := ""
 		for _, d := range it.Daily[:min(len(it.Daily), 31)] {
+			last = max(last, d.Date)
 			if err := s.Store.SaveReaderDay(u.ID, store.ReaderDay{BookID: b.ID, Title: b.Title, Authors: b.Author, Device: syncDevice(body.Device), Day: d.Date, Seconds: d.Seconds}); err != nil {
 				log.Printf("reading time for user %d: %v", u.ID, err)
 			}
+		}
+		if it.Completed {
+			s.Store.FinishOnDevice(u.ID, map[int64]string{b.ID: ""})
+			s.Store.KeepFinishDay(u.ID, b.ID, last)
 		}
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"until": time.Now().Unix(), "accepted": len(body.Items), "accepted_daily": days, "counter_ids": 1})

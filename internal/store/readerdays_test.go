@@ -133,3 +133,65 @@ func TestXteinkPlaceGetsATime(t *testing.T) {
 		t.Fatalf("a book that moves is being read: %+v", q)
 	}
 }
+
+// The week's summary adds up every reader, and a day read on an Xteink belongs to that day wherever the summary is made.
+func TestReadingBetweenCountsEveryReader(t *testing.T) {
+	st := newStore(t)
+	u, _ := st.CreateUser("reader", "x", store.RoleAdmin)
+	id, _ := st.UpsertBook("The Quiet Harbor", "Mara Ellison", "", "")
+	if len(st.SummaryUsers()) != 0 {
+		t.Fatal("nobody has read yet")
+	}
+	for _, zone := range []int{-10, 0, 13} {
+		loc := time.FixedZone("there", zone*3600)
+		from := time.Date(2026, 11, 2, 0, 0, 0, 0, loc) // a Monday
+		to := from.AddDate(0, 0, 7)
+		for _, day := range []string{"2026-11-01", "2026-11-02", "2026-11-08", "2026-11-09"} { // the Sunday before, the week's first and last day, the Monday after
+			if err := st.SaveReaderDay(u.ID, store.ReaderDay{BookID: id, Title: "The Quiet Harbor", Day: day, Seconds: 600}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_ = st.SaveAppSession(u.ID, store.ReadingSession{SID: "s1", BookID: &id, Title: "The Quiet Harbor", StartedAt: from.Unix() + 60, EndedAt: from.Unix() + 360, Seconds: 300, Pages: 9})
+		_ = st.SaveReadingHours(u.ID, []store.ReadingHour{{Title: "The Quiet Harbor", Hour: from.AddDate(0, 0, 3).Unix(), Seconds: 900, Pages: 20}})
+		if secs, pages, days := st.ReadingBetween(u.ID, from, to, loc); secs != 2400 || pages != 29 || days != 3 {
+			t.Errorf("at UTC%+d: %d s, %d pages, %d days", zone, secs, pages, days)
+		}
+		_, _ = st.DB.Exec(`DELETE FROM reading_sessions; DELETE FROM reading_hours; DELETE FROM reader_days`)
+	}
+	_ = st.SaveReaderDay(u.ID, store.ReaderDay{BookID: id, Title: "The Quiet Harbor", Day: "2026-11-02", Seconds: 600})
+	if got := st.SummaryUsers(); len(got) != 1 || got[0] != u.ID {
+		t.Fatalf("someone who reads only on an Xteink: %v", got)
+	}
+}
+
+// A book finished on an Xteink keeps its day, also when the reader no longer has it; a day given by hand stays.
+func TestFinishDayFromAnXteink(t *testing.T) {
+	st := newStore(t)
+	u, _ := st.CreateUser("reader", "x", store.RoleAdmin)
+	harbor, _ := st.UpsertBook("The Quiet Harbor", "Mara Ellison", "", "")
+	field, _ := st.UpsertBook("Golden Field", "Mara Ellison", "", "")
+	st.SaveDeviceInfo(u.ID, "Xteink", "xteink 1.0.0")
+	_ = st.SetFinishedOn(u.ID, field, "2025-03-04")
+	report := func(books ...store.DeviceBook) {
+		t.Helper()
+		if _, err := st.SaveDeviceBooks(u.ID, "Xteink", books); err != nil {
+			t.Fatal(err)
+		}
+	}
+	book := func(title string, percent float64, day string) store.DeviceBook {
+		return store.DeviceBook{Filename: title + ".epub", Title: title, Author: "Mara Ellison", Percent: percent, OpenedOn: day}
+	}
+	report(book("The Quiet Harbor", 0.9, "2026-11-01"), book("Golden Field", 0.9, "2026-11-01"))
+	if day := st.FinishedOn(u.ID, harbor); day != "" {
+		t.Fatalf("not finished yet: %q", day)
+	}
+	report(book("The Quiet Harbor", 0.98, "2026-11-03"), book("Golden Field", 1, "2026-11-03"))
+	report(book("The Quiet Harbor", 0.98, "2026-11-20")) // looked into again later
+	report()
+	if day := st.FinishedOn(u.ID, harbor); day != "2026-11-03" {
+		t.Fatalf("the day it was finished: %q", day)
+	}
+	if day := st.FinishedOn(u.ID, field); day != "2025-03-04" {
+		t.Fatalf("a day given by hand: %q", day)
+	}
+}

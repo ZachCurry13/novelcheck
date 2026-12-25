@@ -8,7 +8,7 @@ const WEEK = 7 * 864e5;
 // sittings: runs of hours in a row with reading in each, as seconds (the statistics come by the hour).
 function sittings(rows) {
   const perHour = new Map();
-  for (const r of rows) perHour.set(r.ms, (perHour.get(r.ms) || 0) + r.sec);
+  for (const r of rows) if (!r.allDay) perHour.set(r.ms, (perHour.get(r.ms) || 0) + r.sec);
   const out = [];
   let last = -Infinity;
   for (const [ms, sec] of [...perHour].sort((a, b) => a[0] - b[0])) {

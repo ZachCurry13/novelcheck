@@ -1,5 +1,5 @@
 // 🏆 Trophies (drawn by trophyview.js; records and awards are in records.js), worked out in this browser from the same reading statistics as the report (so the
-// time zone is yours). A book counts as read when KOReader's statistics show you finished it (97% or more).
+// time zone is yours). A book counts as read once you finished it (statscalc.js finishes).
 // Each trophy has levels (bronze, silver, gold, platinum, diamond) and shows how far to the next.
 import { esc } from "./ui.js";
 import { byDay, dayKey, fmtDur, streaks, finishes } from "./statscalc.js";
@@ -7,7 +7,6 @@ import { moreTrophies } from "./trophies2.js";
 import { trophies3 } from "./trophies3.js";
 
 export const LEVELS = ["Bronze", "Silver", "Gold", "Platinum", "Diamond"];
-const FINISHED = 0.97;
 const n = (x) => Number(x).toLocaleString();
 
 // The genres that always get a trophy, so there is something to aim for; any other genre you read gets one too.

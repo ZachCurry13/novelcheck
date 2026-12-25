@@ -60,10 +60,9 @@ func (s *Server) handleReaders(w http.ResponseWriter, r *http.Request) {
 		x := reader{ReaderRow: row, WeekSec: s.Store.ReadingSecondsSince(row.ID, week), MonthSec: s.Store.ReadingSecondsSince(row.ID, month),
 			FinishedYear: s.Store.FinishedSince(row.ID, year)}
 		if row.Shared && row.Current { // only when they chose to show it
-			if id, title, at, pct := s.Store.NowReading(row.ID); id > 0 {
+			if id, p := s.Store.NowReading(row.ID); id > 0 {
 				if b, err := s.Store.BookByID(id, viewer); err == nil { // the viewer's content rules apply
-					x.Now = &nowReading{BookID: id, Title: b.Title, Percent: pct, At: at}
-					_ = title
+					x.Now = &nowReading{BookID: id, Title: b.Title, Percent: p.Percent, At: p.At}
 				}
 			}
 		}

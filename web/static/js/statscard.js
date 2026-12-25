@@ -25,7 +25,7 @@ function data(m, s, title) {
   const author = count(books, (b) => b.author || "")[0];
   const hours = byHourOfDay(sum.rows);
   return { title, books, sum, genre: genre && (GENRES[genre] || cap(genre)), author: author && author.n > 0 ? author.label : "", streak: streaks(byDay(m.rows)).current,
-    part: sum.sec ? partOfDay(hours.indexOf(Math.max(...hours))) : "" };
+    part: hours.some(Boolean) ? partOfDay(hours.indexOf(Math.max(...hours))) : "" };
 }
 
 async function loadCover(b) {
@@ -87,7 +87,7 @@ function draw(canvas, d, o, covers) {
     y += story ? 100 : 76;
   }
 
-  const stats = [[n(d.books.length), d.books.length === 1 ? "book" : "books"], [n(d.sum.pages), "pages"], [fmtDur(d.sum.sec), "of reading"]];
+  const stats = [[n(d.books.length), d.books.length === 1 ? "book" : "books"], d.sum.pages ? [n(d.sum.pages), "pages"] : [n(d.sum.days), d.sum.days === 1 ? "day" : "days"], [fmtDur(d.sum.sec), "of reading"]];
   y += story ? 40 : 24;
   if (story) {
     for (const [num, label] of stats) {

@@ -27,7 +27,7 @@ function tile(m, [period, label, versus]) {
   const listPages = now.elsewhere.reduce((t, d) => t + (m.books[d.book]?.pages || 0), 0);
   const books = `${n(now.finished)} book${now.finished === 1 ? "" : "s"} finished`;
   const head = now.sec ? fmtDur(now.sec) : now.finished ? books : "Nothing yet";
-  const sub = now.sec ? `${n(now.finished)} finished · ${n(now.pages)} pages · ${n(now.days)} day${now.days === 1 ? "" : "s"}`
+  const sub = now.sec ? `${n(now.finished)} finished${now.pages ? ` · ${n(now.pages)} pages` : ""} · ${n(now.days)} day${now.days === 1 ? "" : "s"}`
     : now.finished && listPages ? `${n(listPages)} pages in those books` : "";
   return `<li class="card flex flex-col gap-1">
     <p class="text-sm text-slate-400">${label}</p>
@@ -56,5 +56,5 @@ export function recordsTab(m, s) {
       <ul class="list">${aw.map((a) => row(a.icon, a.title, a.winner, a.why || "")).join("")}</ul></section>` : ""}
     <section class="card mb-4"><h2 class="mb-1 text-base font-medium">${year == null ? "Personal bests, all time" : `Personal bests in ${year}`}</h2>
       ${rec.length ? `<ul class="list">${rec.map((r) => row(r.icon, r.title, r.value, r.note)).join("")}</ul>` : `<p class="text-sm text-slate-400">No reading recorded ${year == null ? "yet" : `in ${year}`}.</p>`}</section>
-    <p class="text-xs text-slate-500">Finished means 97% or more in KOReader. A period still under way is compared with the whole one before.</p>`;
+    <p class="text-xs text-slate-500">Finished means you got through 97% of a book, or marked it finished. A period still under way is compared with the whole one before.</p>`;
 }

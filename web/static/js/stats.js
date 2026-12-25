@@ -44,7 +44,7 @@ export async function renderStats(view, state, source = {}) {
   m.hcRead = [...(data.hardcover_read || []), ...(data.imported_read || [])]; // finished elsewhere, with the day: Hardcover, or an imported list
   addElsewhere(m, m.hcRead); // they count as finished books in the year's numbers, records and trophies
   const undated = other ? [] : data.imported_undated || []; // on a list's "read" shelf with no day
-  const listOnly = !m.rows.length && (m.done.length > 0 || undated.length > 0); // no KOReader reading, but finished books from a list
+  const listOnly = !m.rows.length && (m.done.length > 0 || undated.length > 0); // no reading time, but finished books from a list
   if (!m.rows.length && other) {
     view.innerHTML = `${back()}<h1 class="mb-2 text-[1.375rem] leading-7">${esc(name)}'s reading</h1><div class="card text-sm text-slate-300">Nothing to show yet.</div>`;
     return;
@@ -60,7 +60,7 @@ export async function renderStats(view, state, source = {}) {
       ? `<p>NovelCheck has your statistics file (${m.books.length} book${m.books.length === 1 ? "" : "s"}, synced ${esc(ago(data.synced_at))}) but it holds no page-by-page reading yet. Read a few pages in KOReader, then press <b>Reading statistics → Synchronize now</b> again.</p>` : "";
     view.innerHTML = `${heading()}
       <div class="card space-y-2 text-sm text-slate-300"><p>No reading recorded yet.</p>${have}
-      <p>In KOReader, run <b>NovelCheck → Settings → Set up</b>, then <b>NovelCheck → Sync now</b>. (Kindle → Setup has the steps.)</p>
+      <p>Your reading time comes from KOReader on a Kindle, from the NovelCheck app on an Xteink, and from books you read here in NovelCheck. On a Kindle, run <b>NovelCheck → Settings → Set up</b> in KOReader, then <b>NovelCheck → Sync now</b>. (Kindle → Setup has the steps.)</p>
       <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Open Kindle settings</a></div>`;
     return;
   }
@@ -94,9 +94,9 @@ export async function renderStats(view, state, source = {}) {
   const draw = (top = false) => {
     view.innerHTML = `${s.page ? "" : back()}<h1 class="mb-2 text-[1.375rem] leading-7">${other ? `${esc(name)}'s reading` : "Reading stats"}</h1>
       ${s.page ? `<button type="button" data-back class="btn-ghost mb-3 px-3 py-1">‹ Back</button>` : tabStrip({ id: "stats-tabs", label: "Reading stats", active: s.tab, tabs: other || friend ? tabs : [...tabs, ...statsPageTabs()] })}
-      ${listOnly && !s.page ? `<p class="card-outlined mb-4 text-sm text-slate-300">Based on finish dates from your imported list or Hardcover. Hours, streaks and the calendar need KOReader.</p>` : ""}
+      ${listOnly && !s.page ? `<p class="card-outlined mb-4 text-sm text-slate-300">Based on finish dates from your imported list or Hardcover. Hours, streaks and the calendar need reading time from an e-reader or from books read here.</p>` : ""}
       ${body()}
-      <p class="mt-6 text-xs text-slate-500">Days and hours use this device's time zone. Time is time with a page open (long pauses are cut short); pages are different pages seen. Books and details come from your library where NovelCheck knows the book.</p>`;
+      <p class="mt-6 text-xs text-slate-500">Days and hours use this device's time zone. Time is time with a page open (long pauses are cut short); pages are different pages seen.${m.rows.some((r) => !r.paged) ? " An Xteink counts the time, not the pages, and some days without the hours." : ""} Books and details come from your library where NovelCheck knows the book.</p>`;
     setBars(view);
     if (friend) bindFriendImport(view, () => renderStats(view, state, source));
     if (top) window.scrollTo(0, 0);

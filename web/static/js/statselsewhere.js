@@ -1,12 +1,12 @@
-// Books finished somewhere other than KOReader (a paper book, an audiobook, another app): Hardcover's
+// Books finished somewhere that sends no reading time (a paper book, an audiobook, another app): Hardcover's
 // finished books and the "read" shelf of an imported list (Goodreads, StoryGraph…), each with the day it
 // was finished. They join the reading model as finished books with no reading time, so the year's count,
-// records, awards and trophies include them; hours, pages a day and streaks still come from KOReader alone.
+// records, awards and trophies include them; they add nothing to hours, pages a day and streaks.
 const FINISHED = 0.97;
 const key = (t) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 // addElsewhere adds them to m.books and lists them in m.done as [{book, ms}] (noon on the day, in this
-// device's time zone). A book KOReader already shows as finished is not counted twice.
+// device's time zone). A book your reading already shows as finished is not counted twice.
 export function addElsewhere(m, ...lists) {
   const have = new Set();
   for (const b of m.books) {

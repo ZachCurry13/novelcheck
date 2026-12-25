@@ -1,5 +1,7 @@
 package store
 
+import "time"
+
 // Sharing a reading profile with the family. It is private until the person
 // (or, for a kid, a parent) turns it on; "current" separately shows what they
 // are reading right now.
@@ -46,30 +48,41 @@ func (s *Store) SharingReaders(viewerID int64, withKids bool) []ReaderRow {
 // ReadingSecondsSince is how long someone read since a time (Unix seconds).
 func (s *Store) ReadingSecondsSince(userID, from int64) int64 {
 	var n int64
-	_ = s.DB.Get(&n, `SELECT COALESCE(SUM(seconds), 0) FROM reading_hours WHERE user_id = ? AND hour >= ?`, userID, from)
+	_ = s.DB.Get(&n, `SELECT COALESCE((SELECT SUM(seconds) FROM reading_hours WHERE user_id = ? AND hour >= ?), 0) +
+		COALESCE((SELECT SUM(seconds) FROM reading_sessions WHERE user_id = ? AND started_at >= ? AND `+notKOReader+`), 0)`, userID, from, userID, from)
 	return n
 }
 
-// FinishedSince is how many books someone finished reading since a time.
+// FinishedSince is how many books someone finished since the start of a day where they are (Unix seconds), the ones Reading
+// stats counts: on KOReader, in NovelCheck's reader, on a known day of an imported list, Hardcover, an Xteink or "I read this".
 func (s *Store) FinishedSince(userID, from int64) int {
+	day := time.Unix(from+13*3600, 0).UTC().Format("2006-01-02") // that day's date, for a midnight anywhere from UTC-10 to UTC+13
 	var n int
-	_ = s.DB.Get(&n, `SELECT COUNT(*) FROM koreader_books WHERE user_id = ? AND ignored = 0 AND percent >= ? AND last_open >= ?`, userID, FinishedAt, from)
+	_ = s.DB.Get(&n, `SELECT COUNT(*) FROM (
+		SELECT COALESCE('b' || book_id, lower(title)) FROM koreader_books WHERE user_id = ? AND ignored = 0 AND percent >= ? AND last_open >= ?
+		UNION SELECT 'b' || book_id FROM reading_sessions WHERE user_id = ? AND book_id IS NOT NULL AND to_pct >= ? AND ended_at >= ? AND `+notKOReader+`
+		UNION SELECT 'b' || book_id FROM imported_reads WHERE user_id = ? AND finished >= ?
+		UNION SELECT COALESCE('b' || book_id, lower(title)) FROM hardcover_books WHERE user_id = ? AND status = 3 AND finished_at >= ?)`,
+		userID, FinishedAt, from, userID, FinishedAt, from, userID, day, userID, day)
 	return n
 }
 
-// NowReading is the book someone opened most recently and has not finished,
-// when they opened it within the last two weeks.
-func (s *Store) NowReading(userID int64) (bookID int64, title string, at int64, percent float64) {
-	var r struct {
-		BookID  *int64  `db:"book_id"`
-		Title   string  `db:"title"`
-		At      int64   `db:"last_open"`
-		Percent float64 `db:"percent"`
+// NowReading is the library book someone read last and has not finished, when that was within the last two weeks (0: none).
+func (s *Store) NowReading(userID int64) (bookID int64, p Progress) {
+	since := time.Now().Add(-14 * 24 * time.Hour).Unix()
+	for id, x := range s.ReadingProgress(userID) {
+		if x.Percent < FinishedAt && x.At >= since && x.At > p.At {
+			bookID, p = id, x
+		}
 	}
-	if s.DB.Get(&r, `SELECT book_id, title, last_open, percent FROM koreader_books
-		WHERE user_id = ? AND ignored = 0 AND percent < ? AND last_open >= strftime('%s', 'now') - 14 * 86400
-		ORDER BY last_open DESC LIMIT 1`, userID, FinishedAt) != nil || r.BookID == nil {
-		return 0, "", 0, 0
+	var r struct { // NovelCheck's own reader syncs its place only for some files; its sittings are all here
+		BookID  int64   `db:"book_id"`
+		Percent float64 `db:"to_pct"`
+		At      int64   `db:"ended_at"`
 	}
-	return *r.BookID, r.Title, r.At, r.Percent
+	if s.DB.Get(&r, `SELECT book_id, to_pct, ended_at FROM reading_sessions WHERE user_id = ? AND source = 'app' AND book_id IS NOT NULL AND to_pct < ?
+		ORDER BY ended_at DESC LIMIT 1`, userID, FinishedAt) == nil && r.At >= since && r.At > p.At {
+		return r.BookID, Progress{Percent: r.Percent, Device: "NovelCheck reader", At: r.At}
+	}
+	return bookID, p
 }

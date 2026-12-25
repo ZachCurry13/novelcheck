@@ -1,6 +1,7 @@
 // Reading stats → Trophies: how many levels you have earned, what is next (with a ring and a likely
 // date), then every trophy with its named levels ticked off. The trophies themselves are in trophies.js.
 import { esc } from "./ui.js";
+import { finishes } from "./statscalc.js";
 import { achievements, LEVELS } from "./trophies.js";
 
 const n = (x) => Number(x).toLocaleString();
@@ -8,13 +9,10 @@ const DAY = 864e5;
 const LOOK_BACK = 90; // days of recent reading the likely date is worked out from
 const RING = 2 * Math.PI * 24;
 
-// earlier is the same reading as it stood `days` ago: later hours left out, and books finished since then not yet finished.
+// earlier is the same reading as it stood `days` ago: without the hours and the finished books since then.
 function earlier(m, days) {
-  const cut = Date.now() - days * DAY;
-  const last = new Map();
-  for (const r of m.rows) last.set(String(r.book), Math.max(last.get(String(r.book)) || 0, r.ms));
-  const books = Array.isArray(m.books) ? m.books.map((b, i) => ((last.get(String(i)) || 0) >= cut ? { ...b, percent: 0 } : b)) : m.books;
-  return { ...m, books, rows: m.rows.filter((r) => r.ms < cut) };
+  const before = (x) => x.ms < Date.now() - days * DAY;
+  return { ...m, rows: m.rows.filter(before), finishes: finishes(m).filter(before) };
 }
 
 // likely: when the next level comes at the pace of the last 90 days, or "" when there is no pace to go by.
@@ -65,5 +63,5 @@ export function trophiesTab(m) {
       return `<section class="card mb-4"><h2 class="mb-1 flex items-baseline justify-between text-base font-medium">${esc(g)}<span class="text-sm font-normal text-slate-400">${mine.reduce((t, a) => t + a.level, 0)} of ${mine.reduce((t, a) => t + a.tiers.length, 0)}</span></h2>
         <ul class="list">${mine.map(trophy).join("")}</ul></section>`;
     }).join("")}
-    <p class="text-xs text-slate-500">Finished means 97% or more in KOReader. Likely dates assume you keep reading as you did in the last ${LOOK_BACK} days.</p>`;
+    <p class="text-xs text-slate-500">Finished means you got through 97% of a book, or marked it finished. Likely dates assume you keep reading as you did in the last ${LOOK_BACK} days.</p>`;
 }

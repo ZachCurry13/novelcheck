@@ -1,4 +1,4 @@
-// Profile: "My reading", a few numbers from your KOReader reading statistics
+// Profile: "My reading", a few numbers from your reading statistics
 // with a way into the full Reading stats page. No data yet? It says how to
 // get it.
 import { get } from "./api.js";
@@ -17,7 +17,7 @@ export async function renderReadingSummary(host, friend = false) {
       <p class="text-sm text-slate-400">Bring in your reading from StoryGraph, Goodreads or Bookly and your books this year, Wrapped and trophies show up here.</p>
       <a href="#/stats" class="btn-secondary inline-flex">Bring in my reading list</a>`
       : `<h2 class="text-lg font-semibold">My reading</h2>
-      <p class="text-sm text-slate-400">Your reading time, streaks and calendar show up here once your Kindle's reading statistics sync.</p>
+      <p class="text-sm text-slate-400">Your reading time, streaks and calendar show up here once your e-reader syncs its reading time, or you read a book here.</p>
       <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Set up my Kindle</a>`;
     return;
   }

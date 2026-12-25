@@ -20,7 +20,7 @@ export function awards(m, sum, period) {
   const books = sum.books.map((b) => ({ ...m.books[b.book], sec: b.sec, pages: b.pages }));
   const bySeries = count(books.filter((b) => b.series), (b) => b.series);
   const genres = new Set(books.flatMap((b) => b.genres || []));
-  const weekend = sum.rows.filter((r) => [0, 6].includes(new Date(r.ms).getDay())).reduce((t, r) => t + r.sec, 0) / total;
+  const weekend = sum.rows.filter((r) => [0, 6].includes(new Date(r.ms).getDay())).reduce((t, r) => t + r.sec, 0) / (sum.sec || 1);
   if (share(22, 24) + share(0, 4) > 0.4) out.push(["🌙", "Night Owl", "Most of your reading happened after 10 pm."]);
   if (share(4, 9) > 0.35) out.push(["🌅", "Early Bird", "You read best before 9 in the morning."]);
   if (bestDay && bestDay.sec >= 4 * 3600) out.push(["🏃", "Marathon Reader", `One day you read for ${fmtDur(bestDay.sec)}.`]);
@@ -49,7 +49,7 @@ export function slides(m, s, name) {
   const b = bounds(s.period, s.offset);
   const when = s.period === "year" ? `${b.title}` : new Date(b.from).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const books = sum.books.map((x) => ({ ...m.books[x.book], sec: x.sec, pages: x.pages }));
-  if (!sum.sec && !sum.finished) return [slide("", `Nothing read in ${esc(when)}`, "Pick another month or year, or sync your KOReader statistics.", "", "s-title")];
+  if (!sum.sec && !sum.finished) return [slide("", `Nothing read in ${esc(when)}`, "Pick another month or year, or sync your e-reader.", "", "s-title")];
   // Finished in this period: the same list every other page counts from (statscalc.js finishes).
   const finBooks = sum.finishedList.map((d) => m.books[d.book]).filter(Boolean);
   const extra = finBooks.filter((x) => x.elsewhere);
@@ -74,8 +74,8 @@ export function slides(m, s, name) {
   const current = sum.books.map((x) => ({ ...m.books[x.book], last: lastRead.get(String(x.book)) || 0 })).filter((x) => x.title && (x.percent || 0) > 0 && (x.percent || 0) < FINISHED).sort((a, c) => c.last - a.last)[0];
   const out = [
     slide("🎁 Your Wrapped", `${esc(when)}`, `${esc(name)}'s reading, one tap at a time.`),
-    slide("You read for", fmtDur(sum.sec), `across ${n(sum.days)} day${sum.days === 1 ? "" : "s"} and ${n(sum.pages)} pages. That is about ${n(Math.round(sum.sec / 60 / Math.max(1, sum.days)))} minutes on a day you read.`),
-    slide("Finished", `${n(finCount)} book${finCount === 1 ? "" : "s"}`, `${n(books.length)} opened on your e-reader${extra.length ? `; ${n(extra.length)} of the finished books were read elsewhere (an imported list, Hardcover or "I read this")` : ""}.`,
+    slide("You read for", fmtDur(sum.sec), `across ${n(sum.days)} day${sum.days === 1 ? "" : "s"}${sum.pages ? ` and ${n(sum.pages)} pages` : ""}. That is about ${n(Math.round(sum.sec / 60 / Math.max(1, sum.days)))} minutes on a day you read.`),
+    slide("Finished", `${n(finCount)} book${finCount === 1 ? "" : "s"}`, `${n(books.length)} opened in that time${extra.length ? `; ${n(extra.length)} of the finished books were read elsewhere (an imported list, Hardcover or "I read this")` : ""}.`,
       finCount ? `<div class="s-covers">${finBooks.slice(0, 8).map((x) => (x.book_id ? coverImg(x.book_id, "h-28 w-20") : "")).join("")}</div>` : ""),
   ];
   const year = new Date(b.from).getFullYear();
@@ -97,8 +97,8 @@ export function slides(m, s, name) {
   if (authors.filter((a) => a.label).length > 1) {
     out.push(`<p class="s-kicker">Top authors</p><ul class="s-list">${authors.filter((a) => a.label).slice(0, 4).map((a, i) => `<li><span class="em">${["🥇", "🥈", "🥉", "4️⃣"][i]}</span><span><b>${esc(a.label)}</b><br>${n(a.n)} book${a.n === 1 ? "" : "s"}</span></li>`).join("")}</ul>`);
   }
-  out.push(slide("Your reading personality", `${/^[aeiou]/.test(part) ? "An" : "A"} ${part} reader`, `Your busiest hour was ${clock(peak)}.`, "", "s-title"), daySlide(hours, peak));
-  if (best) out.push(slide("Your longest day", fmtDur(best[1].sec), `${new Date(best[0] + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, with ${n(best[1].pages)} pages.`));
+  if (hours[peak]) out.push(slide("Your reading personality", `${/^[aeiou]/.test(part) ? "An" : "A"} ${part} reader`, `Your busiest hour was ${clock(peak)}.`, "", "s-title"), daySlide(hours, peak));
+  if (best) out.push(slide("Your longest day", fmtDur(best[1].sec), `${new Date(best[0] + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}${best[1].pages ? `, with ${n(best[1].pages)} pages` : ""}.`));
   if (pagesBook?.pages) out.push(slide("Most pages from one book", n(pagesBook.pages), `${esc(pagesBook.title)}`));
   if (longest && shortest && longest !== shortest) {
     out.push(`<p class="s-kicker">Book extremes</p><ul class="s-list">
@@ -119,7 +119,7 @@ export function slides(m, s, name) {
   out.push(earned.length
     ? `<p class="s-kicker">Achievements</p><div class="s-grid">${earned.map(([e, t]) => `<div class="s-tile"><b>${e}</b>${esc(t)}</div>`).join("")}</div><ul class="s-list">${earned.slice(0, 3).map(([e, t, d]) => `<li><span class="em">${e}</span><span><b>${esc(t)}</b><br>${esc(d)}</span></li>`).join("")}</ul>`
     : slide("Achievements", "Keep reading", "Awards are for reading a lot, late, early, long or wide. You will earn some.", "", "s-title"));
-  out.push(`<p class="s-kicker">${esc(when)}</p><div class="s-grid"><div class="s-tile"><b>${n(finCount)}</b>Books read</div><div class="s-tile"><b>${n(sum.pages)}</b>Pages</div><div class="s-tile"><b>${avgRating ? avgRating.toFixed(2) : fmtDur(sum.sec)}</b>${avgRating ? "Avg. rating" : "Reading time"}</div></div>
+  out.push(`<p class="s-kicker">${esc(when)}</p><div class="s-grid"><div class="s-tile"><b>${n(finCount)}</b>Books read</div><div class="s-tile"><b>${n(sum.pages || sum.days)}</b>${sum.pages ? "Pages" : "Days"}</div><div class="s-tile"><b>${avgRating ? avgRating.toFixed(2) : fmtDur(sum.sec)}</b>${avgRating ? "Avg. rating" : "Reading time"}</div></div>
     ${authors[0]?.label ? `<p class="s-small">Top author: ${esc(authors[0].label)} (${n(authors[0].n)})${longest ? ` · Longest: ${esc(longest.title)} (${n(longest.pages)} pages)` : ""}</p>` : ""}
     <div class="s-actions"><button type="button" data-share>Share picture</button><button type="button" class="alt" data-sdone>Done</button></div>`);
   return out;
