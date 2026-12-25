@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -178,6 +179,22 @@ func TestXteinkApp(t *testing.T) {
 		}
 	}
 	x.admin.do("POST", "/api/me/kindle-tasks", map[string]any{"kind": "report"}, true)
+	// deleting: only what the app downloaded, not a file someone put on the reader
+	_, list := x.admin.do("GET", "/api/me/kindle-tasks?device="+url.QueryEscape(device), nil, false)
+	var gone []string
+	for _, f := range list["files"].([]any) {
+		if f := f.(map[string]any); f["removable"] == true && strings.HasPrefix(f["filename"].(string), "Salt") {
+			gone = append(gone, f["filename"].(string))
+		}
+	}
+	for _, c := range []struct {
+		files []string
+		want  int
+	}{{[]string{"Field Notes.txt"}, 400}, {append(gone, "Field Notes.txt"), 200}} {
+		if res, out := x.admin.do("POST", "/api/me/kindle-tasks", map[string]any{"device": device, "kind": "delete_books", "filenames": c.files}, true); res.StatusCode != c.want {
+			t.Fatalf("deleting %v: %d %v", c.files, res.StatusCode, out)
+		}
+	}
 	_ = x.st.SetSetting("home_address", strings.Replace(x.srv.URL, "127.0.0.1", "localhost", 1))
 	x.run("again.lua")
 
@@ -185,7 +202,7 @@ func TestXteinkApp(t *testing.T) {
 	for _, task := range x.st.KindleTasksOf(u.ID, 30) {
 		status[task.Kind] = task.Status
 	}
-	for kind, want := range map[string]string{"selftest": "done", "download_books": "done", "backup": "done", "tidy": "waiting", "report": "waiting"} {
+	for kind, want := range map[string]string{"selftest": "done", "download_books": "done", "backup": "done", "delete_books": "done", "tidy": "waiting", "report": "waiting"} {
 		if status[kind] != want {
 			t.Errorf("the job %s is %q, not %q", kind, status[kind], want)
 		}

@@ -15,6 +15,7 @@ function D.load()
   D.got = C.read('books.json') or {} -- by book id: name, folder, title, author, format, size, md5, at
   D.line = C.read('waiting.json') or {} -- books asked for and not here yet
   D.deleted = C.read('deleted.json') or {} -- by book id: deleted in this app, and NovelCheck doesn't know yet
+  D.gone = C.read('gone.json') or {} -- by book id: deleted here in any way, so the Nightstand doesn't bring it back by itself
   local half = C.read('copying.json') -- the app was closed while it wrote this file: a cut-off book must not stay
   if half then
     A.try(function() D.folder(half.folder):remove(half.name) end)
@@ -47,8 +48,10 @@ end
 -- check drops the books whose files were deleted on the reader
 function D.check()
   local changed
-  for id in pairs(D.got) do if not D.there(id) then D.got[id], changed = nil, true end end
-  if changed then C.write('books.json', D.got) end
+  for id in pairs(D.got) do if not D.there(id) then D.got[id], D.gone[id], changed = nil, true, true end end
+  if not changed then return end
+  C.write('books.json', D.got)
+  C.write('gone.json', D.gone)
 end
 function D.have(b) return b.id and D.got[tostring(b.id)] ~= nil or R.find(b.title, b.author) ~= nil end
 function D.waits(b)
@@ -217,9 +220,11 @@ function D.remove(id)
   local g = D.there(id)
   if g and A.try(function() return D.folder(g.folder):remove(g.name) end) then
     A.log('deleted ' .. g.name)
-    D.got[tostring(id)], D.deleted[tostring(id)] = nil, true
+    id = tostring(id)
+    D.got[id], D.deleted[id], D.gone[id] = nil, true, true
     C.write('books.json', D.got)
     C.write('deleted.json', D.deleted)
+    C.write('gone.json', D.gone)
     R.load()
     return true
   end

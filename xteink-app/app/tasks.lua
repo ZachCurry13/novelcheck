@@ -28,6 +28,19 @@ local DO = {
     for _, b in ipairs(up.books or {}) do if D.opens(b.format) then list[#list + 1] = b end end
     return fetch(list)
   end,
+  delete_books = function(args) -- only books this app downloaded, which NovelCheck has as well
+    local n = 0
+    for _, x in ipairs(args.items or {}) do
+      for id, g in pairs(D.got) do
+        if g.name == x.filename and D.remove(id) then
+          n = n + 1
+          break
+        end
+      end
+    end
+    D.fresh = D.fresh or n > 0 -- so that this sync also reports them as gone
+    return n > 0 and 'done' or 'failed', n > 0 and A.count(n, 'book') .. ' deleted.' or 'The reader does not have them any more.'
+  end,
   backup = function()
     local ok, err = require('backup').run('asked')
     return ok and 'done' or 'failed', ok or err

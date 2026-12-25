@@ -10,7 +10,7 @@ import (
 
 // appHash is the app's code for this Version. A reader is only offered a higher version, so a change without a new Version
 // would never reach it: this fails until Version is raised and the hash written here.
-const appHash = "c70f3836fde816c5382cf0ccaeadaf574e5551951fa31ba31a990e70ea17fe97"
+const appHash = "91aaad64da742d23a7e11e7dd98f450013ff5caff25b217e3e2b44f38115cf04"
 
 func TestVersionRaisedWithTheFiles(t *testing.T) {
 	src, err := Source(SignIn{})

@@ -162,8 +162,15 @@ local function all(by_hand)
   local lost = passages()
   require('tasks').run(t.tasks or {})
   if C.v.nightstand then
-    local up = S.ask({ path = '/kosync/plugin/up-next', big = true })
-    for _, b in ipairs(up and up.books or {}) do if D.opens(b.format) then D.add(b) end end
+    local up, gone = S.ask({ path = '/kosync/plugin/up-next', big = true }), {}
+    for _, b in ipairs(up and up.books or {}) do
+      local id = tostring(b.id)
+      if D.gone[id] then gone[id] = true elseif D.opens(b.format) then D.add(b) end
+    end
+    if up and next(D.gone) then -- one that left the Nightstand and is put there again comes again
+      D.gone = gone
+      C.write('gone.json', gone)
+    end
   end
   if D.line[1] then J.wait(function(done) D.run(done) end) end
   if D.fresh then S.report() end -- so NovelCheck shows the new ones as being here

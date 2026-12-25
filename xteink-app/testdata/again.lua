@@ -22,6 +22,7 @@ tap('More')
 tap('Sync now')
 shows('“The Ash Tree” is in your library.')
 assert(#file('card/Downloads/NovelCheck/The Ash Tree - June Whitlock.epub') == 3 * 1024)
+assert(not file('card/Downloads/Salt & Starlight A Novel of the Outer Islands and the People Who Stayed There - Inés Calder.epub'))
 draw('22-synced')
 
 -- no connection: the lists are there, a download and a finished book wait, and all of it goes through afterward
@@ -114,6 +115,27 @@ find('Settings')
 find('Books I hid')
 tap('The Birch Tree')
 shows('shows again')
+
+-- the Nightstand comes by itself, but not a book of it that was deleted here
+local fir = 'card/Downloads/NovelCheck/The Fir Tree - June Whitlock.epub'
+tap('New')
+find('The Fir Tree')
+tap('Add to Nightstand')
+tap('More')
+find('Settings')
+find('Get my Nightstand by itself')
+key('back')
+find('Sync now')
+assert(file(fir))
+os.remove(dir .. '/reader/' .. fir)
+find('Sync now')
+assert(not file(fir))
+find('These left your reader')
+tap('The Fir Tree')
+tap('Keep it in my library')
+tap('More')
+find('Settings')
+find('Get my Nightstand by itself')
 close()
 
 -- closed in the middle of a copy: the half file is gone at the next start

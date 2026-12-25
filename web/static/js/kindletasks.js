@@ -32,7 +32,13 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
     ${t.note ? `<span class="block text-xs text-slate-400">${esc(t.note)}</span>` : ""}</span>
     ${t.status === "waiting" ? `<button type="button" data-kt-cancel="${t.id}" class="btn-ghost shrink-0 py-0.5 text-xs">Take back</button>` : `<span class="shrink-0 text-xs ${t.status === "done" ? "text-emerald-400" : "text-slate-400"}">${esc(t.status)}</span>`}</li>`;
   const plugin = r.kind === "plugin"; // the KOReader plugin's Kindle (the Kindle app can't tidy or delete files)
-  const xteink = r.kind === "xteink"; // its app reports, downloads and backs up, and nothing on it is changed from here
+  const xteink = r.kind === "xteink"; // its app reports, downloads, backs up, and deletes only what came from NovelCheck
+  const it = xteink ? "reader" : "Kindle";
+  const state = (f) => (xteink ? (f.removable ? "in NovelCheck ✓" : "not from NovelCheck") : f.store ? "Amazon store" : f.backed_up ? "backed up ✓" : "not backed up");
+  const file = (f) => `<li class="flex items-center gap-2 py-1">${xteink && !f.removable ? "" : `<input type="checkbox" data-kt-file="${esc(f.filename)}" aria-label="${esc(f.title || f.filename)}">`}
+      <span class="min-w-0 flex-1"><span class="block break-words">${esc(f.title || f.filename)}${f.author ? ` <span class="text-slate-400">· ${esc(f.author)}</span>` : ""}</span>
+      <span class="block break-words text-xs text-slate-500">${esc(f.filename)}${f.size ? ` · ${mb(f.size)}` : ""}</span></span>
+      <span class="shrink-0 text-xs ${f.backed_up || f.store || f.removable ? "text-emerald-400" : xteink ? "text-slate-400" : "text-amber-400"}">${state(f)}</span></li>`;
   host.innerHTML = `${pick}${plugin ? `<p class="mb-2"><button type="button" data-kt-clean class="btn-primary">Clean up this Kindle</button>
       <span class="block text-xs text-slate-400">Moves its books into KOReader's library folder (Books/NovelCheck) and deletes the extra copies of the same book, keeping the one read furthest${(r.duplicates || []).length ? ` (${r.duplicates.length} book${r.duplicates.length === 1 ? "" : "s"} with extra copies)` : ""}.</span></p>` : ""}<p class="mb-2">${xteink ? "It does these the next time NovelCheck is open on it." : "The Kindle does these at its next sync. Only backed-up books can be deleted; Amazon store books can be removed, since they stay in the Amazon cloud."}</p>
     <label class="mb-2 block text-xs text-slate-400">E-reader <select id="kt-dev" class="input mt-1">${r.devices.map((d) => `<option ${d.name === dev ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label>
@@ -45,21 +51,19 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
       <p class="mb-1 text-xs text-slate-400">★ is the copy you read furthest; it stays. The others are deleted at the next sync.</p>
       <ul class="mb-3 divide-y divide-slate-800 text-sm">${r.duplicates.map((g, gi) => `<li class="py-1.5"><b>${esc(g[0].title || g[0].filename)}</b>
         <ul class="mt-1 space-y-0.5 text-xs text-slate-400">${g.map((f, i) => `<li>${i === 0 ? "★ " : ""}${esc(f.filename)} · ${mb(f.size)} · ${Math.round((f.percent || 0) * 100)}% read${f.backed_up ? "" : " · not backed up"}</li>`).join("")}</ul>
-        <button type="button" data-kt-keep="${gi}" class="btn-ghost mt-1 py-0.5 text-xs">Keep the ★ copy, delete the others</button></li>`).join("")}</ul>` : ""}
-    <h4 class="label">Books on this Kindle (${r.files.length})</h4>
-    <ul class="max-h-80 divide-y divide-slate-800 overflow-auto text-sm">${r.files.map((f) => `<li class="flex items-center gap-2 py-1"><input type="checkbox" data-kt-file="${esc(f.filename)}">
-      <span class="min-w-0 flex-1"><span class="block break-words">${esc(f.title || f.filename)}${f.author ? ` <span class="text-slate-400">· ${esc(f.author)}</span>` : ""}</span>
-      <span class="block break-words text-xs text-slate-500">${esc(f.filename)} · ${mb(f.size)}</span></span>
-      <span class="shrink-0 text-xs ${f.backed_up || f.store ? "text-emerald-400" : "text-amber-400"}">${f.store ? "Amazon store" : f.backed_up ? "backed up ✓" : "not backed up"}</span></li>`).join("") || `<li class="py-2 text-slate-500">No books reported yet.</li>`}</ul>
-    <p class="mt-2 flex flex-wrap items-center gap-2">${r.kind === "app" ? `<button type="button" data-kt="remove_store" class="btn-secondary py-1 text-sm">Remove the ticked store books (they stay in the Amazon cloud)</button>` : ""}<button type="button" data-kt="delete_books" class="btn-secondary py-1 text-sm">Delete the ticked books from the Kindle</button>
-      <input id="kt-folder" class="input w-44" placeholder="folder under Books" maxlength="60"><button type="button" data-kt="move_books" class="btn-secondary py-1 text-sm">Move the ticked books there</button></p>`}
-    <h4 class="label mt-4">Send library books to this ${xteink ? "reader" : "Kindle"}</h4>
+        <button type="button" data-kt-keep="${gi}" class="btn-ghost mt-1 py-0.5 text-xs">Keep the ★ copy, delete the others</button></li>`).join("")}</ul>` : ""}`}
+    <h4 class="label">Books on this ${it} (${r.files.length})</h4>
+    ${xteink ? `<p class="mb-1 text-xs text-slate-400">Books that came from NovelCheck can be deleted from here; they stay in your library. Any other is deleted on the reader itself.</p>` : ""}
+    <ul class="max-h-80 divide-y divide-slate-800 overflow-auto text-sm">${r.files.map(file).join("") || `<li class="py-2 text-slate-500">No books reported yet.</li>`}</ul>
+    <p class="mt-2 flex flex-wrap items-center gap-2">${r.kind === "app" ? `<button type="button" data-kt="remove_store" class="btn-secondary py-1 text-sm">Remove the ticked store books (they stay in the Amazon cloud)</button>` : ""}<button type="button" data-kt="delete_books" class="btn-secondary py-1 text-sm">Delete the ticked books from the ${it}</button>
+      ${xteink ? "" : `<input id="kt-folder" class="input w-44" placeholder="folder under Books" maxlength="60"><button type="button" data-kt="move_books" class="btn-secondary py-1 text-sm">Move the ticked books there</button>`}</p>
+    <h4 class="label mt-4">Send library books to this ${it}</h4>
     <p class="flex gap-2"><input id="kt-q" class="input flex-1" placeholder="Search title or author"><button type="button" id="kt-search" class="btn-secondary py-1 text-sm">Search</button></p>
     <ul id="kt-hits" class="mt-1 divide-y divide-slate-800 text-sm"></ul>
     <h4 class="label mt-4">Tasks</h4>
     <ul class="divide-y divide-slate-800 text-sm">${r.tasks.map(task).join("") || `<li class="py-1 text-slate-500">None yet.</li>`}</ul>`;
   const again = () => renderKindleTasks(host, host.querySelector("#kt-dev")?.value || dev, user, people);
-  const make = async (kind, extra = {}, msg = `Queued: it happens at the ${xteink ? "reader" : "Kindle"}'s next sync`) => {
+  const make = async (kind, extra = {}, msg = `Queued: it happens at the ${it}'s next sync`) => {
     const res = await attempt(() => post(`/api/me/kindle-tasks?${qs("")}`, { device: host.querySelector("#kt-dev").value, kind, ...extra }), msg);
     if (res) again();
   };
@@ -98,7 +102,7 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
         <button type="button" data-kt-send="${b.id}" class="btn-ghost shrink-0 py-0.5 text-xs">Send</button></li>`).join("") || `<li class="py-1 text-slate-500">Nothing found.</li>`;
     } else if (k && !["delete_books", "move_books", "remove_store"].includes(k)) make(k);
     else if (k === "remove_store") { const f = ticked(); if (f.length && confirm(`Remove ${f.length} book(s) from the Kindle? They stay in the Amazon library and can be downloaded again there.`)) make(k, { filenames: f }); }
-    else if (k === "delete_books") { const f = ticked(); if (f.length && confirm(`Delete ${f.length} book(s) from the Kindle? NovelCheck keeps a backup.`)) make(k, { filenames: f }); }
+    else if (k === "delete_books") { const f = ticked(); if (f.length && confirm(`Delete ${f.length} book(s) from the ${it}? ${xteink ? "They stay in NovelCheck." : "NovelCheck keeps a backup."}`)) make(k, { filenames: f }); }
     else if (k === "move_books") { const f = ticked(); if (f.length) make(k, { filenames: f, folder: host.querySelector("#kt-folder").value }); }
   };
 }

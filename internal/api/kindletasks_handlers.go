@@ -14,8 +14,8 @@ import (
 )
 
 // Kindle tasks (Admin → Library → Kindle tasks): things the admin asks for in the app that a Kindle does at its next
-// sync: back up, tidy the books, delete crash logs, delete books (only ones NovelCheck holds a copy of), send library
-// books, move books into a folder. The plugin asks for the waiting ones (GET /kosync/plugin/tasks), does them, and
+// sync: back up, tidy the books, delete crash logs, delete books (only ones NovelCheck holds a copy of, and on an Xteink only
+// ones it sent there), send library books, move books into a folder. The plugin asks for the waiting ones (GET /kosync/plugin/tasks), does them, and
 // reports each (POST /kosync/plugin/tasks/result). Only these kinds exist; nothing else is ever run.
 
 // kindleBackedUp says whether the server holds a copy of a file with this name and size anywhere in a Kindle's copy.
@@ -48,22 +48,27 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 			device = devices[0].Name
 		}
 		type fileRow struct {
-			Filename string  `json:"filename"`
-			Title    string  `json:"title"`
-			Author   string  `json:"author"`
-			Size     int64   `json:"size"`
-			Percent  float64 `json:"percent"`
-			BackedUp bool    `json:"backed_up"`
-			Store    bool    `json:"store"` // a downloaded Amazon store book (the Kindle app), which stays in the Amazon cloud
+			Filename  string  `json:"filename"`
+			Title     string  `json:"title"`
+			Author    string  `json:"author"`
+			Size      int64   `json:"size"`
+			Percent   float64 `json:"percent"`
+			BackedUp  bool    `json:"backed_up"`
+			Store     bool    `json:"store"`     // a downloaded Amazon store book (the Kindle app), which stays in the Amazon cloud
+			Removable bool    `json:"removable"` // an Xteink's: it came from NovelCheck, which still has it
 		}
 		files := []fileRow{}
 		// the same book more than once on the Kindle: files that share the library book they match or any reading of
 		// their names ("Fall of Five, The - Pittacus Lore (4006)", "Pittacus Lore - The Fall of Five", "The-Fall-of-Five")
 		var all []store.DeviceFile
-		have := map[string]bool{}
+		have, removable := map[string]bool{}, map[string]bool{}
+		kind := s.Store.KindOfDevice(u.ID, device)
 		if device != "" {
 			all = s.Store.DeviceFiles(u.ID, device)
 			have = s.kindleBackedUp(u.ID, device)
+		}
+		if kind == store.XteinkSource {
+			removable = s.removable(all)
 		}
 		parent := make([]int, len(all))
 		for i := range parent {
@@ -80,7 +85,7 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 		authors := s.Store.AuthorNames()
 		for i, b := range all {
 			files = append(files, fileRow{b.Filename, b.Title, b.Author, b.Size, b.Percent, have[b.Filename+"|"+strconv.FormatInt(b.Size, 10)],
-				strings.HasPrefix(b.MD5, "asin:") && b.Format != "cloud"})
+				strings.HasPrefix(b.MD5, "asin:") && b.Format != "cloud", removable[b.Filename]})
 			id, keys := s.Store.DeviceKeys(b.Filename, b.Title, b.Author, authors)
 			if id == 0 {
 				id = b.BookID
@@ -113,7 +118,7 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"devices": devices, "device": device, "files": files, "duplicates": dups, "tasks": s.Store.KindleTasksOf(u.ID, 30),
-			"kind": s.Store.KindOfDevice(u.ID, device)})
+			"kind": kind})
 		return
 	}
 	var body struct {
@@ -144,10 +149,25 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		have := s.kindleBackedUp(u.ID, device)
 		sizes := map[string]int64{}
-		for _, f := range s.Store.DeviceFiles(u.ID, device) {
+		files := s.Store.DeviceFiles(u.ID, device)
+		for _, f := range files {
 			sizes[f.Filename] = f.Size
 		}
 		var items []map[string]any
+		if s.Store.KindOfDevice(u.ID, device) == store.XteinkSource {
+			mine := s.removable(files)
+			for _, name := range body.Filenames {
+				if mine[name] {
+					items = append(items, map[string]any{"filename": name, "size": sizes[name]})
+				}
+			}
+			if body.Kind != "delete_books" || len(items) == 0 {
+				writeErr(w, http.StatusBadRequest, "tick at least one book that came from NovelCheck; any other is deleted on the reader itself")
+				return
+			}
+			args["items"] = items
+			break
+		}
 		var notSafe []string
 		for _, name := range body.Filenames {
 			size, ok := sizes[name]
