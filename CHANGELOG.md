@@ -6,6 +6,27 @@ becomes the release notes for that version and is shown in the app under
 
 ## [2.1.107]
 
+### 📱 The Xteink app 1.1.0
+- **It syncs by itself when the reader goes to sleep.** NovelCheck can be the reader's sleep screen: the cover of your book, with your place on a card. Each time the reader goes to sleep it then sends your place, your reading time and the passages you picked, and nobody has to open the app. It asks once whether you want this. In the reader's own settings, **Display → Off wallpaper** has to be on **Default**.
+- **Send a passage from a book.** Mark the text and tap **To NovelCheck** in the menu that opens. It shows on the book's page and under your highlights in NovelCheck.
+- **Books can go into a NovelCheck folder**, or another one you choose: **More → Settings → Books go to**. The reader lets an app save only in its shared folders, and in folders inside Downloads, Documents and Public. Books that are already there stay where they are.
+- **"NovelCheck as home screen" says what it does** before it is switched on: the reader then opens NovelCheck instead of its own start page. **More → The reader's own pages** leads to the bookshelf, the files and the reader's settings, and Back on the first screen opens the reader's own menu.
+- **Change a book's cover**, under Options on its page. The reader's own library goes on showing the cover inside the file.
+- **"Wrong book?"** For a book that has another name in NovelCheck than on the reader: say which one it is, and its reading time and passages move along. A book NovelCheck doesn't know can be found in the library or looked up online.
+- **Delete books from the reader on the web:** **Kindle → Books** lists what is on it. Books that came from NovelCheck can be ticked and go at the next sync; they stay in the library. And a book you delete on the reader no longer comes back because it is still on your Nightstand.
+- **Titles and buttons fit the real screen.** The letters there are wider than in the tests, and some were cut off. Times follow the reader's 12- or 24-hour clock.
+- **How to get it.** The app finds this version at its next sync, and the button on its first screen installs it or shows the few steps by hand. If the reader doesn't take the new file, update the reader's firmware; the version you have goes on working until then.
+- **None of this was tried on a real reader yet**, only on a stand-in that does what is publicly known about the firmware. Least sure are the sleep screen, the button in the book's menu, and whether the reader's own library lists books in a folder of their own.
+
+### 📊 Reading stats
+- **They count reading on every device.** The charts, records, trophies, Wrapped, the summaries on your phone and the Family page only knew KOReader. Now books read on an Xteink or in NovelCheck's own reader count too. A book read in several places is one book, and what was read before this update counts as well.
+- **Nothing is made up.** An Xteink counts the time, not the pages, and often only by the day. Such days count for time and streaks, not for pages, pace or the hour of the day.
+
+### 🔧 Smaller
+- **A book's window shows its highlights again.** Since 2.1.75 it showed the whole Highlights page there instead.
+- **Old errors are not announced again.** After an update or a restart, a notice could come a second time, for errors the update had fixed. {admin}
+- **The setup page for the Xteink** says what happens by itself, and names the reader's own settings the way the reader does.
+
 ### 📚 Smart library
 - **Far fewer wrong heads-ups.** "Where the heavy parts are" in a book's window, and the warnings in NovelCheck's reader, came from one line of the notes the local AI takes while it reads. In a test, that line named heavy scenes in more than half of the quiet passages, and missed almost a third of the real ones. Now the AI is asked about heavy scenes separately, and looks at each place it names a second time. On the same 173 passages, 7 of 103 quiet ones were marked wrongly instead of 64, and 74 of 81 scenes were found instead of 57. The passages are from old novels and made-up chapters, so it can do better or worse on your books.
 - **Every book is checked again.** Until its turn comes, a book's window says "Not checked for heavy scenes yet". The old marks are hidden, and the reader gives no warning for that book. Books on a Nightstand are checked first, the others when the whole library has been read.

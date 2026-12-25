@@ -1,6 +1,8 @@
 # Status
 
-- **2026-12-25:** 2.1.106: an app for Xteink readers (spec 355). No dependency changed. The package installs on a real X4 Pro; what the app does there is only tested on a stand-in. Not built yet: its reading time under Reading stats, in summaries and on the family page. Next: read what the reader reports about itself after the update; the heavy-scenes work of 2026-12-24 (built as 2.1.105, spec 354) waits on its own branch for the owner's OK.
+- **2026-12-25 (later):** 2.1.107 built on `feat/2.1.107`: the Xteink app 1.1.0 (it syncs from the sleep screen, passages, a folder of its own, covers, wrong matches, deleting from the web), Reading stats from every reader (spec 356), and the heavy scenes built as 2.1.105 (spec 354). No dependency changed. All tests pass, and the pages were looked at in the browser with made-up data; nothing new was tried on a real reader. Next: the owner's OK to release, then what the reader reports about itself.
+
+- **2026-12-25:** 2.1.106: an app for Xteink readers (spec 355). No dependency changed. The package installs on a real X4 Pro; what the app does there is only tested on a stand-in. Its reading time under Reading stats came with 2.1.107.
 
 - **2026-12-24 (later):** 2.1.104 released: the smart library and Deep Scans split a text a local AI can't handle instead of giving up on it (spec 353). No dependency changed. Found and not fixed: "Ask about this book" with a local AI, and a heads-up list that marks too much (both in `HANDOFF.md`). Checked on the owner's server after the update: the smart library no longer stands still, and the parts left out before are read. Next: the heads-up list or "Ask about this book", as the owner decides.
 
