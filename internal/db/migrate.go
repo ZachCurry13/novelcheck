@@ -134,7 +134,8 @@ func migrate(d *sqlx.DB) error {
 		{"hardcover_pushed", "day", "TEXT NOT NULL DEFAULT ''"},       // the finish day sent with it
 		{"imported_reads", "by_device", "INTEGER NOT NULL DEFAULT 0"}, // 1: a reader's own "finished" mark, which can come days after the last page
 		{"imported_reads", "set_at", "INTEGER NOT NULL DEFAULT 0"},    // when the person set the day by hand (Unix seconds)
-		{"books", "published", "TEXT NOT NULL DEFAULT ''"},            // the day it came out, YYYY-MM-DD ('' = unknown): the order of a series with novellas
+		{"books", "published", "TEXT NOT NULL DEFAULT ''"},            // the day it came out, by Calibre ('' = unknown): the order of a series with novellas
+		{"books", "hc_released", "TEXT NOT NULL DEFAULT ''"},          // … and by Hardcover, which comes first (or only the year)
 	} {
 		if err := addColumn(d, c[0], c[1], c[2]); err != nil {
 			return err

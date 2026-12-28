@@ -234,7 +234,8 @@ func (s *Server) handleFinishReading(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	if _, err := s.Store.QueueItem(u.ID, id); err != nil {
+	it, err := s.Store.QueueItem(u.ID, id)
+	if err != nil {
 		writeStoreErr(w, err)
 		return
 	}
@@ -242,7 +243,13 @@ func (s *Server) handleFinishReading(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "finished"})
+	out := map[string]any{"status": "finished"}
+	if b, err := s.Store.BookByID(it.BookID, u); err == nil {
+		if next := s.nextInSeries(u, b, ""); next != nil {
+			out["next"], out["series"] = next, b.Series
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // handlePauseReading: POST /api/queue/{id}/pause puts a book being read back at the top of the Nightstand.

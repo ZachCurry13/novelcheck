@@ -137,6 +137,20 @@ function F.collections()
   end)
 end
 
+-- series is a book's series in the order to read it, with the novellas and sequels that belong to it, open at the next one
+function F.series(b)
+  local o
+  o = L.screen({ title = 'The series in order', heading = 'One moment…', plain = true, path = '/kosync/plugin/series/' .. b.id .. '?' .. N.dev(),
+    pick = function(d)
+      local list = L.slim(d.books)
+      o.heading = d.name
+      for i, x in ipairs(list) do if x.id == d.next then x.next, o.start = true, i end end
+      return list
+    end,
+    side = function(x) return x.mine == 'finished' and 'Read' or x.mine == 'reading' and 'Reading' or nil end })
+  return o
+end
+
 -- mine is what is on the reader: the reader's own list, with the spice levels NovelCheck knows. A book NovelCheck took for one
 -- of another name says so, and its page then has "Wrong book?" (own: what it said about the reader's file).
 function F.mine()

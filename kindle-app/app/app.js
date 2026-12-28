@@ -11,7 +11,7 @@ function note(text) { $("note").textContent = text || ""; }
 
 // ----- where you are: the top bar has ☰ Menu at the left (on a list) or ‹ Back (inside a book, the menu, a collection)
 var backTo = null; // what ‹ Back does; null on a list, where the button opens the menu
-var TITLES = { "up-next": "Nightstand", "new": "New", "discover": "Discover", "collections": "Collections", "kindle-mine": "My Kindle", "search": "Check a book" };
+var TITLES = { "up-next": "Nightstand", "new": "New", "discover": "Discover", "collections": "Collections", "kindle-mine": "My Kindle", "search": "Check a book", "series": "Series" };
 function paintNav(title) {
   $("navbtn").textContent = backTo ? "‹ Back" : "☰ Menu";
   $("title").textContent = title || "NovelCheck";
@@ -61,7 +61,7 @@ function sortLabel(k) { for (var i = 0; i < SORTS.length; i++) if (SORTS[i][0] =
 function plain(t) { return String(t || "").toLowerCase().replace(/^(the|a|an) /, "").replace(/[^a-z0-9]+/g, " ").replace(/^ +/, ""); }
 function lastNameKey(a) { var f = String(a || "").toLowerCase().replace(/[^a-z ,]+/g, " ").replace(/ +/g, " ").replace(/^ | $/g, "").split(" "); return f[f.length - 1] || ""; }
 function sorted(books) {
-  if (sortKey === "recent" || state.list === "discover" || state.list === "collections") return books;
+  if (sortKey === "recent" || state.list === "discover" || state.list === "collections" || state.list === "series") return books;
   var idx = [];
   for (var i = 0; i < books.length; i++) idx.push({ b: books[i], i: i });
   var num = function (v, none) { return v == null ? none : v; };
@@ -102,7 +102,7 @@ function anyLevel() { for (var k in state.levels) if (state.levels[k]) return tr
 // shown is the list with this screen's filters applied: the spice levels ticked, and all / on my Kindle / not on it.
 function shown() {
   var out = [];
-  var plain = state.list === "collections" || state.list === "discover";
+  var plain = state.list === "collections" || state.list === "discover" || state.list === "series";
   for (var i = 0; i < state.books.length; i++) {
     var b = state.books[i];
     if (!plain || state.list === "discover") {
@@ -194,7 +194,7 @@ function offline(err) {
 
 function rows() {
   showLists(true);
-  backTo = state.list === "collection" ? function () { show("collections"); } : null;
+  backTo = state.list === "collection" ? function () { show("collections"); } : state.list === "series" ? leaveSeries : null;
   paintNav(state.list === "collection" ? (state.header || "Collection").split(":")[0] : TITLES[state.list]);
   window.scrollTo(0, 0);
   var m = $("main");
@@ -202,7 +202,7 @@ function rows() {
   var list = shown();
   var pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   var part = list.slice(state.page * PER_PAGE, (state.page + 1) * PER_PAGE);
-  if (state.list === "collection") { // one collection: its name, and the way back
+  if (state.list === "collection" || state.list === "series") { // one collection or series: its name, and the way back
     var head = el("div", "sect", state.header || "Collection");
     m.appendChild(head);
   }
@@ -223,7 +223,7 @@ function rows() {
     m.appendChild(up);
   }
   var pills = document.querySelectorAll(".pills button[data-lvl]");
-  var noSort = state.list === "discover" || state.list === "collections";
+  var noSort = state.list === "discover" || state.list === "collections" || state.list === "series";
   $("sortrow").hidden = noSort;
   $("showrow").hidden = noSort;
   var sorts = document.querySelectorAll(".pills button[data-sort]");
@@ -272,7 +272,10 @@ function row(b) {
   what.appendChild(el("div", "title", b.title));
   what.appendChild(el("div", "by", b.author));
   var more = [];
-  if (b.series) more.push(b.series);
+  if (b.next) more.push("Read next");
+  if (b.mine === "finished") more.push("Read");
+  if (b.mine === "reading") more.push("Reading");
+  if (b.place || b.series) more.push(b.place || b.series);
   if (b.stars) more.push("\u2605 " + (Math.round(b.stars * 10) / 10));
   if (b.genres && b.genres.length) more.push(b.genres.join(", "));
   if (more.length) what.appendChild(el("div", "meta", more.join(" \u00b7 ")));

@@ -78,7 +78,7 @@ On a Kindle, KOReader's own Restart closes KOReader instead of reopening it; reo
 ## Highlights and finishing a book (NovelCheck 1.83 or newer, plugin 1.54.0)
 
 - **NovelCheck icon > Sync now** sends what you highlighted and the notes you wrote; **Automatic > Highlights** does it by itself. They appear on the book's page in NovelCheck under **My highlights**. Only books NovelCheck knows are sent for; a book it doesn't have yet is tried again next time.
-- At the end of a book a window asks for **stars**, marks the book finished (in NovelCheck and KOReader) and offers the **next book of the series** to download. **NovelCheck > Finish this book...** does it by hand while a book is open; **Automatic > Ask for stars at the end of a book** switches the window off.
+- At the end of a book a window asks for **stars**, marks the book finished (in NovelCheck and KOReader) and offers the **next book of the series** to download, or to open when it is on the device already (plugin 1.81.0; novellas and sequel series that belong to the series count too). When a sample of another book follows the story, the window comes where the story ends, once NovelCheck has looked into the file. **The series in order** on a book's page lists all of them. **NovelCheck > Finish this book...** does it by hand while a book is open; **Automatic > Ask for stars at the end of a book** switches the window off.
 
 ## Copy my Kindle (NovelCheck 1.85 or newer, plugin 1.55.2)
 

@@ -108,7 +108,8 @@ export async function renderQueue(view, state) {
       const r = await attempt(() => post(`/api/queue/${id}/start`));
       if (r) toast(r.delivery_note);
     } else if (act === "finish") {
-      await attempt(() => post(`/api/queue/${id}/finish`), "Marked as finished");
+      const r = await attempt(() => post(`/api/queue/${id}/finish`), "Marked as finished");
+      if (r?.next) toast(`Finished. Next in the series: ${r.next.title}`, false, { label: "See the series", href: `#/series?name=${encodeURIComponent(r.series)}` });
     } else if (act === "pause") {
       await attempt(() => post(`/api/queue/${id}/pause`, {}), "Back at the top of your Nightstand");
     } else if (act === "hide") {

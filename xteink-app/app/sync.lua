@@ -46,13 +46,17 @@ function S.report()
   R.load(60)
   D.check()
   D.fresh = nil
-  local rows, named = {}, {}
+  local rows, named, whose = {}, {}, {}
   for _, g in pairs(D.got) do
     local b = R.find(g.title, g.author) or { title = g.title }
     rows[#rows + 1], named[b] = B.book(b, g), true
+    whose[#rows] = b.title
   end
   for _, b in ipairs(R.all) do
-    if b.here and not named[b] and #rows < 499 then rows[#rows + 1] = B.book(b) end
+    if b.here and not named[b] and #rows < 499 then
+      rows[#rows + 1] = B.book(b)
+      whose[#rows] = b.title
+    end
   end
   local now = R.current()
   local r, err = S.post('device', { device = C.v.device, plugin_version = 'xteink ' .. A.version, books = rows })
@@ -66,6 +70,8 @@ function S.report()
   end
   D.deleted = {}
   C.drop('deleted.json')
+  S.v.ends = r.ends and {} -- where the stories of these books end (finish.lua)
+  for i, b in ipairs(rows) do if r.ends and r.ends[b.filename] then S.v.ends[R.key(whose[i])] = r.ends[b.filename] end end
   if now then S.v.place = { title = now.title, percent = now.percent, at = A.now().here } end
   return true
 end
@@ -203,6 +209,7 @@ function S.run(by_hand)
     S.save()
     if A.top().again then A.top():again() end
     A.redraw()
+    if #A.stack == 1 then require('finish').check() end -- NovelCheck may know by now that a story is over
   end)
 end
 

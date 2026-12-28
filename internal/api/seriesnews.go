@@ -45,6 +45,7 @@ func (s *Server) seriesNews(ctx context.Context, now time.Time, lookup func(ctx 
 					continue
 				}
 				cache[sr.Series] = entries
+				s.Store.ReleasedInSeries(sr.Series, seriesFills(entries))
 			}
 			next, ok := seriesNext(entries, sr.Index, now.Year())
 			if !ok || s.Store.MatchBook(next.Title, next.Author) > 0 || s.Store.SeriesAlerted(uid, sr.Series, next.Title) {

@@ -258,6 +258,9 @@ return function(NovelCheck, ctx)
             pcall(function()
                 local code, answer = self:request("/kosync/plugin/device", nil, json.encode{ device = self:deviceName(), plugin_version = VERSION, books = self:withoutPaths(books) })
                 self:noteReported(code)
+                if code == 200 and self.noteEnds then
+                    self:noteEnds(answer) -- where the stories of these books end
+                end
                 if code == 200 and self.askLeft then
                     self:askLeft(answer) -- books that left the device: keep or remove them
                 end
@@ -293,6 +296,9 @@ return function(NovelCheck, ctx)
                 local code, answer = self:request("/kosync/plugin/device", nil, body)
                 self:noteReported(code)
                 if code == 200 then
+                    if self.noteEnds then
+                        self:noteEnds(answer)
+                    end
                     local good, data = pcall(json.decode, answer)
                     local text = _("Reported to NovelCheck:") .. " " .. tostring(#books) .. " " .. _("books")
                     if good and type(data) == "table" and data.matched then

@@ -170,3 +170,28 @@ func TestCalibreCommaInAuthorName(t *testing.T) {
 		t.Fatalf("matched %d: %+v %v", id, b, err)
 	}
 }
+
+// The day a book came out is kept, for the order of a series with novellas; Calibre writes the year 101 when it doesn't know.
+func TestSyncKeepsTheDayItCameOut(t *testing.T) {
+	lib := makeLibrary(t)
+	c, err := sqlx.Open("sqlite", filepath.Join(lib, "metadata.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.MustExec(`ALTER TABLE books ADD COLUMN pubdate TIMESTAMP`)
+	c.MustExec(`UPDATE books SET pubdate = CASE id WHEN 1 THEN '1813-01-28 00:00:00+00:00' ELSE '0101-01-01 00:00:00+00:00' END`)
+	c.Close()
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	st := store.New(d)
+	if _, err := calibre.Sync(st, lib); err != nil {
+		t.Fatal(err)
+	}
+	var days []string
+	if err := d.Select(&days, `SELECT published FROM books ORDER BY title DESC`); err != nil || len(days) != 2 || days[0] != "1813-01-28" || days[1] != "" {
+		t.Fatalf("published: %q %v", days, err)
+	}
+}

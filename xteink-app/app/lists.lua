@@ -17,7 +17,8 @@ local SHOW = { { 'all', 'Show every book' }, { 'off', 'Only books not on this re
 function L.slim(books)
   local out = {}
   for i, b in ipairs(books or {}) do
-    out[i] = { id = b.id, title = b.title, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars }
+    out[i] = { id = b.id, title = b.title, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars,
+      place = b.place, mine = b.mine }
   end
   return out
 end
@@ -83,17 +84,18 @@ end
 -- under is the second line of a row
 local function under(b)
   if b.taken then return 'In NovelCheck: ' .. b.taken end
-  local t = {}
-  if (b.author or '') ~= '' then t[1] = b.author end
+  local t = { b.next and 'Read next' or nil }
+  local who = b.place or b.author or '' -- its place in the series says more there than the author
+  if who ~= '' then t[#t + 1] = who end
   if b.level then t[#t + 1] = 'Spice level ' .. b.level elseif b.id then t[#t + 1] = 'not rated yet' end
   return table.concat(t, ' · ')
 end
 
 -- row draws a book: what can be done with it is on the right
 function L.row(b, y, o)
-  local side, get
+  local side, get = not o.editing and o.side and o.side(b) or nil, nil
   if o.editing then get = { 'Remove', 104, function() o.remove(b) end, 'small' }
-  elseif o.side then side = o.side(b)
+  elseif side then get = nil
   elseif D.now == b.id then side = D.part > 0 and math.floor(D.part * 100) .. '%' or 'Getting…'
   elseif D.have(b) then side = 'On reader'
   elseif D.waits(b) then side = 'Waiting'
@@ -109,13 +111,14 @@ function L.row(b, y, o)
   if get then U.button(U.W - U.M - get[2], y + 22, get[2], 50, get[1], get[3], true, get[4]) end
 end
 
--- screen takes {title, heading, tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), remove(b), empty, foot = {label,
--- fn}}: top draws above the list and gives where it ends, remove takes a book off the list, foot is a button after the last book
+-- screen takes {title, heading, tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), remove(b), empty, plain, start,
+-- foot = {label, fn}}: top draws above the list and gives where it ends, remove takes a book off the list, plain keeps NovelCheck's
+-- order and every book, start is the book to open the list at, foot is a button after the last book
 function L.screen(o)
   o.at, o.all, o.shown, o.total = 1, o.all or {}, {}, 0
   o.tap = o.tap or function(b) require('book').open(b) end
   function o:see()
-    o.shown, o.total = view(o.all, o.skip)
+    if o.plain then o.shown, o.total = o.all, #o.all else o.shown, o.total = view(o.all, o.skip) end
     A.redraw()
   end
   o.again = o.see
@@ -154,11 +157,12 @@ function L.screen(o)
           A.redraw()
         end, false, 'small')
       end
-      if #o.all > 0 then U.button(402, y - 6, 58, 36, 'Sort', function() options(o) end, false, 'small') end
+      if #o.all > 0 and not o.plain then U.button(402, y - 6, 58, 36, 'Sort', function() options(o) end, false, 'small') end
       y = y + 30
     end
     local per, foot = (U.BOTTOM + 4 - y) // ROW, not o.busy and o.foot
     o.pages = math.max(1, (#o.shown + (foot and 1 or 0) + per - 1) // per)
+    if o.start then o.at, o.start = (o.start - 1) // per + 1, nil end
     o.at = math.min(o.at, o.pages)
     if #o.shown == 0 then
       local why = o.busy and 'One moment…' or o.err or o.total > 0 and 'No book fits what you ticked under Sort.' or o.empty or 'Nothing here yet.'

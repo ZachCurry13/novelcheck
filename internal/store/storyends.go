@@ -27,6 +27,22 @@ func (s *Store) SaveStoryEnd(b StoryEndToFind, part float64) {
 	_, _ = s.DB.Exec(`INSERT OR REPLACE INTO story_ends (book_id, modified, part) VALUES (?, ?, ?)`, b.BookID, b.Modified, part)
 }
 
+// DeviceStoryEnds gives, for each file on a device that goes on after its story, the part of it where the story ends. The device
+// then asks for stars there; a book that has some is left out.
+func (s *Store) DeviceStoryEnds(userID int64, device string) map[string]float64 {
+	var rows []struct {
+		Filename string  `db:"filename"`
+		Part     float64 `db:"part"`
+	}
+	_ = s.DB.Select(&rows, `SELECT d.filename, e.part FROM device_books d JOIN story_ends e ON e.book_id = d.book_id WHERE d.user_id = ? AND d.device = ? AND e.part < ?
+		AND NOT EXISTS (SELECT 1 FROM user_ratings r WHERE r.user_id = d.user_id AND r.book_id = d.book_id)`, userID, device, FinishedAt)
+	out := map[string]float64{}
+	for _, r := range rows {
+		out[r.Filename] = r.Part
+	}
+	return out
+}
+
 // FinishAtStoryEnds moves the books on Nightstands that a reader has read to the end of the story since they were put there to
 // finished, for ends found after the place came in, and says how many.
 func (s *Store) FinishAtStoryEnds() int64 {

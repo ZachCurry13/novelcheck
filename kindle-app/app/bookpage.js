@@ -127,9 +127,38 @@ function paintDetails(b) {
     var fin = el("button", "", "I finished it");
     fin.onclick = function () { finishPanel(b, d); };
     acts.appendChild(fin);
+    if (b.series) {
+      var sr = el("button", "", "The series in order");
+      sr.onclick = function () { showSeries(id); };
+      acts.appendChild(sr);
+    }
     d.appendChild(acts);
     m.appendChild(d);
   }
+}
+
+// showSeries lists the series of a book in the order to read it, with the novellas and sequels that belong to it, open at the
+// next one. Back goes to the list the book was opened from.
+function showSeries(id) {
+  note("Loading…");
+  api("GET", "/kosync/plugin/series/" + id + "?device=" + encodeURIComponent(NC.device), null, function (err, data) {
+    note(err || "");
+    if (err) return;
+    if (state.list !== "series") state.was = { list: state.list, books: state.books, header: state.header, page: state.page };
+    state.list = "series";
+    state.books = data.books;
+    state.header = data.name;
+    state.page = 0;
+    for (var i = 0; i < state.books.length; i++) if (state.books[i].id === data.next) {
+      state.books[i].next = true;
+      state.page = Math.floor(i / PER_PAGE);
+    }
+    rows();
+  });
+}
+function leaveSeries() {
+  for (var k in state.was) state[k] = state.was[k];
+  if (state.books && state.books.length) rows(); else show(state.list || "up-next");
 }
 
 // finishPanel asks for stars (or none) and marks the book finished in NovelCheck (and so on Hardcover).
@@ -140,11 +169,15 @@ function finishPanel(b, d) {
     (function (stars) {
       var s = el("button", "", stars ? stars + "★" : "None");
       s.onclick = function () {
-        api("POST", "/kosync/plugin/finish", { device: NC.device, title: b.title, author: b.author, filename: b.title, stars: stars }, function (err, r) {
+        api("POST", "/kosync/plugin/finish", { device: NC.device, title: b.title, author: b.author, filename: b.title, stars: stars, open: true }, function (err, r) {
           if (err) return note(err);
           logLine("finished: " + b.title + " (" + stars + " stars)");
-          note("Marked finished" + (stars ? " with " + stars + " ★" : "") + "." + (r && r.next ? " Next in the series: " + r.next.title + "." : ""));
-          d.removeChild(p);
+          note("Marked finished" + (stars ? " with " + stars + " ★" : "") + ".");
+          p.innerHTML = "";
+          if (!r || !r.next) return;
+          var nx = el("button", "main", "Read next: " + r.next.title);
+          nx.onclick = function () { details(r.next.id); };
+          p.appendChild(nx);
         });
       };
       p.appendChild(s);

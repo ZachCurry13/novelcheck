@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
@@ -15,6 +16,7 @@ type SeriesEntry struct {
 	Author   string
 	CoverURL string
 	Year     int
+	Released string // the day it came out ("" = only the year is known, or nothing)
 }
 
 // SeriesBooks lists a series' books in order (one per position, the most read edition's book, no box sets
@@ -28,7 +30,7 @@ func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]Series
 	q := `query { series(where: {id: {_in: [` + ids + `]}}) { name
 	  book_series(distinct_on: position, order_by: [{position: asc}, {book: {users_count: desc}}],
 	    where: {position: {_is_null: false}, book: {compilation: {_eq: false}, canonical_id: {_is_null: true}}}) {
-	    position book { title release_year cached_image cached_contributors } } } }`
+	    position book { title release_year release_date cached_image cached_contributors } } } }`
 	var d struct {
 		Series []struct {
 			Name  string `json:"name"`
@@ -37,6 +39,7 @@ func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]Series
 				Book     struct {
 					Title        string          `json:"title"`
 					Year         int             `json:"release_year"`
+					Released     string          `json:"release_date"`
 					Image        json.RawMessage `json:"cached_image"`
 					Contributors json.RawMessage `json:"cached_contributors"`
 				} `json:"book"`
@@ -58,6 +61,9 @@ func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]Series
 				continue
 			}
 			e := SeriesEntry{Position: b.Position, Title: strings.TrimSpace(b.Book.Title), Year: b.Book.Year}
+			if _, err := time.Parse("2006-01-02", b.Book.Released); err == nil {
+				e.Released = b.Book.Released
+			}
 			var img struct {
 				URL string `json:"url"`
 			}

@@ -83,6 +83,12 @@ local function more(s)
   A.go(M.screen({ title = b.title, rows = function()
     local rows, i = {}, s.i or {}
     local function add(...) rows[#rows + 1] = { ... } end
+    if (i.series or '') ~= '' and not i.blocked then
+      add('The series in order', 'With the novellas, and what to read next', function()
+        A.back()
+        s.series()
+      end)
+    end
     if not i.rating_only and not i.blocked then
       add('I finished it', 'Marks it as read, with stars if you like', function()
         A.back()
@@ -137,6 +143,7 @@ end
 -- open shows the page: b is a row of a list, or at least {id, title}
 function B.open(b)
   local s = { b = b, back = 'Back', title = 'Book: ' .. (b.title or b.id), at = 1, tries = 0 }
+  function s.series() A.go(require('find').series(b)) end
   function s:open()
     P.book(b.id)
     self:load()
@@ -173,7 +180,9 @@ function B.open(b)
     y = y + U.para(178, y, 284, b.title, 'large', 3, true) + 6
     y = y + U.para(178, y, 284, b.author or '', 'medium', 2) + 2
     if (i.series or '') ~= '' then
-      y = y + U.para(178, y, 284, i.series .. ((i.series_index or 0) > 0 and ' #' .. i.series_index or ''), 'small', 2)
+      local h = U.para(178, y, 284, i.series .. ((i.series_index or 0) > 0 and ' #' .. i.series_index or '') .. ' >', 'small', 2)
+      U.hit(178, y - 8, 284, h + 16, s.series)
+      y = y + h
     end
     if b.format then
       local size = b.size or 0

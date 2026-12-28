@@ -110,10 +110,10 @@ func (s *Server) handleBookHighlights(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"highlights": s.Store.Highlights(u.ID, id), "words": s.Store.KindleWords(u.ID, id)})
 }
 
-// handlePluginFinish: POST /kosync/plugin/finish {md5, filename, title, author, stars, day}. The end of a book
-// on the e-reader: the stars (0 = none given), the finished mark (day "2026-11-12", else today: the last day it was read
-// counts, see the view books_read), and the next
-// book of its series with a file the plugin can download ("next": null when none).
+// handlePluginFinish: POST /kosync/plugin/finish {md5, filename, title, author, stars, day, open}. The end of a book on the
+// e-reader: the stars (0 = none given), the finished mark (day "2026-11-12", else today: the last day it was read counts, see the
+// view books_read), and the next book to read of its series ("next": null when none). One that is on this reader already is only
+// named to an app that can open it (open).
 func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 	u := s.kosyncUser(w, r)
 	if u == nil {
@@ -124,6 +124,7 @@ func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 		Device string  `json:"device"`
 		Stars  float64 `json:"stars"`
 		Day    string  `json:"day"`
+		Open   bool    `json:"open"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 		kosyncJSON(w, http.StatusBadRequest, map[string]string{"message": "bad request"})
@@ -152,46 +153,8 @@ func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 	_, _ = s.Store.SyncReading(u.ID, id, true)
 	s.Store.FinishOnDevice(u.ID, id, day)
 	out := map[string]any{"title": book.Title, "stars": s.Store.RatingOf(u.ID, id), "next": nil}
-	if next := s.nextInSeries(u, book, body.Device); next != nil {
+	if next := s.nextInSeries(u, book, body.Device); next != nil && (body.Open || next.Filename == "") {
 		out["next"] = next
 	}
 	kosyncJSON(w, http.StatusOK, out)
-}
-
-type nextBook struct {
-	pluginBook
-	Have bool `json:"have"` // false: the family has no file of it to download
-}
-
-// nextInSeries is the book after this one in its series, when it is in the family's library (and not already on
-// this device); with a file to download when there is one.
-func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *nextBook {
-	if strings.TrimSpace(book.Series) == "" || book.SeriesIndex <= 0 {
-		return nil
-	}
-	list, err := s.Store.SeriesBooks(book.Series, u)
-	if err != nil {
-		return nil
-	}
-	onDevice := map[int64]bool{}
-	for _, id := range s.Store.DeviceBookIDs(u.ID, strings.TrimSpace(device)) {
-		onDevice[id] = true
-	}
-	for _, b := range list {
-		if b.SeriesIndex <= book.SeriesIndex || b.ID == book.ID {
-			continue
-		}
-		if onDevice[b.ID] {
-			return nil // the next one is already on the device
-		}
-		full, err := s.Store.BookByID(b.ID, u)
-		if err != nil {
-			continue
-		}
-		if pb, ok := s.pluginBookFor(full); ok {
-			return &nextBook{pluginBook: pb, Have: true}
-		}
-		return &nextBook{pluginBook: pluginBook{ID: full.ID, Title: full.Title, Author: full.Author, Level: full.SpiceLevel}}
-	}
-	return nil
 }

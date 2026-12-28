@@ -189,6 +189,10 @@ return function(NovelCheck)
             table.insert(buttons, { { text = queued and _("On your Nightstand") or _("Add to Nightstand"), enabled = not queued,
                 callback = function() UIManager:close(dialog); self:addToNightstand(hit) end } })
         end
+        if info.series and info.series ~= "" and self.showSeries then
+            table.insert(buttons, { { text = _("The series in order"),
+                callback = function() UIManager:close(dialog); self:showSeries(hit.id) end } })
+        end
         if info.free and not info.url then
             table.insert(buttons, { { text = _("Add to NovelCheck (free)"),
                 callback = function() UIManager:close(dialog); self:addFreeCopy(info.title or hit.title, info.author) end } })

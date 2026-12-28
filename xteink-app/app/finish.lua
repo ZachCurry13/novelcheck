@@ -30,7 +30,7 @@ function F.open(b)
     local got
     for id, g in pairs(D.got) do if id == tostring(b.id) or R.same(g.title, b.title) then got = g end end
     local body = { md5 = got and got.md5 or '', filename = got and got.name or b.title .. '.epub', title = b.title, author = b.author or '', device = C.v.device, stars = stars,
-      day = (r.last or '') ~= '' and r.last or A.today() }
+      day = (r.last or '') ~= '' and r.last or A.today(), open = true }
     N.post('/kosync/plugin/finish', body, function(d, err, status)
       if d then
         s.next = d.next
@@ -66,11 +66,12 @@ function F.open(b)
     if x then
       local two = U.width(x.title, 'medium', true) > 316 -- a long title takes two lines
       U.box(16, 586, 448, 110, 2)
-      U.text(32, two and 594 or 600, 'Next in the series', 'small')
+      U.text(32, two and 594 or 600, U.fit('Read next' .. ((x.place or '') ~= '' and ': ' .. x.place or ''), 'small', 316), 'small')
       U.para(32, two and 616 or 628, 316, x.title, 'medium', 2, true)
       U.text(32, two and 671 or 662, x.level and 'Spice level ' .. x.level .. ': ' .. L.SPICE[x.level] or 'Not rated yet', 'small')
       U.hit(16, 586, 340, 110, function() require('book').open(x) end)
-      if x.url and D.opens(x.format) and not D.have(x) then U.button(364, 616, 84, 54, D.waits(x) and '…' or 'Get', function() D.get(x) end, true) end
+      if D.have(x) then U.button(364, 616, 84, 54, 'Read', function() require('open')(x) end, true)
+      elseif x.url and D.opens(x.format) then U.button(364, 616, 84, 54, D.waits(x) and '…' or 'Get', function() D.get(x) end, true) end
     end
     U.strip()
     U.tabs('Nightstand')
@@ -78,19 +79,30 @@ function F.open(b)
   A.go(s)
 end
 
+-- over says whether a book is finished: the reader marked it, or it was read to where NovelCheck says its story ends (a sample of
+-- another book follows; reader and server count the parts of a book a little differently)
+function F.over(b)
+  local stop = (require('sync').v.ends or {})[R.key(b.title)]
+  return b.finished == true or stop ~= nil and (tonumber(b.percent) or 0) / 100 >= stop - 0.04
+end
+
 -- check asks about a book that was finished since the last look (the newest, when there are more), if NovelCheck knows it. The
--- first look only notes what was finished before this app came.
+-- first look only notes what was finished before this app came, and the first with ends of stories what was read to them.
 function F.check()
   local S, new, fresh = require('sync'), nil, {}
-  local first = S.v.seen == nil
-  S.v.seen = S.v.seen or {}
+  local first, quiet = S.v.seen == nil, S.v.ends and not S.v.ended
+  S.v.seen, S.v.ended = S.v.seen or {}, S.v.ends and true or nil
   for _, b in ipairs(R.all) do
     local k = R.key(b.title)
-    if b.finished and not S.v.seen[k] then
-      fresh[#fresh + 1] = k
-      if not new or (b.last or '') > (new.last or '') then new = b end
+    if not S.v.seen[k] and F.over(b) then
+      if quiet and not b.finished then S.v.seen[k] = true
+      else
+        fresh[#fresh + 1] = k
+        if not new or (b.last or '') > (new.last or '') then new = b end
+      end
     end
   end
+  if quiet then S.save() end
   if not new and not first then return false end
   local function noted()
     for _, k in ipairs(fresh) do S.v.seen[k] = true end

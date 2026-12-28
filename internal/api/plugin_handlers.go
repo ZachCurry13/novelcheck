@@ -133,7 +133,8 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 			left = l
 		}
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"books": len(body.Books), "matched": matched, "added": added, "left": left, "backup_last": s.lastKindleBackup(u.ID, device)})
+	kosyncJSON(w, http.StatusOK, map[string]any{"books": len(body.Books), "matched": matched, "added": added, "left": left, "backup_last": s.lastKindleBackup(u.ID, device),
+		"ends": s.Store.DeviceStoryEnds(u.ID, device)})
 }
 
 // cleanDeviceBook tidies what an e-reader says about one book.

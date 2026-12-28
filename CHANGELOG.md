@@ -19,6 +19,13 @@ becomes the release notes for that version and is shown in the app under
 - **A reader that only opened a book no longer hides where you are.** Opening a book for the first time counted as the newest place, at 0 percent.
 - **The server report says why a place didn't come.** It has the last places each reader sent or asked for, with the answer. {admin}
 
+### 📚 Series with novellas
+- **One list, in the order to read it.** Novellas and sequel series that belong to a series ("Tidewater: The Lost Logs", "Tidewater Reborn") now stand between and after its main books, by the days the books came out. Each book says its place, such as "#4" or "The Lost Logs #2". The days come from Calibre, and from Hardcover where NovelCheck looks a series up. Without them a side series comes last. Graphic novels and other editions of the same story stay on their own.
+- **The list is on your readers too**: on a book's page in KOReader (plugin 1.81.0), in the Kindle app (1.34.0) and in the Xteink app (1.2.0). It opens at the next book.
+- **When you finish a book, you are asked about the next one**, novellas included, unless you have passed over them so far. A book that is already on the reader opens from there; KOReader also offers to open one it just downloaded. On the web, **Finished** on the Nightstand and the end of a book in NovelCheck's own reader name the next one.
+- **A novella that ends early asks for its stars where the story ends**, in KOReader and in the Xteink app, instead of waiting for a last page you never reach.
+- **Find the missing books** looks up the side series as well.
+
 ### 🔧 Smaller
 - **Audiobookshelf's "can't edit books" message** now comes when the account really lacks that permission. Before, it said that the sign-in was wrong; and a server that didn't answer could be taken for missing permission. {admin}
 - **Tidying titles no longer claims that Calibre's Content server and NovelCheck look at two different libraries** when a title was changed in Calibre a moment ago. NovelCheck now looks into the library folder first, and says it only when the folder really has another title. {admin}

@@ -11,6 +11,7 @@ type SeriesFill struct {
 	Title    string
 	Author   string
 	CoverURL string
+	Released string // the day it came out, or only the year ("" = unknown)
 }
 
 // SeriesAuthor is the author most of a series' books have here (what the missing ones are filed under).

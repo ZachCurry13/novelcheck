@@ -35,7 +35,7 @@ function H.screen()
   local function look()
     is = A.try(function() return A.ctx.system:is_home() end) == true
     now = R.current()
-    if now and (now.finished or (tonumber(now.percent) or 0) >= 100) then now = nil end
+    if now and (require('finish').over(now) or (tonumber(now.percent) or 0) >= 100) then now = nil end
     if now then P.reader(now.id) end
   end
   local function reading()

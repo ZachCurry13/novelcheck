@@ -40,7 +40,7 @@ func TestSeriesFill(t *testing.T) {
 		 {"position":1,"book":{"title":"A"}},{"position":2,"book":{"title":"B"}},{"position":3,"book":{"title":"C"}},{"position":4,"book":{"title":"D"}},
 		 {"position":5,"book":{"title":"E"}},{"position":6,"book":{"title":"F","cached_contributors":[{"author":{"name":"Somebody Else"}}]}}]},
 		 {"name":"The Lunar Chronicles","book_series":[
-		 {"position":1,"book":{"title":"Cinder","release_year":2012,"cached_image":{"url":"https://img.example/cinder.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
+		 {"position":1,"book":{"title":"Cinder","release_year":2012,"release_date":"2012-01-03","cached_image":{"url":"https://img.example/cinder.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
 		 {"position":2,"book":{"title":"Scarlet","release_year":2013,"cached_image":{"url":"https://img.example/scarlet.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
 		 {"position":3,"book":{"title":"Cress","release_year":2014,"cached_image":{},"cached_contributors":[]}},
 		 {"position":3.5,"book":{"title":"Fairest","release_year":2015,"cached_image":{},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
@@ -85,6 +85,12 @@ func TestSeriesFill(t *testing.T) {
 	// Filling again adds nothing: the missing books are there now.
 	if _, again := admin.do("POST", "/api/series/fill?name=The%20Lunar%20Chronicles", map[string]string{}, true); again["added"] != float64(0) {
 		t.Fatalf("again: %v", again)
+	}
+	// The days the books came out are kept, for the order of a series with novellas.
+	var days []string
+	st.DB.Select(&days, `SELECT hc_released FROM books WHERE series = 'The Lunar Chronicles' AND series_index IN (1, 3) ORDER BY series_index`)
+	if len(days) != 2 || days[0] != "2012-01-03" || days[1] != "2014" {
+		t.Fatalf("released: %v", days)
 	}
 	// A filled-in book is a looked-up one: not in a library, with its cover address kept.
 	var owned bool
