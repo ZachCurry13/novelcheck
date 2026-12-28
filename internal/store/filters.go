@@ -185,15 +185,12 @@ func filterCond(f BookFilter, viewer *User) (string, []any) {
 		where = append(where, ownedCond)
 	}
 	if (f.Read == "1" || f.Read == "0") && viewer != nil {
-		// read: finished on the Nightstand, or marked read in an import or on Hardcover (what Stats counts)
-		cond := `(EXISTS (SELECT 1 FROM queue_items rq WHERE rq.book_id = b.id AND rq.user_id = ? AND rq.status = 'finished')
-			OR EXISTS (SELECT 1 FROM imported_reads ri WHERE ri.book_id = b.id AND ri.user_id = ?)
-			OR EXISTS (SELECT 1 FROM hardcover_books rh WHERE rh.book_id = b.id AND rh.user_id = ? AND rh.status = 3))`
+		cond := haveRead
 		if f.Read == "0" {
 			cond = "NOT " + cond
 		}
 		where = append(where, cond)
-		args = append(args, viewer.ID, viewer.ID, viewer.ID)
+		args = append(args, viewer.ID)
 	}
 	if f.Field > 0 && viewer != nil {
 		cond := "EXISTS (SELECT 1 FROM field_values fv WHERE fv.book_id = b.id AND fv.user_id = ? AND fv.field_id = ?"

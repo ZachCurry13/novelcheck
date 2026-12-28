@@ -45,7 +45,7 @@ func TestReadingStatsFromEveryReader(t *testing.T) {
 	last := time.Unix(noon, 0).UTC().Format("2006-01-02")
 	must(st.SaveReaderDay(1, store.ReaderDay{BookID: *winter, Title: "A Winter Map", Authors: "Mara Ellison", Day: last, Seconds: 700}))
 	must(st.SaveReaderDay(1, store.ReaderDay{Title: "Someone's Diary", Day: last, Seconds: 300})) // a file of one's own
-	st.KeepFinishDay(1, *winter, last)
+	st.FinishOnDevice(1, *winter, last)
 
 	_, out := admin.do("GET", "/api/me/reading-stats", nil, false)
 	books := map[string]map[string]any{}

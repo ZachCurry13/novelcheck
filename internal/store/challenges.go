@@ -135,14 +135,10 @@ func (s *Store) ChallengeMarks(id, userID int64) ([]ChallengeMark, error) {
 	return out, err
 }
 
-// FinishedBetween lists the books someone finished between two days (YYYY-MM-DD, both included), newest first: from
-// the Nightstand and from imported reading lists.
+// FinishedBetween lists the books someone finished between two days (YYYY-MM-DD, both included), newest first.
 func (s *Store) FinishedBetween(userID int64, from, to string) []int64 {
 	var ids []int64
-	_ = s.DB.Select(&ids, `SELECT book_id FROM (
-			SELECT book_id, date(updated_at) AS d FROM queue_items WHERE user_id = ? AND status = 'finished'
-			UNION SELECT book_id, finished AS d FROM imported_reads WHERE user_id = ? AND finished != ''
-		) WHERE d >= ? AND d <= ? GROUP BY book_id ORDER BY MAX(d) DESC`, userID, userID, from, to)
+	_ = s.DB.Select(&ids, `SELECT book_id FROM books_read WHERE user_id = ? AND day >= ? AND day <= ? GROUP BY book_id ORDER BY MAX(day) DESC`, userID, from, to)
 	return ids
 }
 
@@ -152,9 +148,8 @@ func (s *Store) AuthorCounts(userID int64) map[string]int {
 		Author string `db:"author"`
 		N      int    `db:"n"`
 	}
-	_ = s.DB.Select(&rows, `SELECT lower(b.author) AS author, COUNT(DISTINCT b.id) AS n FROM books b WHERE b.author != '' AND b.id IN (
-			SELECT book_id FROM queue_items WHERE user_id = ? AND status = 'finished' UNION SELECT book_id FROM imported_reads WHERE user_id = ?)
-		GROUP BY lower(b.author)`, userID, userID)
+	_ = s.DB.Select(&rows, `SELECT lower(b.author) AS author, COUNT(DISTINCT b.id) AS n FROM books b WHERE b.author != '' AND `+haveRead+`
+		GROUP BY lower(b.author)`, userID)
 	out := map[string]int{}
 	for _, r := range rows {
 		out[r.Author] = r.N

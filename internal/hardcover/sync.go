@@ -87,14 +87,19 @@ func PushUser(ctx context.Context, st *store.Store, c *Client, userID int64) (se
 			return sent, err
 		}
 		if !ok {
-			st.MarkHardcoverPushed(userID, p.BookID, p.Status, p.Percent)
+			st.MarkHardcoverPushed(userID, p)
 			continue
 		}
 		if p.Status == WantToRead || p.Status == Paused {
-			if err := c.PushShelf(ctx, ed, p.Status); err != nil {
+			if p.NotRead {
+				err = c.Unread(ctx, ed)
+			} else {
+				err = c.PushShelf(ctx, ed, p.Status)
+			}
+			if err != nil {
 				return sent, err
 			}
-			st.MarkHardcoverPushed(userID, p.BookID, p.Status, 0)
+			st.MarkHardcoverPushed(userID, p)
 			sent++
 			continue
 		}
@@ -104,10 +109,10 @@ func PushUser(ctx context.Context, st *store.Store, c *Client, userID int64) (se
 		} else if ed.Pages > 0 {
 			pages = int(p.Percent * float64(ed.Pages))
 		}
-		if err := c.Push(ctx, ed, p.Status, pages, time.Now()); err != nil {
+		if err := c.Push(ctx, ed, p.Status, pages, p.Day); err != nil {
 			return sent, err
 		}
-		st.MarkHardcoverPushed(userID, p.BookID, p.Status, p.Percent)
+		st.MarkHardcoverPushed(userID, p)
 		sent++
 		select {
 		case <-ctx.Done():

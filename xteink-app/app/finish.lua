@@ -29,7 +29,8 @@ function F.open(b)
     s.stars, s.sent = stars, true
     local got
     for id, g in pairs(D.got) do if id == tostring(b.id) or R.same(g.title, b.title) then got = g end end
-    local body = { md5 = got and got.md5 or '', filename = got and got.name or b.title .. '.epub', title = b.title, author = b.author or '', device = C.v.device, stars = stars, day = A.today() }
+    local body = { md5 = got and got.md5 or '', filename = got and got.name or b.title .. '.epub', title = b.title, author = b.author or '', device = C.v.device, stars = stars,
+      day = (r.last or '') ~= '' and r.last or A.today() }
     N.post('/kosync/plugin/finish', body, function(d, err, status)
       if d then
         s.next = d.next

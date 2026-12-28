@@ -16,6 +16,7 @@ func TestMergeForgetsNoTable(t *testing.T) {
 		"book_content":  "goes with the rating",
 		"book_colors":   "worked out from the cover again",
 		"book_identity": "read from the file again",
+		"story_ends":    "read from the file again",
 		"libby_audio":   "asked for again",
 		"season_books":  "made again every day",
 		"hidden_books":  "hiding the double must not hide the book",

@@ -6,7 +6,21 @@ becomes the release notes for that version and is shown in the app under
 
 ## [2.1.110]
 
+### ✅ Which books you have read
+- **A book you have read counts as read on every page.** Until now each page had its own idea: the Library's filter knew what Hardcover says, the series pages, challenges and suggestions did not. Now they all ask one place. It joins what you say yourself, your Kindle and other readers, the Nightstand, imported lists and Hardcover.
+- **The finish day is the last day you read the book**, not the day someone noticed. A book marked as finished on an Xteink got the day of that reader's first sync, even when you had read it on a Kindle months before. These days are put right by themselves after the update.
+- **A book is finished where its story ends.** Many novellas end with chapters of the next book, so your place never reached the last pages. NovelCheck now looks into the books you are past half of, and finds where the story stops.
+- **A "finished" mark on an Xteink needs some reading.** Marking a book there that you never opened no longer makes it a book you have read. Books that were marked that way go back to your Nightstand.
+- **Not read** in a book's window holds against your readers and Hardcover too, until you read the book after that.
+- **Hardcover gets the real day.** With sending turned on, NovelCheck used to send the day of its sync. It now sends the day you finished, corrects later days it had sent for books that were finished lately, and takes a book back that you say you haven't read. A day you gave at Hardcover stays. Tested against a stand-in, not against Hardcover itself.
+
+### 🔄 Your place in a book
+- **Your place is found in more kinds of books.** Some EPUBs have their text in unusual forms, without real paragraphs for example, and another reader then got no place at all. This was checked with KOReader's own book engine, on made-up books in 22 styles. It was not tried on an Xteink.
+- **A reader that only opened a book no longer hides where you are.** Opening a book for the first time counted as the newest place, at 0 percent.
+- **The server report says why a place didn't come.** It has the last places each reader sent or asked for, with the answer. {admin}
+
 ### 🔧 Smaller
+- **Audiobookshelf's "can't edit books" message** now comes when the account really lacks that permission. Before, it said that the sign-in was wrong; and a server that didn't answer could be taken for missing permission. {admin}
 - **Tidying titles no longer claims that Calibre's Content server and NovelCheck look at two different libraries** when a title was changed in Calibre a moment ago. NovelCheck now looks into the library folder first, and says it only when the folder really has another title. {admin}
 
 ## [2.1.109]

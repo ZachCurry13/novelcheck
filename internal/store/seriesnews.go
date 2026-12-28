@@ -11,9 +11,9 @@ type SeriesRead struct {
 // SeriesFinished lists the series someone finished a book of in the last three years, most recent first.
 func (s *Store) SeriesFinished(userID int64, limit int) []SeriesRead {
 	var out []SeriesRead
-	_ = s.DB.Select(&out, `SELECT b.series AS series, MAX(b.series_index) AS idx FROM queue_items q JOIN books b ON b.id = q.book_id
-		WHERE q.user_id = ? AND q.status = 'finished' AND b.series != '' AND q.updated_at >= datetime('now', '-3 years')
-		GROUP BY lower(b.series) ORDER BY MAX(q.updated_at) DESC LIMIT ?`, userID, limit)
+	_ = s.DB.Select(&out, `SELECT b.series AS series, MAX(b.series_index) AS idx FROM books_read r JOIN books b ON b.id = r.book_id
+		WHERE r.user_id = ? AND b.series != '' AND r.day >= date('now', '-3 years')
+		GROUP BY lower(b.series) ORDER BY MAX(r.day) DESC LIMIT ?`, userID, limit)
 	return out
 }
 
@@ -40,7 +40,7 @@ func (s *Store) SeriesAlerted(userID int64, series, title string) bool {
 // SeriesReaders are the family members (not friends' accounts) who finished a book of a series.
 func (s *Store) SeriesReaders() []int64 {
 	var ids []int64
-	_ = s.DB.Select(&ids, `SELECT DISTINCT q.user_id FROM queue_items q JOIN books b ON b.id = q.book_id JOIN users u ON u.id = q.user_id
-		WHERE q.status = 'finished' AND b.series != '' AND u.role != ?`, RoleFriend)
+	_ = s.DB.Select(&ids, `SELECT DISTINCT r.user_id FROM books_read r JOIN books b ON b.id = r.book_id JOIN users u ON u.id = r.user_id
+		WHERE b.series != '' AND u.role != ?`, RoleFriend)
 	return ids
 }

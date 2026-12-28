@@ -100,7 +100,7 @@ func (s *Server) savePlace(u *store.User, p *store.KosyncProgress) error {
 		book = s.Store.DocBook(p.Document)
 	}
 	if book > 0 && p.Percentage > 0 {
-		_, _ = s.Store.SyncReading(u.ID, book, p.Percentage >= store.FinishedAt)
+		_, _ = s.Store.SyncReading(u.ID, book, s.Store.AtEnd(book, p.Percentage))
 		s.Store.AddReadingMark(u.ID, store.ReadingMark{BookID: book, Device: s.Store.DeviceName(u.ID, p.Device), Pct: min(p.Percentage, 1), At: p.Timestamp}) // the reading log's estimates
 	}
 	return nil

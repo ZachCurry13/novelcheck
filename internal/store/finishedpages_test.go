@@ -25,7 +25,7 @@ func TestFinishedElsewhereGetsPrintPages(t *testing.T) {
 	if hr := st.HardcoverFinished(u.ID); len(hr) != 1 || hr[0].Pages != 384 {
 		t.Fatalf("Hardcover's read: %+v", hr)
 	}
-	if ir := st.ImportedFinished(u.ID); len(ir) != 1 || ir[0].Pages != 384 {
+	if ir := st.ReadOnADay(u.ID); len(ir) != 1 || ir[0].Pages != 384 {
 		t.Fatalf("an imported list's read: %+v", ir)
 	}
 }

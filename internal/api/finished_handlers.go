@@ -9,8 +9,8 @@ import (
 )
 
 // handleSetFinished: PUT /api/books/{id}/finished {"day": "2026-03-14"} says you finished the book that day (it
-// then counts in Reading stats for that day's year); {"day": ""} takes it out of your finished books. It is
-// your own record, beside KOReader's statistics and an imported list.
+// then counts in Reading stats for that day's year); {"day": ""} says you haven't read it. It is your own record, and
+// comes before what KOReader's statistics, an imported list or Hardcover say.
 func (s *Server) handleSetFinished(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r)
 	id, ok := pathID(r, "id")
@@ -43,5 +43,5 @@ func (s *Server) handleSetFinished(w http.ResponseWriter, r *http.Request) {
 	if day != "" {
 		_, _ = s.Store.SyncReading(u.ID, id, true) // ✓ Finished on the Nightstand too
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"day": s.Store.FinishedOn(u.ID, id)})
+	writeJSON(w, http.StatusOK, map[string]string{"day": day})
 }

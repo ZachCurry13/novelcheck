@@ -128,7 +128,7 @@ func (s *Server) handleGetBook(w http.ResponseWriter, r *http.Request) {
 		"my_audio_wish": s.Store.MyWishFormat(id, u.ID, "audio"), "my_ebook_wish": s.Store.MyWishFormat(id, u.ID, "ebook"),
 		"my_cover_report": s.Store.MyCoverReport(id, u.ID), "editable_catalogs": s.editableCatalogs(copies, u),
 		"collections": s.Store.BookCollections(id, u), "my_rating": s.Store.RatingOf(u.ID, id),
-		"finished_on": s.Store.FinishedOn(u.ID, id)}
+		"read": s.Store.HasRead(u.ID, id), "finished_on": s.Store.FinishedOn(u.ID, id), "last_read": s.Store.LastReadDay(u.ID, id)}
 	if u.IsFriend() { // nothing about the family's copies, shelves or wishes
 		out["downloadable"], out["has_audio"], out["has_ebook"], out["collections"] = false, false, false, []any{}
 		out["owned"] = len(copies) > 0

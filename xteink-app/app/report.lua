@@ -17,7 +17,7 @@ function B.book(b, g)
   local done = b.finished == true
   return { md5 = g.md5 or '', filename = g.name or b.title .. '.' .. (b.format or 'epub'), title = g.title or b.title, author = g.author or b.author or '',
     format = g.format or b.format or 'epub', size = g.size or 0, percent = done and 1 or (tonumber(b.percent) or 0) / 100, opened_on = b.last or '',
-    finished = done, finished_on = done and b.last or '' }
+    finished = done, finished_on = done and b.last or '', seconds = math.floor(tonumber(b.sec) or 0) }
 end
 
 -- days is the reading time since a day (counted from 1970), a row for each book and day. The reader names a book by its title

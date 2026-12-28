@@ -21,13 +21,13 @@ type DeviceBook struct {
 	Percent    float64 `json:"percent"`   // how far KOReader (or, from the Kindle app, Amazon's reader) is in it (0 to 1)
 	OpenedAt   int64   `json:"opened_at"` // the Kindle app: when Amazon's reader last opened it (Unix seconds)
 	OpenedOn   string  `json:"opened_on"` // an Xteink knows only the day a book was last read ("2026-12-25"): readAt works out a time
+	Seconds    int64   `json:"seconds"`   // how long an Xteink had it open in all
 }
 
 // readAt gives each book of an Xteink's report a time, as the newest place counts when a book is read on two readers: now
 // when its place moved since the last report, the same time as before when it didn't, and for a book new to the list the end
-// of the day it was last read (now when it is the one being read). It returns the books whose place moved, and the ones
-// finished since the last report.
-func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading bool) (moved, ended []int) {
+// of the day it was last read (now when it is the one being read). It returns the books whose place moved.
+func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading bool) (moved []int) {
 	var was []struct {
 		File    string  `db:"filename"`
 		Percent float64 `db:"percent"`
@@ -46,14 +46,6 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading 
 			continue
 		}
 		at, known := before[b.Filename]
-		if b.Finished = b.Finished || b.Percent >= FinishedAt; b.Finished {
-			if b.FinishedOn == "" {
-				b.FinishedOn = b.OpenedOn
-			}
-			if !known || was[at].Percent < FinishedAt {
-				ended = append(ended, i)
-			}
-		}
 		switch {
 		case known && was[at].Percent != b.Percent, !known && reading:
 			b.OpenedAt = now
@@ -64,7 +56,24 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading 
 			b.OpenedAt = min(now, day.AddDate(0, 0, 1).Unix()-1)
 		}
 	}
-	return moved, ended
+	return moved
+}
+
+// finished says whether a book is finished by what a device tells about it, and since which day ("" when it doesn't say). An
+// Xteink's own mark, which comes as 100 percent, counts only with real reading.
+func (s *Store) finished(userID, bookID int64, b DeviceBook) (day string, ok bool) {
+	xteink := b.OpenedOn != ""
+	if xteink && b.Finished && !s.ReallyRead(userID, bookID, b.Seconds) {
+		return "", false
+	}
+	switch day = b.FinishedOn; {
+	case day != "":
+	case xteink:
+		day = b.OpenedOn
+	case b.OpenedAt > 0: // the Kindle app
+		day = time.Unix(b.OpenedAt, 0).Format("2006-01-02")
+	}
+	return day, b.Finished || b.OpenedAt > 0 && s.AtEnd(bookID, b.Percent)
 }
 
 // Device is an e-reader that has reported.
@@ -106,7 +115,7 @@ func (s *Store) saveDeviceBooks(userID int64, device string, books []DeviceBook,
 	for i, b := range books {
 		ids[i], ignored[i], how[i] = s.matchDevice(userID, b)
 	}
-	moved, ended := s.readAt(userID, device, books, reading)
+	moved := s.readAt(userID, device, books, reading)
 	tx, err := s.DB.Beginx()
 	if err != nil {
 		return 0, err
@@ -132,23 +141,20 @@ func (s *Store) saveDeviceBooks(userID int64, device string, books []DeviceBook,
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
-	done := map[int64]string{} // library books KOReader says are finished
+	ended := map[int]bool{}
 	for i, b := range books {
-		if ids[i] > 0 && !ignored[i] && b.Finished {
-			done[ids[i]] = b.FinishedOn
-		}
-	}
-	s.FinishOnDevice(userID, done)
-	for _, i := range ended {
 		if ids[i] > 0 && !ignored[i] {
-			s.KeepFinishDay(userID, ids[i], books[i].FinishedOn)
+			if day, ok := s.finished(userID, ids[i], b); ok {
+				ended[i] = true
+				s.FinishOnDevice(userID, ids[i], day)
+			}
 		}
 	}
 	if len(moved) > 0 {
 		s.LinkXteinkFiles(userID)
 	}
 	for _, i := range moved { // being read on the Xteink now
-		if ids[i] > 0 && !ignored[i] && books[i].Percent > 0 && !books[i].Finished {
+		if ids[i] > 0 && !ignored[i] && books[i].Percent > 0 && !books[i].Finished && !ended[i] {
 			_, _ = s.SyncReading(userID, ids[i], false)
 		}
 	}

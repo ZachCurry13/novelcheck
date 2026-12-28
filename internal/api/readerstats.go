@@ -116,8 +116,8 @@ func (s *Server) readingStatsFor(owner, viewer *store.User) map[string]any {
 		if un := s.Store.ImportedUndated(owner.ID); len(un) > 0 {
 			out["imported_undated"] = un // on a list's "read" shelf with no day: Reading stats asks for one
 		}
-		if ir := s.Store.ImportedFinished(owner.ID); len(ir) > 0 {
-			out["imported_read"] = s.withBriefs(ir) // finished according to an imported list (Goodreads…)
+		if ir := s.Store.ReadOnADay(owner.ID); len(ir) > 0 {
+			out["imported_read"] = s.withBriefs(ir) // every book of the library they have read; the page adds those without reading time
 		}
 		if g := s.Store.HardcoverGoals(owner.ID); g != "" {
 			out["hardcover_goals"] = json.RawMessage(g)

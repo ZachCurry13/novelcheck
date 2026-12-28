@@ -111,7 +111,8 @@ func (s *Server) handleBookHighlights(w http.ResponseWriter, r *http.Request) {
 }
 
 // handlePluginFinish: POST /kosync/plugin/finish {md5, filename, title, author, stars, day}. The end of a book
-// on the e-reader: the stars (0 = none given), the finished mark (day "2026-11-12", else today), and the next
+// on the e-reader: the stars (0 = none given), the finished mark (day "2026-11-12", else today: the last day it was read
+// counts, see the view books_read), and the next
 // book of its series with a file the plugin can download ("next": null when none).
 func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 	u := s.kosyncUser(w, r)
@@ -148,8 +149,8 @@ func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 	if t, err := time.Parse("2006-01-02", day); err != nil || t.After(time.Now().AddDate(0, 0, 1)) || t.Year() < 1900 {
 		day = time.Now().Format("2006-01-02")
 	}
-	_ = s.Store.SetFinishedOn(u.ID, id, day)
 	_, _ = s.Store.SyncReading(u.ID, id, true)
+	s.Store.FinishOnDevice(u.ID, id, day)
 	out := map[string]any{"title": book.Title, "stars": s.Store.RatingOf(u.ID, id), "next": nil}
 	if next := s.nextInSeries(u, book, body.Device); next != nil {
 		out["next"] = next

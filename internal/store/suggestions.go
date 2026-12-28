@@ -61,21 +61,21 @@ const suggestCols = `b.id, b.title, b.author, b.series, b.series_index,
 
 // SuggestPool returns the owned books u may see (in catalogID, or any
 // library when 0) that aren't in u's Nightstand (in any state) and that u
-// hasn't voted on.
+// hasn't read or voted on.
 func (s *Store) SuggestPool(u *User, catalogID int64) ([]SuggestBook, error) {
 	where, args := visibilityClause(u)
 	out := []SuggestBook{}
 	err := s.DB.Select(&out, `SELECT `+suggestCols+` FROM books b
 		WHERE `+ownedCond+`
-		AND NOT EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?) AND NOT `+haveRead+`
 		AND NOT EXISTS (SELECT 1 FROM suggestion_votes v WHERE v.user_id = ? AND v.norm_key = b.norm_key)
 		AND (? = 0 OR EXISTS (SELECT 1 FROM catalog_books cx WHERE cx.book_id = b.id AND cx.catalog_id = ?))`+where,
-		append([]any{u.ID, u.ID, catalogID, catalogID}, args...)...)
+		append([]any{u.ID, u.ID, u.ID, catalogID, catalogID}, args...)...)
 	return out, err
 }
 
-// SuggestSignals returns what someone has on your Nightstand (queued 2, reading or
-// finished 3) and their votes: 👍 4, and 👎 -1 with its reason, which package
+// SuggestSignals returns what someone has on their Nightstand (queued 2, reading or
+// finished 3), the other books they have read (3) and their votes: 👍 4, and 👎 -1 with its reason, which package
 // suggest turns into the right lesson (a 👎 "already read it" counts as
 // reading history instead, weight 1.5).
 func (s *Store) SuggestSignals(userID int64) ([]SuggestSignal, error) {
@@ -83,12 +83,15 @@ func (s *Store) SuggestSignals(userID int64) ([]SuggestSignal, error) {
 	err := s.DB.Select(&out, `SELECT `+suggestCols+`, CASE q.status WHEN 'queued' THEN 2 ELSE 3 END AS weight, q.status, '' AS reason
 		FROM queue_items q JOIN books b ON b.id = q.book_id WHERE q.user_id = ?
 		UNION ALL
+		SELECT `+suggestCols+`, 3, 'finished', '' FROM books b WHERE `+haveRead+`
+			AND NOT EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?)
+		UNION ALL
 		SELECT COALESCE(b.id, 0), v.title, v.author, COALESCE(b.series, ''), COALESCE(b.series_index, 0),
 			COALESCE(CASE WHEN b.description != '' THEN b.description ELSE b.blurb END, ''),
 			CASE WHEN b.id IS NULL THEN -1 ELSE COALESCE(`+effectiveSpice+`, -1) END,
 			CASE WHEN v.reason = 'want' THEN 3 WHEN v.vote = 1 THEN 4 WHEN v.reason = 'read' THEN 1.5 WHEN v.reason = 'disliked' THEN -2 ELSE -1 END,
 			CASE WHEN v.reason IN ('want', 'liked', 'disliked', 'notwant', 'read') THEN v.reason WHEN v.vote = 1 THEN 'up' ELSE 'down' END, v.reason
-		FROM suggestion_votes v LEFT JOIN books b ON b.norm_key = v.norm_key WHERE v.user_id = ?`, userID, userID)
+		FROM suggestion_votes v LEFT JOIN books b ON b.norm_key = v.norm_key WHERE v.user_id = ?`, userID, userID, userID, userID)
 	return out, err
 }
 
@@ -98,8 +101,8 @@ func (s *Store) FamilyReads(userID int64) map[int64]int {
 		Book int64 `db:"book_id"`
 		N    int   `db:"n"`
 	}
-	_ = s.DB.Select(&rows, `SELECT book_id, COUNT(*) AS n FROM queue_items
-		WHERE user_id != ? AND status IN ('reading', 'finished') AND user_id NOT IN (SELECT id FROM users WHERE role = 'friend') GROUP BY book_id`, userID)
+	_ = s.DB.Select(&rows, `SELECT book_id, COUNT(*) AS n FROM (SELECT user_id, book_id FROM queue_items WHERE status = 'reading' UNION SELECT user_id, book_id FROM books_read)
+		WHERE user_id != ? AND user_id NOT IN (SELECT id FROM users WHERE role = 'friend') GROUP BY book_id`, userID)
 	out := make(map[int64]int, len(rows))
 	for _, r := range rows {
 		out[r.Book] = r.N

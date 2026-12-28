@@ -131,6 +131,10 @@ func migrate(d *sqlx.DB) error {
 		{"device_books", "opened_at", "INTEGER NOT NULL DEFAULT 0"}, // when Amazon's reader last opened it (the Kindle app)
 		{"users", "content_warn", "TEXT NOT NULL DEFAULT ''"},       // Heads-up content keys (contentprefs.go)
 		{"users", "warn_spice", "INTEGER NOT NULL DEFAULT -1"},
+		{"hardcover_pushed", "day", "TEXT NOT NULL DEFAULT ''"},       // the finish day sent with it
+		{"imported_reads", "by_device", "INTEGER NOT NULL DEFAULT 0"}, // 1: a reader's own "finished" mark, which can come days after the last page
+		{"imported_reads", "set_at", "INTEGER NOT NULL DEFAULT 0"},    // when the person set the day by hand (Unix seconds)
+		{"books", "published", "TEXT NOT NULL DEFAULT ''"},            // the day it came out, YYYY-MM-DD ('' = unknown): the order of a series with novellas
 	} {
 		if err := addColumn(d, c[0], c[1], c[2]); err != nil {
 			return err
@@ -157,7 +161,10 @@ func migrate(d *sqlx.DB) error {
 	if err := nameOldAgent(d); err != nil {
 		return err
 	}
-	return dropNYT(d)
+	if err := dropNYT(d); err != nil {
+		return err
+	}
+	return makeViews(d)
 }
 
 // firstOwner runs once, on the first start of a version with a main admin:

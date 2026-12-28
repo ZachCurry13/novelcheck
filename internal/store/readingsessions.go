@@ -147,8 +147,8 @@ func (s *Store) FinishDays(userID int64) map[int64]int {
 		Span int64 `db:"span"`
 	}
 	_ = s.DB.Select(&rows, `SELECT r.book_id, MAX(r.ended_at) - MIN(r.started_at) AS span FROM reading_sessions r
-		JOIN queue_items q ON q.book_id = r.book_id AND q.user_id = r.user_id AND q.status = 'finished'
-		WHERE r.user_id = ? AND r.book_id IS NOT NULL AND r.source IN ('koreader', 'app', 'xteink') GROUP BY r.book_id`, userID)
+		WHERE r.user_id = ? AND r.book_id IN (SELECT book_id FROM books_read WHERE user_id = ?) AND r.source IN ('koreader', 'app', 'xteink')
+		GROUP BY r.book_id`, userID, userID)
 	out := make(map[int64]int, len(rows))
 	for _, r := range rows {
 		out[r.Book] = int(r.Span/86400) + 1

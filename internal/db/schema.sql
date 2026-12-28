@@ -1260,3 +1260,18 @@ CREATE TABLE IF NOT EXISTS reader_days (
     seconds INTEGER NOT NULL,
     PRIMARY KEY (user_id, book, day)
 );
+-- Where a book's own story ends in its file, as a share of the text (1: at the end). A sample of the next book, "Also by" and
+-- the like come after it, so someone who got that far has finished the book.
+CREATE TABLE IF NOT EXISTS story_ends (
+    book_id  INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    modified TEXT NOT NULL DEFAULT '',     -- Calibre's last change to the file it was read from
+    part     REAL NOT NULL
+);
+-- Books someone says they haven't read, whatever a reader, a list or Hardcover says, until they read them after that.
+CREATE TABLE IF NOT EXISTS not_read (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    at      INTEGER NOT NULL,              -- Unix seconds
+    PRIMARY KEY (user_id, book_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reading_sessions_book ON reading_sessions(user_id, book_id, ended_at);

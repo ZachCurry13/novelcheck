@@ -54,24 +54,26 @@ func (s *Store) ReadingSecondsSince(userID, from int64) int64 {
 }
 
 // FinishedSince is how many books someone finished since the start of a day where they are (Unix seconds), the ones Reading
-// stats counts: on KOReader, in NovelCheck's reader, on a known day of an imported list, Hardcover, an Xteink or "I read this".
+// stats counts: books of the library, and the ones only KOReader or Hardcover knows.
 func (s *Store) FinishedSince(userID, from int64) int {
 	day := time.Unix(from+13*3600, 0).UTC().Format("2006-01-02") // that day's date, for a midnight anywhere from UTC-10 to UTC+13
 	var n int
 	_ = s.DB.Get(&n, `SELECT COUNT(*) FROM (
-		SELECT COALESCE('b' || book_id, lower(title)) FROM koreader_books WHERE user_id = ? AND ignored = 0 AND percent >= ? AND last_open >= ?
-		UNION SELECT 'b' || book_id FROM reading_sessions WHERE user_id = ? AND book_id IS NOT NULL AND to_pct >= ? AND ended_at >= ? AND `+notKOReader+`
-		UNION SELECT 'b' || book_id FROM imported_reads WHERE user_id = ? AND finished >= ?
-		UNION SELECT COALESCE('b' || book_id, lower(title)) FROM hardcover_books WHERE user_id = ? AND status = 3 AND finished_at >= ?)`,
-		userID, FinishedAt, from, userID, FinishedAt, from, userID, day, userID, day)
+		SELECT 'b' || book_id FROM books_read WHERE user_id = ? AND day >= ?
+		UNION SELECT lower(title) FROM koreader_books WHERE user_id = ? AND book_id IS NULL AND ignored = 0 AND percent >= ? AND last_open >= ?
+		UNION SELECT lower(title) FROM hardcover_books WHERE user_id = ? AND book_id IS NULL AND status = 3 AND finished_at >= ?)`,
+		userID, day, userID, FinishedAt, from, userID, day)
 	return n
 }
 
 // NowReading is the library book someone read last and has not finished, when that was within the last two weeks (0: none).
 func (s *Store) NowReading(userID int64) (bookID int64, p Progress) {
-	since := time.Now().Add(-14 * 24 * time.Hour).Unix()
+	since, read := time.Now().Add(-14*24*time.Hour).Unix(), s.BooksRead(userID)
+	open := func(id int64, x Progress) bool { // not finished then or since (read before that, it is being read again)
+		return x.Percent < FinishedAt && x.At >= since && x.At > p.At && read[id] < time.Unix(x.At, 0).Format("2006-01-02")
+	}
 	for id, x := range s.ReadingProgress(userID) {
-		if x.Percent < FinishedAt && x.At >= since && x.At > p.At {
+		if open(id, x) {
 			bookID, p = id, x
 		}
 	}
@@ -81,8 +83,10 @@ func (s *Store) NowReading(userID int64) (bookID int64, p Progress) {
 		At      int64   `db:"ended_at"`
 	}
 	if s.DB.Get(&r, `SELECT book_id, to_pct, ended_at FROM reading_sessions WHERE user_id = ? AND source = 'app' AND book_id IS NOT NULL AND to_pct < ?
-		ORDER BY ended_at DESC LIMIT 1`, userID, FinishedAt) == nil && r.At >= since && r.At > p.At {
-		return r.BookID, Progress{Percent: r.Percent, Device: "NovelCheck reader", At: r.At}
+		ORDER BY ended_at DESC LIMIT 1`, userID, FinishedAt) == nil {
+		if x := (Progress{Percent: r.Percent, Device: "NovelCheck reader", At: r.At}); open(r.BookID, x) {
+			return r.BookID, x
+		}
 	}
 	return bookID, p
 }

@@ -38,7 +38,7 @@ func (s *Store) SeriesList(u *User) ([]SeriesSummary, error) {
 	uid := viewerID(u)
 	out := []SeriesSummary{}
 	err := s.DB.Select(&out, `SELECT MIN(b.series) AS name, COUNT(*) AS books,
-		SUM(EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ? AND q.status = 'finished')) AS read,
+		SUM(`+haveRead+`) AS read,
 		SUM(EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ? AND q.status = 'reading')) AS reading,
 		MAX(b.series_index) AS top, GROUP_CONCAT(b.id) AS ids
 		FROM (SELECT b.* FROM books b WHERE 1=1`+where+` ORDER BY b.series_index, b.id) b
@@ -63,9 +63,10 @@ func (s *Store) SeriesBooks(name string, u *User) ([]SeriesBook, error) {
 	where = strings.Replace(where, " AND "+ownedCond, " AND ("+ownedCond+" OR EXISTS (SELECT 1 FROM catalog_books lk JOIN catalogs lc ON lc.id = lk.catalog_id WHERE lk.book_id = b.id AND lc.name = '"+LookedUpCatalog+"'))", 1)
 	out := []SeriesBook{}
 	err := s.DB.Select(&out, `SELECT `+bookCols+derivedCols+`, '' AS catalogs,
-		COALESCE((SELECT q.status FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?), '') AS my_status
+		COALESCE((SELECT IIF(q.status != 'reading' AND `+haveRead+`, 'finished', q.status) FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?),
+			IIF(`+haveRead+`, 'finished', '')) AS my_status
 		FROM books b WHERE LOWER(b.series) = LOWER(?)`+where+` ORDER BY b.series_index = 0, b.series_index, sort_title(b.title)`,
-		append([]any{viewerID(u), strings.TrimSpace(name)}, args...)...)
+		append([]any{viewerID(u), viewerID(u), viewerID(u), strings.TrimSpace(name)}, args...)...)
 	return out, err
 }
 

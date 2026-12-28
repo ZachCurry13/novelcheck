@@ -34,6 +34,7 @@ type KOReaderBook struct {
 // were queued → Reading, and finished → Finished. It says how many were
 // matched.
 func (s *Store) SaveKOReaderBooks(userID int64, books []KOReaderBook) (int, error) {
+	done := make([]bool, len(books))
 	for i := range books {
 		id := int64(0)
 		if o, ok := s.override(userID, koKey(books[i].MD5, books[i].Title, books[i].Authors)); ok { // the person's own choice
@@ -48,6 +49,7 @@ func (s *Store) SaveKOReaderBooks(userID int64, books []KOReaderBook) (int, erro
 		}
 		if id > 0 {
 			books[i].BookID = &id
+			done[i] = s.AtEnd(id, books[i].Percent)
 		}
 	}
 	tx, err := s.DB.Beginx()
@@ -59,7 +61,7 @@ func (s *Store) SaveKOReaderBooks(userID int64, books []KOReaderBook) (int, erro
 		return 0, err
 	}
 	matched := 0
-	for _, b := range books {
+	for i, b := range books {
 		if _, err := tx.Exec(`INSERT OR REPLACE INTO koreader_books (user_id, title, authors, md5, book_id, pages, percent, read_seconds, last_open, ignored, highlights, notes)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, userID, b.Title, b.Authors, b.MD5, b.BookID, b.Pages, b.Percent, b.ReadSeconds, b.LastOpen, b.Ignored, b.Highlights, b.Notes); err != nil {
 			return 0, err
@@ -69,7 +71,7 @@ func (s *Store) SaveKOReaderBooks(userID int64, books []KOReaderBook) (int, erro
 		}
 		matched++
 		status := "reading"
-		if b.Percent >= FinishedAt {
+		if done[i] {
 			status = "finished"
 		}
 		// Only books already on your Nightstand, opened after they were queued: a

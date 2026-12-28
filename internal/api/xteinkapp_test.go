@@ -210,6 +210,11 @@ func TestXteinkApp(t *testing.T) {
 	if a, b := x.st.RatingOf(u.ID, x.ids["The Quiet Harbor"]), x.st.RatingOf(u.ID, x.ids["The Lantern Keeper"]); a != 4 || b != 5 {
 		t.Errorf("stars: %v and %v", a, b)
 	}
+	var day string
+	_ = x.st.DB.Get(&day, `SELECT finished FROM imported_reads WHERE user_id = ? AND book_id = ?`, u.ID, x.ids["The Quiet Harbor"])
+	if want := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02"); day != want {
+		t.Errorf("finished on %q, not on the last day it was read, %s", day, want)
+	}
 	var secs int64
 	for _, n := range x.st.ReadingByDay(u.ID, time.Now().AddDate(0, 0, -3), time.UTC) {
 		secs += n

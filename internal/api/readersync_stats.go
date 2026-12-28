@@ -66,9 +66,8 @@ func (s *Server) handleSyncBookDays(w http.ResponseWriter, r *http.Request) {
 				log.Printf("reading time for user %d: %v", u.ID, err)
 			}
 		}
-		if it.Completed {
-			s.Store.FinishOnDevice(u.ID, map[int64]string{b.ID: ""})
-			s.Store.KeepFinishDay(u.ID, b.ID, last)
+		if it.Completed && s.Store.ReallyRead(u.ID, b.ID, 0) {
+			s.Store.FinishOnDevice(u.ID, b.ID, last)
 		}
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"until": time.Now().Unix(), "accepted": len(body.Items), "accepted_daily": days, "counter_ids": 1})

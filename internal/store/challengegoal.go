@@ -24,10 +24,9 @@ func (s *Store) FamilyGoal(c *Challenge) ([]GoalProgress, error) {
 				COALESCE((SELECT SUM(seconds) FROM reading_sessions r WHERE r.user_id = u.id AND r.source IN ('app', 'xteink') AND r.started_at >= ? AND r.started_at < ?), 0)
 			) / 3600.0 AS amount FROM users u WHERE u.role != ? ORDER BY amount DESC, u.username`, lo, hi, lo, hi, RoleFriend)
 	} else {
-		err = s.DB.Select(&out, `SELECT u.id AS user_id, u.username AS name, (SELECT COUNT(DISTINCT book_id) FROM (
-				SELECT book_id, date(updated_at) AS d FROM queue_items WHERE user_id = u.id AND status = 'finished'
-				UNION SELECT book_id, finished AS d FROM imported_reads WHERE user_id = u.id AND finished != '') WHERE d >= ? AND d <= ?
-			) AS amount FROM users u WHERE u.role != ? ORDER BY amount DESC, u.username`, c.Starts, c.Ends, RoleFriend)
+		err = s.DB.Select(&out, `SELECT u.id AS user_id, u.username AS name,
+			(SELECT COUNT(DISTINCT r.book_id) FROM books_read r WHERE r.user_id = u.id AND r.day >= ? AND r.day <= ?) AS amount
+			FROM users u WHERE u.role != ? ORDER BY amount DESC, u.username`, c.Starts, c.Ends, RoleFriend)
 	}
 	return out, err
 }

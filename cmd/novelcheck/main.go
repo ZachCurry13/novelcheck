@@ -157,6 +157,7 @@ func main() {
 	}
 	st.OnWishAcquired = srv.WishArrived
 	deep.OnWrongFile = srv.FixWrongFile
+	st.RepairXteinkFinishes()
 	if ids := st.RepairJunkAuthors(); len(ids) > 0 { // books made with an identifier from Amazon in the author: cleaned, then rated
 		worker.Enqueue(false, ids...)
 	}
@@ -169,6 +170,7 @@ func main() {
 		go srv.CalibreBehindLoop(ctx) // a 🔔 notice while Calibre's Content server lacks books the library has
 		go srv.RatingLoop(ctx)        // Hardcover readers' ratings for every book, for "Highest rated"
 		go srv.HealthWatchLoop(ctx)   // a notice when something on the Health page stays wrong
+		go srv.StoryEndLoop(ctx)      // where the story ends in the books people read, before a sample of the next one
 		go srv.HotLoop(ctx)           // the pages people use are kept worked out in memory
 		go srv.GoalReminderLoop(ctx)  // the evening nudge for a daily reading goal not yet met
 		go srv.SeriesNewsLoop(ctx)    // the next book of a series someone is reading, when the library lacks it

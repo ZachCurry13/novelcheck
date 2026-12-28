@@ -117,9 +117,9 @@ var errNoUserBook = errors.New("Hardcover didn't add the book to your shelves")
 
 // Push brings the person's Hardcover entry in line: on their shelves with
 // the status (2 reading, 3 read) and, when pages is known, their progress.
-// Finishing marks the read finished today. It never lowers progress or a
-// status already further along.
-func (c *Client) Push(ctx context.Context, ed Edition, status, pages int, today time.Time) error {
+// Finishing marks the read finished on day (YYYY-MM-DD; "" = today), also when it was sent before with another day.
+// It never lowers progress or a status already further along.
+func (c *Client) Push(ctx context.Context, ed Edition, status, pages int, day string) error {
 	ub, err := c.FindUserBook(ctx, ed.BookID)
 	if err != nil {
 		return err
@@ -146,12 +146,16 @@ func (c *Client) Push(ctx context.Context, ed Edition, status, pages int, today 
 	if pages <= 0 || pages <= ub.Progress && status != Read {
 		return nil
 	}
-	date := today.Format("2006-01-02")
+	if day == "" {
+		day = time.Now().Format("2006-01-02")
+	}
 	switch {
+	case ub.ReadID == 0 && status == Read:
+		return c.mutate(ctx, fmt.Sprintf(`mutation { insert_user_book_read(user_book_id: %d, user_book_read: {progress_pages: %d, edition_id: %d, finished_at: "%s"}) { id error } }`, ub.ID, pages, ed.ID, day))
 	case ub.ReadID == 0:
-		return c.mutate(ctx, fmt.Sprintf(`mutation { insert_user_book_read(user_book_id: %d, user_book_read: {progress_pages: %d, edition_id: %d, started_at: "%s"}) { id error } }`, ub.ID, pages, ed.ID, date))
+		return c.mutate(ctx, fmt.Sprintf(`mutation { insert_user_book_read(user_book_id: %d, user_book_read: {progress_pages: %d, edition_id: %d, started_at: "%s"}) { id error } }`, ub.ID, pages, ed.ID, day))
 	case status == Read:
-		q := fmt.Sprintf(`mutation { update_user_book_read(id: %d, object: {progress_pages: %d, finished_at: "%s"}) { id error } }`, ub.ReadID, pages, date)
+		q := fmt.Sprintf(`mutation { update_user_book_read(id: %d, object: {progress_pages: %d, finished_at: "%s"}) { id error } }`, ub.ReadID, pages, day)
 		if err := c.mutate(ctx, q); err != nil { // an older server may not take finished_at
 			return c.mutate(ctx, fmt.Sprintf(`mutation { update_user_book_read(id: %d, object: {progress_pages: %d}) { id error } }`, ub.ReadID, pages))
 		}
@@ -159,4 +163,17 @@ func (c *Client) Push(ctx context.Context, ed Edition, status, pages int, today 
 	default:
 		return c.mutate(ctx, fmt.Sprintf(`mutation { update_user_book_read(id: %d, object: {progress_pages: %d}) { id error } }`, ub.ReadID, pages))
 	}
+}
+
+// Unread takes back that a book was read, for one NovelCheck itself had sent as read: it is one to read again, and the read
+// loses its finish day.
+func (c *Client) Unread(ctx context.Context, ed Edition) error {
+	ub, err := c.FindUserBook(ctx, ed.BookID)
+	if err != nil || ub.ID == 0 || ub.Status != Read {
+		return err
+	}
+	if err := c.mutate(ctx, fmt.Sprintf(`mutation { update_user_book(id: %d, object: {status_id: %d}) { id error } }`, ub.ID, WantToRead)); err != nil || ub.ReadID == 0 {
+		return err
+	}
+	return c.mutate(ctx, fmt.Sprintf(`mutation { update_user_book_read(id: %d, object: {progress_pages: 0, finished_at: null}) { id error } }`, ub.ReadID))
 }

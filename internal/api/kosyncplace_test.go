@@ -19,6 +19,11 @@ import (
 // tenChapters writes an EPUB with ten files of ten paragraphs each, one percent of the book apiece. note changes the file, not
 // the text, the way Calibre does when it writes new details into a book.
 func tenChapters(t *testing.T, file, note, tag string) string {
+	return chaptersWith(t, file, note, tag, func(int) string { return "" })
+}
+
+// chaptersWith is tenChapters with something in front of a chapter's first paragraph.
+func chaptersWith(t *testing.T, file, note, tag string, head func(chapter int) string) string {
 	t.Helper()
 	f, err := os.Create(file)
 	if err != nil {
@@ -37,7 +42,7 @@ func tenChapters(t *testing.T, file, note, tag string) string {
 	put("META-INF/container.xml", `<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>`)
 	put("content.opf", `<package><metadata><!--`+note+`--></metadata><manifest>`+items+`</manifest><spine>`+spine+`</spine></package>`)
 	for i := range 10 {
-		put(fmt.Sprintf("c%d.xhtml", i), `<html><body>`+strings.Repeat("<"+tag+">"+strings.Repeat("harbor ", 20)+"</"+tag+">", 10)+`</body></html>`)
+		put(fmt.Sprintf("c%d.xhtml", i), `<html><body>`+head(i)+strings.Repeat("<"+tag+">"+strings.Repeat("harbor ", 20)+"</"+tag+">", 10)+`</body></html>`)
 	}
 	_ = zw.Close()
 	_ = f.Close()

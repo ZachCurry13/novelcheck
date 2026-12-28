@@ -135,7 +135,7 @@ export async function openBook(id, state, onChange) {
       ${friend ? "" : `<div id="hl-section"></div>`}
       ${state.user.role === "restricted" ? "" : starsHTML(data.my_rating || 0)}
       ${friend || state.user.role === "restricted" || b.spice_level == null ? "" : `<div id="disagree-box" class="space-y-2">${disagreeHTML()}</div>`}
-      ${finishedHTML(data.finished_on || "")}
+      ${finishedHTML(data)}
       ${manager ? verdictFormHTML(b) : ""}
       ${friend || state.user.role === "restricted" ? "" : myFieldsHTML()}
       ${parents ? ageAndNotesHTML(b, data.notes || [], manager, state.user) : ""}

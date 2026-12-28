@@ -5,7 +5,7 @@ local lantern = { id = 'r3', title = 'The Lantern Keeper', author = 'Theo Marsh'
 table.insert(books.library, lantern)
 local harbor = books.library[1]
 harbor.finished, harbor.percent, books.current = true, 100, harbor
-books.stats[1].finished, books.stats[1].percent = true, 100
+books.stats[1].finished, books.stats[1].percent, books.stats[1].last_date = true, 100, day(1)
 
 -- a finished book asks for its stars by itself: one the family owns, but that did not come from this app
 open()

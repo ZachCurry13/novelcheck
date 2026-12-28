@@ -124,10 +124,15 @@ func (s *Store) ReorderQueue(userID int64, ids []int64) error {
 	return tx.Commit()
 }
 
-// SetQueueStatus moves an item between queued / reading / finished.
+// SetQueueStatus moves an item between queued / reading / finished (which takes back an earlier "I haven't read it").
 func (s *Store) SetQueueStatus(userID, itemID int64, status, note string) error {
 	if status != "queued" && status != "reading" && status != "finished" {
 		return fmt.Errorf("invalid status %q", status)
+	}
+	if status == "finished" {
+		if _, err := s.DB.Exec(`DELETE FROM not_read WHERE user_id = ? AND book_id = (SELECT book_id FROM queue_items WHERE id = ?)`, userID, itemID); err != nil {
+			return err
+		}
 	}
 	_, err := s.DB.Exec(`UPDATE queue_items SET status = ?, delivery_note = ?,
 		updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND id = ?`, status, note, userID, itemID)

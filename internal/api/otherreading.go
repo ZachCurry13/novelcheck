@@ -70,10 +70,6 @@ func (s *Server) allReading(userID int64) ([]readBook, [][]int64) {
 			last[i] = max(last[i], h.Hour)
 		}
 	}
-	if len(sittings) == 0 {
-		return books, rows
-	}
-
 	s.countPages(userID, sittings)
 	parts := map[int][]store.ReadingSession{}
 	for _, r := range sittings {
@@ -96,24 +92,68 @@ func (s *Server) allReading(userID int64) ([]readBook, [][]int64) {
 		parts[i] = append(parts[i], r)
 		rows = append(rows, hourRows(r, int64(i))...)
 	}
-	places := s.Store.ReadingProgress(userID)
-	for i, list := range parts {
-		s.addSittings(userID, &books[i], list, places, last[i])
+	if len(parts) > 0 {
+		places := s.Store.ReadingProgress(userID)
+		for i, list := range parts {
+			addSittings(&books[i], list, places, last[i])
+		}
 	}
 	slices.SortStableFunc(rows, func(a, b []int64) int { return int(a[0] - b[0]) })
+	first := map[int]int64{}
+	for _, r := range rows {
+		if _, ok := first[int(r[1])]; !ok {
+			first[int(r[1])] = r[0]
+		}
+	}
+	read := s.Store.BooksRead(userID)
+	for i := range books {
+		if b := &books[i]; b.BookID != nil {
+			day, ok := read[*b.BookID]
+			b.agree(day, ok, first[i], last[i])
+		}
+	}
 	return books, rows
+}
+
+// agree takes over what every other page says of a book (store.BooksRead): that it is read, though its place stops before the
+// end (a sample of the next book follows, or the person said so), on which day, or that it isn't. first and last are its first
+// hour and KOReader's last one; a day from before the first is from an earlier reading.
+func (b *readBook) agree(day string, read bool, first, last int64) {
+	const slack = 36 * 3600 // a day's noon against a clock time, anywhere on earth
+	if !read {
+		b.Percent, b.done = min(b.Percent, store.FinishedAt-0.01), nil
+		return
+	}
+	end := finish{on: day}
+	if day == "" || end.unix() <= first-slack {
+		return
+	}
+	if b.Percent >= store.FinishedAt {
+		at := max(last, 0)
+		if b.done != nil {
+			at = b.done.unix()
+		} else if at == 0 {
+			at = b.LastOpen
+		}
+		if d := end.unix() - at; max(d, -d) <= slack {
+			return // the same, and by the clock
+		}
+	}
+	b.Percent, b.done = 1, &end
 }
 
 // addSittings puts what was read of a book outside KOReader (oldest first) into its totals, its place and its end. lastHour
 // is KOReader's last hour with it (0: none).
-func (s *Server) addSittings(userID int64, b *readBook, list []store.ReadingSession, places map[int64]store.Progress, lastHour int64) {
+func addSittings(b *readBook, list []store.ReadingSession, places map[int64]store.Progress, lastHour int64) {
 	if b.Percent >= store.FinishedAt { // on KOReader; what was read since is another reading
 		if b.done = &(finish{at: lastHour}); lastHour == 0 {
 			b.done.at = b.LastOpen
 		}
 	}
-	if end := s.finishOf(userID, b.BookID, list); end != nil && (b.done == nil || end.unix() > b.done.unix()) {
-		b.done = end
+	for _, r := range list {
+		if r.ToPct >= store.FinishedAt && (b.done == nil || r.EndedAt > b.done.unix()) {
+			b.done = &finish{at: r.EndedAt}
+		}
 	}
 	place := store.Progress{Percent: b.Percent, At: lastHour}
 	if b.BookID != nil {
@@ -134,26 +174,6 @@ func (s *Server) addSittings(userID int64, b *readBook, list []store.ReadingSess
 	if b.Percent = place.Percent; b.done != nil { // reading it again doesn't undo the finish
 		b.Percent = 1
 	}
-}
-
-// finishOf is when a book was finished in these sittings (oldest first): the last one that reached the end, or the day the
-// person or their reader gave, when that is not from before them. nil: not finished.
-func (s *Server) finishOf(userID int64, bookID *int64, list []store.ReadingSession) *finish {
-	var f *finish
-	for _, r := range list {
-		if r.ToPct >= store.FinishedAt {
-			f = &finish{at: r.EndedAt}
-		}
-	}
-	if bookID == nil {
-		return f
-	}
-	const slack = 36 * 3600 // a day's noon against a clock time, anywhere on earth
-	day := finish{on: s.Store.FinishedOn(userID, *bookID)}
-	if day.on != "" && day.unix() > list[0].StartedAt-slack && (f == nil || day.unix() > f.unix()+slack) {
-		return &day
-	}
-	return f
 }
 
 // countPages adds the pages to what was read on an Xteink, which counts only the time (see readlog.Pages).

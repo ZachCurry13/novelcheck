@@ -15,6 +15,8 @@ import (
 // own stays (the other's goes with the other book). A test keeps this list
 // complete: a table left out loses its rows for the book that goes.
 var bookMoves = []string{
+	// first, as it asks whether the kept book was read: what someone said of the other doesn't undo that
+	`UPDATE OR IGNORE not_read SET book_id = ?1 WHERE book_id = ?2 AND user_id NOT IN (SELECT user_id FROM books_read WHERE book_id = ?1)`,
 	`UPDATE OR IGNORE catalog_books SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE queue_items SET book_id = ? WHERE book_id = ?`,
 	`UPDATE book_notes SET book_id = ? WHERE book_id = ?`,

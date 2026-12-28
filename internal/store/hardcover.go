@@ -216,7 +216,9 @@ type HardcoverToPush struct {
 	Author   string
 	Status   int // 1 want to read, 2 reading, 3 read, 4 paused
 	Percent  float64
-	FromHere bool // the newest progress isn't from Hardcover itself
+	FromHere bool   // the newest progress isn't from Hardcover itself
+	Day      string // read: the day it was finished ("" = unknown)
+	NotRead  bool   // it was sent as read, and the person says they haven't read it
 }
 
 // HardcoverPending lists up to limit books to send, newest first.
@@ -230,12 +232,17 @@ func (s *Store) HardcoverPending(userID int64, limit int) []HardcoverToPush {
 		Note   string `db:"delivery_note"`
 		Sent   int    `db:"sent_status"`
 		Pages  int    `db:"sent_pages"`
+		Day    string `db:"sent_day"`
+		There  string `db:"there"` // the finish day at Hardcover, as of the last sync
+		Not    bool   `db:"not_read"`
 	}
-	_ = s.DB.Select(&rows, `SELECT q.book_id, b.isbn, b.title, b.author, q.status, q.delivery_note, COALESCE(p.status, 0) AS sent_status, COALESCE(p.pages, 0) AS sent_pages
+	_ = s.DB.Select(&rows, `SELECT q.book_id, b.isbn, b.title, b.author, q.status, q.delivery_note, COALESCE(p.status, 0) AS sent_status, COALESCE(p.pages, 0) AS sent_pages,
+			COALESCE(p.day, '') AS sent_day, COALESCE((SELECT MAX(h.finished_at) FROM hardcover_books h WHERE h.user_id = q.user_id AND h.book_id = q.book_id AND h.status = 3), '') AS there,
+			EXISTS (SELECT 1 FROM not_read n WHERE n.user_id = q.user_id AND n.book_id = q.book_id) AS not_read
 		FROM queue_items q JOIN books b ON b.id = q.book_id LEFT JOIN hardcover_pushed p ON p.user_id = q.user_id AND p.book_id = q.book_id
 		WHERE q.user_id = ? AND ((q.status IN ('reading', 'finished') AND q.updated_at >= datetime('now', '-14 days')) OR q.status = 'queued')
 		AND (b.isbn != '' OR (b.title != '' AND b.author != '')) ORDER BY CASE q.status WHEN 'queued' THEN 1 ELSE 0 END, q.updated_at DESC LIMIT ?`, userID, limit*3)
-	progress := s.ReadingProgress(userID)
+	progress, read := s.ReadingProgress(userID), s.BooksRead(userID)
 	var out []HardcoverToPush
 	for _, r := range rows {
 		status, pct := 2, 0.0
@@ -254,10 +261,18 @@ func (s *Store) HardcoverPending(userID int64, limit int) []HardcoverToPush {
 		if ok && pr.Device == "Hardcover" && status == 2 {
 			continue // Hardcover is already where the reader is
 		}
-		if r.Sent == status && (status != 2 || int(pct*100) == r.Pages) {
+		day := ""
+		if status == 3 {
+			day = read[r.BookID]
+			late := day != "" && day < r.There && day != r.Day // NovelCheck sent the day of its sync, and it was finished before that
+			if r.Sent == 3 && !late || r.Sent != 3 && r.There != "" {
+				continue
+			}
+		} else if r.Sent == status && (status != 2 || int(pct*100) == r.Pages) {
 			continue
 		}
-		out = append(out, HardcoverToPush{BookID: r.BookID, ISBN: r.ISBN, Title: r.Title, Author: r.Author, Status: status, Percent: pct, FromHere: true})
+		out = append(out, HardcoverToPush{BookID: r.BookID, ISBN: r.ISBN, Title: r.Title, Author: r.Author, Status: status, Percent: pct, FromHere: true,
+			Day: day, NotRead: r.Sent == 3 && r.Not})
 		if len(out) >= limit {
 			break
 		}
@@ -266,9 +281,10 @@ func (s *Store) HardcoverPending(userID int64, limit int) []HardcoverToPush {
 }
 
 // MarkHardcoverPushed remembers what was sent for a book (pages holds the percent sent).
-func (s *Store) MarkHardcoverPushed(userID, bookID int64, status int, percent float64) {
-	_, _ = s.DB.Exec(`INSERT INTO hardcover_pushed (user_id, book_id, status, pages) VALUES (?, ?, ?, ?)
-		ON CONFLICT (user_id, book_id) DO UPDATE SET status = excluded.status, pages = excluded.pages`, userID, bookID, status, int(percent*100))
+func (s *Store) MarkHardcoverPushed(userID int64, p HardcoverToPush) {
+	_, _ = s.DB.Exec(`INSERT INTO hardcover_pushed (user_id, book_id, status, pages, day) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (user_id, book_id) DO UPDATE SET status = excluded.status, pages = excluded.pages, day = excluded.day`,
+		userID, p.BookID, p.Status, int(p.Percent*100), p.Day)
 }
 
 func hardcoverGoalsKey(userID int64) string { return "hardcover_goals_" + itoa64(userID) }
@@ -291,11 +307,14 @@ type HardcoverRead struct {
 	Rating   float64 `db:"rating" json:"rating,omitempty"`
 }
 
-// HardcoverFinished lists the books Hardcover says the person finished, on a known day.
+// HardcoverFinished lists the books Hardcover says the person finished, on a known day: for a book of the library the day
+// every page shows (books_read), as Hardcover often hears of it later.
 func (s *Store) HardcoverFinished(userID int64) []HardcoverRead {
 	out := []HardcoverRead{}
-	_ = s.DB.Select(&out, `SELECT h.title, h.authors, h.book_id, h.finished_at,
-		CASE WHEN h.pages > 0 THEN h.pages ELSE COALESCE((SELECT b.hc_pages FROM books b WHERE b.id = h.book_id), 0) END AS pages, h.rating
-		FROM hardcover_books h WHERE h.user_id = ? AND h.status = 3 AND h.finished_at != '' ORDER BY h.finished_at DESC`, userID)
+	_ = s.DB.Select(&out, `SELECT * FROM (SELECT h.title, h.authors, h.book_id,
+			IIF(h.book_id IS NULL, h.finished_at, COALESCE((SELECT MAX(r.day) FROM books_read r WHERE r.user_id = h.user_id AND r.book_id = h.book_id), '')) AS finished_at,
+			CASE WHEN h.pages > 0 THEN h.pages ELSE COALESCE((SELECT b.hc_pages FROM books b WHERE b.id = h.book_id), 0) END AS pages, h.rating
+			FROM hardcover_books h WHERE h.user_id = ? AND h.status = 3)
+		WHERE finished_at != '' ORDER BY finished_at DESC`, userID)
 	return out
 }
