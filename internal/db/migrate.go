@@ -143,6 +143,10 @@ func migrate(d *sqlx.DB) error {
 			return err
 		}
 	}
+	// the books of a series, and all series by name (not in schema.sql, which runs before an old database has the column)
+	if _, err := d.Exec(`CREATE INDEX IF NOT EXISTS idx_books_series ON books(LOWER(series), author, series)`); err != nil {
+		return err
+	}
 	if err := wishlistFormats(d); err != nil {
 		return err
 	}

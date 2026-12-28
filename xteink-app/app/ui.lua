@@ -98,15 +98,17 @@ function U.cover(img, x, y, w, h, title)
     U.g:image(img, x + (w - dw) // 2, y + (h - dh) // 2, { w = dw, h = dh, invert = dark or nil })
     return
   end
+  local rim = w < 120 and 5 or 9
   U.g:rect(x, y, w, h, { line_width = 2 })
-  U.g:rect(x + 9, y + 9, w - 18, h - 18, { line_width = 1 })
-  local lines = U.wrap(title, 'small', w - 30, 4, true)
+  U.g:rect(x + rim, y + rim, w - 2 * rim, h - 2 * rim, { line_width = 1 })
+  local lines = U.wrap(title, 'small', w - 2 * rim - 6, 4, true)
   for i = 1, #lines do U.center(x, y + (h - #lines * 23) // 2 + (i - 1) * 23, w, lines[i], 'small', true) end
 end
 
--- header: the name of the screen, the time and, where there is room, the battery; back shows an arrow that goes back
+-- header: the name of the screen, the time and, where there is room, the battery; back shows an arrow that goes back. When this app
+-- is the home screen, three lines in the corner of the first screens open the reader's own menu.
 function U.header(title, back)
-  local x = U.M
+  local x, edge = U.M, U.W - U.M
   if back then
     for i = 0, 2 do
       U.g:line(x + 10 + i, 23, x + 2 + i, 33)
@@ -114,22 +116,33 @@ function U.header(title, back)
     end
     U.hit(0, 0, 330, 66, A.back)
     x = x + 26
+  elseif A.try(function() return A.ctx.system:is_home() end) == true then
+    edge = 412
+    U.box(424, 11, 40, 36, 2)
+    for i = 0, 8 do U.g:line(433, 20 + i % 3 * 8 + i // 3, 455, 20 + i % 3 * 8 + i // 3) end
+    U.hit(412, 0, 68, 62, function() if not require('reader').leave('menu') then A.say('The reader did not open it.') end end)
   end
   local b = A.try(function() return A.ctx.device:battery().percent end)
   local time = A.clock(A.now().here)
   local right = time .. (b and '   ' .. b .. '%' or '')
-  local function room() return U.W - U.M - x - U.width(right, 'small') - 16 end
+  local function room() return edge - x - U.width(right, 'small') - 16 end
   if U.width(title, 'large', true) > room() then right = time end
-  U.right(U.W - U.M, 24, right, 'small')
+  U.right(edge, 24, right, 'small')
   U.text(x, 17, U.fit(title, 'large', room(), true), 'large', true)
   U.line(U.TOP)
 end
 
--- the four tabs at the bottom; the one we are in has a thick frame. The widths fit the letters of a real reader.
-local TABS = { { 'Nightstand', 10, 166 }, { 'New', 180, 82 }, { 'Search', 266, 107 }, { 'More', 377, 93 } }
+-- the tabs at the bottom, as wide as their words need; the one we are in has a thick frame
+local TABS = { 'Reading', 'Nightstand', 'New', 'Search', 'More' }
 function U.tabs(active)
+  local x, pad = 8, 464 - 4 * (#TABS - 1)
+  for _, t in ipairs(TABS) do pad = pad - U.width(t, 'small') end
   for _, t in ipairs(TABS) do
-    U.button(t[2], 738, t[3], 50, t[1], function() A.tab(t[1]) end, t[1] == active)
+    local w = math.floor(U.width(t, 'small') + pad / #TABS)
+    U.box(x, 738, w, 50, t == active and 4 or 2)
+    U.center(x, 753, w, t, 'small')
+    U.hit(x, 738, w, 62, function() A.tab(t) end)
+    x = x + w + 4
   end
 end
 
@@ -141,7 +154,7 @@ function U.strip(state, n, of)
     for i = 1, #lines do U.text(U.M, 697 + (i - 1) * 18 + (#lines == 1 and 12 or 0), lines[i], 'small', true) end
     return
   end
-  if state then U.text(U.M, 709, U.fit(state, 'small', 290), 'small') end
+  if state then U.text(U.M, 709, U.fit(state, 'small', (of or 1) < 2 and 440 or 290), 'small') end
   if (of or 1) < 2 then return end
   U.center(330, 709, 130, n .. ' of ' .. of, 'small')
   if n > 1 then U.text(336, 709, '<', 'small', true) end

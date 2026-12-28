@@ -155,21 +155,21 @@ end
 -- of another name says so, and its page then has "Wrong book?" (own: what it said about the reader's file).
 function F.mine()
   local function pick(d)
-    local out, add, known = {}, R.index()
-    for _, k in ipairs(d.books or {}) do add({ title = (k.own or '') ~= '' and k.own or k.title, author = k.own and k.own_author or k.author, k = k }) end
+    local out, known = {}, R.known(d.books)
     R.load(60)
     for _, b in ipairs(R.all) do
-      local k = (known(b.title, b.author) or {}).k or {}
+      local k = known(b) or {}
       if b.here then
         local id = k.id ~= 0 and k.id or nil
-        out[#out + 1] = { id = id, title = b.title, author = b.author, level = k.level, stars = k.stars, percent = b.percent, finished = b.finished,
+        out[#out + 1] = { id = id, title = b.title, author = b.author, level = k.level, stars = k.stars, series = k.series, percent = b.percent, finished = b.finished,
           taken = id and not R.same(k.title, b.title) and k.title or nil,
-          own = k.own and not (id and D.there(id)) and { filename = k.filename, md5 = k.md5, title = k.own, author = k.own_author or '' } or nil }
+          own = k.own and { filename = k.filename, md5 = k.md5, title = k.own, author = k.own_author or '' } or nil }
       end
     end
     for id, g in pairs(D.got) do
-      if not R.find(g.title, g.author) then
-        out[#out + 1] = { id = math.tointeger(tonumber(id)), title = g.title, author = g.author, level = ((known(g.title, g.author) or {}).k or {}).level, percent = 0 }
+      if not R.got(g) then
+        local k = known(g) or {}
+        out[#out + 1] = { id = math.tointeger(tonumber(id)), title = g.title, author = g.author, level = k.level, series = k.series, percent = 0 }
       end
     end
     return out

@@ -7,7 +7,7 @@ local N = require('net')
 local D = require('down')
 local M = require('menu')
 local L = {}
-local ROW = 96
+L.ROW = 83
 L.SPICE = { [0] = 'No Romance', 'Sweet Romance', 'Romantic', 'Steamy Closed-Door', 'Explicit / Open Door', 'Very Explicit / Erotica-Level' }
 local SORTS = { { 'recent', "NovelCheck's order" }, { 'title', 'Title, A to Z' }, { 'author', 'Author, by last name' },
   { 'low', 'Spice level, low to high' }, { 'high', 'Spice level, high to low' }, { 'stars', 'Hardcover rating' } }
@@ -18,9 +18,15 @@ function L.slim(books)
   local out = {}
   for i, b in ipairs(books or {}) do
     out[i] = { id = b.id, title = b.title, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars,
-      place = b.place, mine = b.mine, there = b.there }
+      place = b.place, mine = b.mine, there = b.there, own = b.own, series = b.series, queue = b.queue or b.status, after = b.after and L.slim({ b.after })[1], n = b.n, of = b.of }
   end
   return out
+end
+
+-- series is "The Lost Logs #1" in width w: a long name is cut, but never the number
+function L.series(b, w)
+  local name, n = b.series:match('^(.-)( #[%d.]+)$')
+  return U.fit(name or b.series, 'small', w - U.width(n or '', 'small')) .. (n or '')
 end
 
 -- view is the list as the choices ask for it, and how many books it has without them
@@ -103,15 +109,17 @@ function L.row(b, y, o)
   elseif not D.opens(b.format) then side = b.format:upper()
   else get = { 'Get', 84, function() D.get(b) end } end
   local w = U.W - 2 * U.M - (get and get[2] + 14 or U.width(side or '', 'small') + 14)
-  U.text(U.M, y + 20, U.fit(b.title, 'medium', w, true), 'medium', true)
-  U.text(U.M, y + 53, U.fit(under(b), 'small', w), 'small')
-  if side then U.right(U.W - U.M, y + 38, side, 'small') end
-  U.line(y + 90)
-  U.hit(0, y, U.W, ROW, function() o.tap(b) end)
-  if get then U.button(U.W - U.M - get[2], y + 22, get[2], 50, get[1], get[3], true, get[4]) end
+  local three = (b.series or '') ~= '' and not b.place and not b.taken
+  U.text(U.M, y + (three and 5 or 14), U.fit(b.title, 'medium', w, true), 'medium', true)
+  U.text(U.M, y + (three and 32 or 44), U.fit(under(b), 'small', w), 'small')
+  if three then U.text(U.M, y + 54, L.series(b, w), 'small') end
+  if side then U.right(U.W - U.M, y + 30, side, 'small') end
+  U.line(y + 79)
+  U.hit(0, y, U.W, L.ROW, function() o.tap(b) end)
+  if get then U.button(U.W - U.M - get[2], y + 16, get[2], 48, get[1], get[3], true, get[4]) end
 end
 
--- screen takes {title, heading, tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), remove(b), empty, plain, start,
+-- screen takes {title, heading (true: how many books), tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), remove(b), empty, plain, start,
 -- foot = {label, fn}}: top draws above the list and gives where it ends, remove takes a book off the list, plain keeps NovelCheck's
 -- order and every book, start is the book to open the list at, foot is a button after the last book
 function L.screen(o)
@@ -146,10 +154,14 @@ function L.screen(o)
     U.header(o.title, #A.stack > 1)
     local y = o.top and o.top() or U.TOP + 12
     if o.heading then
-      local n = #o.shown == o.total and '' or #o.shown .. '/' .. o.total
-      local right = o.remove and 314 or 388
-      U.text(U.M, y, U.fit(o.heading, 'medium', right - U.M - (n ~= '' and U.width(n, 'small') + 12 or 0), true), 'medium', true)
-      U.right(right, y + 3, n, 'small')
+      local some, right = #o.shown ~= o.total, o.remove and 314 or 388
+      if o.heading == true then
+        if o.total > 0 then U.text(U.M, y + 3, (some and #o.shown .. ' of ' or '') .. A.count(o.total, 'book'), 'small') end
+      else
+        local n = some and #o.shown .. '/' .. o.total or ''
+        U.text(U.M, y, U.fit(o.heading, 'medium', right - U.M - (some and U.width(n, 'small') + 12 or 0), true), 'medium', true)
+        U.right(right, y + 3, n, 'small')
+      end
       o.editing = o.editing and #o.shown > 0
       if o.remove and #o.shown > 0 then
         U.button(326, y - 6, 68, 36, o.editing and 'Done' or 'Edit', function()
@@ -158,9 +170,10 @@ function L.screen(o)
         end, false, 'small')
       end
       if #o.all > 0 and not o.plain then U.button(402, y - 6, 58, 36, 'Sort', function() options(o) end, false, 'small') end
-      y = y + 30
+      y = y + 38
+      U.line(y - 2)
     end
-    local per, foot = (U.BOTTOM + 4 - y) // ROW, not o.busy and o.foot
+    local per, foot = (U.BOTTOM + 4 - y) // L.ROW, not o.busy and o.foot
     o.pages = math.max(1, (#o.shown + (foot and 1 or 0) + per - 1) // per)
     if o.start then o.at, o.start = (o.start - 1) // per + 1, nil end
     o.at = math.min(o.at, o.pages)
@@ -169,9 +182,9 @@ function L.screen(o)
       y = y + 16 + U.para(U.M, y + 16, U.W - 2 * U.M, why, 'medium')
     end
     for i = 1, per do
-      local n, top = (o.at - 1) * per + i, y + (i - 1) * ROW
+      local n, top = (o.at - 1) * per + i, y + (i - 1) * L.ROW
       if o.shown[n] then L.row(o.shown[n], top, o)
-      elseif foot and n == #o.shown + 1 then U.button(U.M, top + 20, U.W - 2 * U.M, 56, foot[1], foot[2]) end
+      elseif foot and n == #o.shown + 1 then U.button(U.M, top + 14, U.W - 2 * U.M, 56, foot[1], foot[2]) end
     end
     U.strip(o.err and #o.all > 0 and 'Offline: this is from ' .. A.clock(o.saved or 0) or o.busy and #o.all > 0 and 'Asking NovelCheck…', o.at, o.pages)
     U.tabs(o.tab)

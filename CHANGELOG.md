@@ -18,7 +18,15 @@ becomes the release notes for that version and is shown in the app under
 - **Your place is found in more kinds of books.** Some EPUBs have their text in unusual forms, without real paragraphs for example, and another reader then got no place at all. This was checked with KOReader's own book engine, on made-up books in 22 styles. It was not tried on an Xteink.
 - **A reader that only opened a book no longer hides where you are.** Opening a book for the first time counted as the newest place, at 0 percent.
 - **The Xteink app says how far you are on another reader**, when that is further: on its first screen, on the book's page, and once when you open the book from the app. It can't turn to that page itself, so it says how to get there.
+- **The Xteink app knows a book by its file, or by the title the reader has for it.** It used to go by NovelCheck's title only, and the title inside a file is often another one ("The Quiet Harbor - Mara Ellison", "Harbor Lights 1"). A download like that was counted twice, once at 0 percent and once with its real place, and could not be deleted from NovelCheck's web page. A book that came another way counted as not on the reader, so the lists offered to get it again.
 - **The server report says why a place didn't come.** It has the last places each reader sent or asked for, with the answer. {admin}
+
+### 📱 A new first screen for the Xteink app
+- **Reading is the first tab.** It has the books you are reading, on this reader or on another one, three to a page: the cover, the number in the series, how far you are, and when you read it last. Tap a book to open it, or the name of its series for the whole list.
+- **The next book of the series stands under them**, with its place in the reading order ("8 of 24"), ready to get or to open.
+- **Every list says each book's number in its series**, in the Kindle app too. The Nightstand has a tab of its own, says how many books it holds, and shows more of them on a page.
+- **The reader's own menu** is behind three small lines in the top corner when NovelCheck is the home screen. The wide button is gone.
+- **Not seen on a real reader yet**, only on a stand-in that draws the app's screens.
 
 ### 📚 Series with novellas
 - **One list, in the order to read it.** Novellas and sequel series that belong to a series ("Tidewater: The Lost Logs", "Tidewater Reborn") now stand between and after its main books, by the days the books came out. Each book says its place, such as "#4" or "The Lost Logs #2". The days come from Calibre, and from Hardcover where NovelCheck looks a series up. Without them a side series comes last. Graphic novels and other editions of the same story stay on their own.
@@ -34,6 +42,7 @@ becomes the release notes for that version and is shown in the app under
 - **Some wait for an admin there instead, with the reason:** a book that may be one the library has under another name, one that was removed from Calibre, one that is protected, and those of people who may not add books. PDFs stay in the backup only. This was tested against a stand-in for Calibre. {admin}
 
 ### 🔧 Smaller
+- **The Xteink app asks again when a slow connection cuts off a list**, with more time. Until now it gave up and reported that as a problem.
 - **The bookshelf on the Nightstand has its wall, its wooden board and its lights again.** NovelCheck's own security rules had been keeping the browser from drawing them, and with **Spines** the books had lost their colors and sizes.
 - **Audiobookshelf's "can't edit books" message** now comes when the account really lacks that permission. Before, it said that the sign-in was wrong; and a server that didn't answer could be taken for missing permission. {admin}
 - **Tidying titles no longer claims that Calibre's Content server and NovelCheck look at two different libraries** when a title was changed in Calibre a moment ago. NovelCheck now looks into the library folder first, and says it only when the folder really has another title. {admin}

@@ -11,7 +11,7 @@ local OPENS = { epub = true, txt = true, xtc = true, xtch = true, xtcz = true }
 D.FOLDERS = { 'Pushed Books', 'Downloads', 'Documents', 'Public' }
 
 function D.load()
-  D.got = C.read('books.json') or {} -- by book id: name, folder, title, author, format, size, md5, at
+  D.got = C.read('books.json') or {} -- by book id: name, folder, title, author, format, size, md5, at, and own: what the reader calls it (sync.lua)
   D.line = C.read('waiting.json') or {} -- books asked for and not here yet
   D.deleted = C.read('deleted.json') or {} -- by book id: deleted in this app, and NovelCheck doesn't know yet
   D.gone = C.read('gone.json') or {} -- by book id: deleted here in any way, so the Nightstand doesn't bring it back by itself
@@ -44,6 +44,11 @@ function D.check()
   if not changed then return end
   C.write('books.json', D.got)
   C.write('gone.json', D.gone)
+end
+-- of gives the reader's own entry for a book of a list: a download's by its file, any other by its title
+function D.of(b)
+  local g = b.id and D.got[tostring(b.id)]
+  return g and R.got(g) or R.of(b)
 end
 function D.have(b) return b.id and D.got[tostring(b.id)] ~= nil or R.of(b) ~= nil end
 function D.waits(b)
@@ -174,7 +179,7 @@ function D.remove(id)
     C.write('books.json', D.got)
     C.write('deleted.json', D.deleted)
     C.write('gone.json', D.gone)
-    local b = R.find(g.title, g.author)
+    local b = R.got(g)
     if b then b.here = false end
     return true
   end

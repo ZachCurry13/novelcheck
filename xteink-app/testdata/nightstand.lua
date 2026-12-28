@@ -3,6 +3,8 @@
 reader.speed = 60
 open()
 tap('Not now') -- the question about the sleep screen
+tap('Nightstand')
+shows('62 books')
 tap('Sort')
 find('Get all 62 that are not here')
 shows('62 books are in your library.')
@@ -10,6 +12,7 @@ assert(#file('card/Downloads/Letter 60 - Rosa Quill.epub') == 3 * 1024)
 assert(#file('card/Downloads/Salt & Starlight A Novel of the Outer Islands and the People Who Stayed There - Inés Calder.epub') == 9 * 1024 * 1024)
 close()
 open()
+tap('Nightstand')
 hides('Get')
 shows('On reader')
 
@@ -34,6 +37,7 @@ shows('Letter 2')
 os.remove(dir .. '/reader/card/Downloads/Letter 2 - Rosa Quill.epub')
 close()
 open()
+tap('Nightstand')
 reader.offline = true
 tap('Letter 2')
 tap('Download to this reader')
@@ -44,6 +48,7 @@ shows('Off your Nightstand.')
 close()
 reader.offline = true -- the list kept here has none of them either
 open()
+tap('Nightstand')
 hides('Letter 2')
 shows('Letter 3')
 reader.offline = false
@@ -64,6 +69,7 @@ close()
 books.recent[2] = { id = 'moved', title = 'Letter 3', author = 'Rosa Quill', format = 'epub', percent = 12, finished = false }
 reader.shares = true
 open()
+tap('Nightstand')
 tap('Letter 3')
 tap('Read it')
 assert(table.remove(reader.opened) == 'Letter 3 - Rosa Quill.epub' and file('card/Downloads/Letter 3 - Rosa Quill.epub'))
@@ -75,6 +81,7 @@ assert(table.remove(reader.opened) == 'letter-4-rosa-quill.epub' and #file('file
 shows('Read it')
 close()
 open(nil, function(ctx) ctx.system.can_open = function() return false end end)
+tap('Nightstand')
 tap('Letter 5')
 tap('Read it')
 shows('It is in Downloads, in All Files.')

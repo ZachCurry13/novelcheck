@@ -42,7 +42,7 @@ export const xteinkHTML = (url, sync) => `<div data-app class="space-y-2 text-sm
       <li><b>When something goes wrong</b> it tells this NovelCheck: what it was doing, its last steps (they can name books) and the firmware, never the sign-in. An admin finds it under <b>Admin → Server → Switches</b>, in Diagnostics and bug reports. <b>More → Settings → Something not working?</b> in the app tests the reader and sends the result.</li>
     </ul>
     <p class="text-xs text-slate-500">If the reader does not wake up, hold its power button for about ten seconds, let go, then turn it on again. <b>More → Settings → NovelCheck as sleep screen</b> in the app switches the sleep screen off.</p>
-    <p class="text-xs text-slate-500">An app on this reader runs only while it is open or shown as the sleep screen. If it should also open after every book, there is <b>More → Settings → NovelCheck as home screen</b>: the reader then starts in NovelCheck, and your bookshelf is one step further away. The reader opens EPUB and TXT books, not PDF, MOBI or AZW3.</p>
+    <p class="text-xs text-slate-500">An app on this reader runs only while it is open or shown as the sleep screen. If it should also open after every book, there is <b>More → Settings → NovelCheck as home screen</b>: the reader then starts in NovelCheck, and the three lines in its top corner open the reader's own menu. The reader opens EPUB and TXT books, not PDF, MOBI or AZW3.</p>
     ${sync ? ownSync(sync) : ""}</div>`;
 
 export function bindXteink(root) {

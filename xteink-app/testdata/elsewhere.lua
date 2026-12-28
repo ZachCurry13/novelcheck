@@ -1,7 +1,7 @@
 -- Further in a book on another reader: the app says where, as it can't turn to a page.
 open()
 tap('Not now') -- the question about the sleep screen
-shows("Sam's Kindle: 71%")
+shows("71% on Sam's Kindle")
 draw('60-further')
 
 tap('The Quiet Harbor')
@@ -20,7 +20,7 @@ assert(table.remove(reader.opened) == 'The Quiet Harbor')
 books.current.percent, books.library[1].percent, books.recent[1].percent, books.stats[1].percent = 70, 70, 70, 70
 close()
 open()
-hides("Sam's Kindle")
+hides("on Sam's Kindle")
 
 -- a book's page says it too, also for a book that isn't on this reader
 tap('The Lantern Keeper')

@@ -22,7 +22,7 @@ function F.open(b)
   local r = R.find(b.title, b.author, true) or {}
   local s = { title = 'Finished', b = b }
   local took = time({ sec = math.floor(r.sec or 0), title = b.title })
-  if r.id then P.reader(r.id) elseif b.id then P.book(b.id) end
+  if r.id then P.reader(r.id, b.id) else P.book(b.id) end
 
   local function done(stars)
     if s.sent then return end
@@ -74,7 +74,7 @@ function F.open(b)
       elseif x.url and D.opens(x.format) then U.button(364, 616, 84, 54, D.waits(x) and '…' or 'Get', function() D.get(x) end, true) end
     end
     U.strip()
-    U.tabs('Nightstand')
+    U.tabs('Reading')
   end
   A.go(s)
 end
@@ -113,7 +113,7 @@ function F.check()
     return false
   end
   for id, g in pairs(D.got) do
-    if R.same(g.title, new.title) then
+    if R.same((g.own or g).title, new.title) then
       noted()
       F.open({ id = math.tointeger(tonumber(id)), title = new.title, author = new.author })
       return true
@@ -121,9 +121,8 @@ function F.check()
   end
   N.get('/kosync/plugin/kindle-mine?' .. N.dev(), function(d) -- a book from elsewhere; without a connection it is asked next time
     if not d then return end
-    local add, known = R.index()
-    for _, b in ipairs(d.books or {}) do if (b.id or 0) > 0 then add(b) end end
-    local b = known(new.title, new.author)
+    local b = R.known(d.books)(new)
+    if b and b.id == 0 then b = nil end
     if b and #A.stack > 1 then return end -- on another page by now: the next time
     noted()
     if b then F.open({ id = b.id, title = new.title, author = new.author }) end

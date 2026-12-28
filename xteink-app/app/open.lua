@@ -15,7 +15,7 @@ end
 
 local function open(b)
   local function listed(id)
-    local r = R.of(b)
+    local r = D.of(b)
     id = id or r and r.id
     if not id then return false end
     A.log('open ' .. b.title)
@@ -61,7 +61,7 @@ end
 -- turn to a page, so someone who is further on another reader is told where that is, once for each place.
 return function(b)
   if busy or D.now then return A.say(D.now and 'One moment: a book is coming in.') end
-  local S, r = require('sync'), R.of(b)
+  local S, r = require('sync'), D.of(b)
   local here = math.floor(tonumber(b.percent or r and r.percent) or 0)
   local far = R.further(b.there, here)
   local place = far and R.key(b.title) .. ' ' .. far.percent

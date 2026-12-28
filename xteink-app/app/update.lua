@@ -1,5 +1,5 @@
 -- A newer version of this app. The reader installs app files itself and asks the person first, so a sync fetches the new one and the
--- Nightstand shows a button: straight to the installer if the firmware opens an app file for an app (nobody has written down
+-- first screen shows a button: straight to the installer if the firmware opens an app file for an app (nobody has written down
 -- whether it does, so it is asked), else the steps by hand. Settings and downloads stay when it is installed over this one.
 local A = require('app')
 local C = require('conf')

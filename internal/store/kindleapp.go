@@ -36,7 +36,8 @@ type KindleBook struct {
 	BookID  int64   `db:"book_id" json:"id"`
 	Title   string  `db:"title" json:"title"`
 	Author  string  `db:"author" json:"author"`
-	Format  string  `db:"format" json:"format"` // "cloud": in the Amazon library, not downloaded
+	Series  string  `db:"series" json:"series,omitempty"` // "The Lost Logs #1"
+	Format  string  `db:"format" json:"format"`           // "cloud": in the Amazon library, not downloaded
 	Percent float64 `db:"percent" json:"percent"`
 	Stars   float64 `db:"stars" json:"stars"` // Hardcover readers' average (0 = none)
 	Level   *int    `db:"spice_level" json:"level"`
@@ -56,7 +57,7 @@ type KindleBook struct {
 func (s *Store) KindleLibrary(userID int64, device string) []KindleBook {
 	out := []KindleBook{}
 	_ = s.DB.Select(&out, `SELECT COALESCE(d.book_id, 0) AS book_id, COALESCE(NULLIF(b.title, ''), d.title) AS title,
-		COALESCE(NULLIF(b.author, ''), d.author) AS author, d.format, d.percent, b.spice_level, COALESCE(b.status, '') AS status,
+		COALESCE(NULLIF(b.author, ''), d.author) AS author, COALESCE(b.series || IIF(b.series != '' AND b.series_index > 0, printf(' #%g', b.series_index), ''), '') AS series, d.format, d.percent, b.spice_level, COALESCE(b.status, '') AS status,
 		COALESCE(b.rules_version, 0) AS rules_version, COALESCE(b.analysis_model, '') AS analysis_model, COALESCE(b.hc_rating, 0) AS stars,
 		d.device, d.filename, d.md5, d.matched_by, d.title AS own, d.author AS own_author
 		FROM device_books d LEFT JOIN books b ON b.id = d.book_id WHERE d.user_id = ? AND d.device = ? AND d.ignored = 0

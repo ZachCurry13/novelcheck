@@ -105,15 +105,20 @@ local function finish(o, r)
     r.body = nil
     A.try(function() A.ctx.gc:collect() end)
   end
-  local err
+  local cut, err = status > 0 and r.err and r.err ~= 'limit_exceeded', nil -- a slow connection: the rest did not come in time
+  if cut and not (data or o.save or o.raw or o.cut) and (o.method or 'GET') == 'GET' then
+    o.cut, o.timeout = true, 45000
+    table.insert(line, 1, o)
+    return pump()
+  end
   if status == 0 then err = "Can't reach NovelCheck. Is Wi-Fi on?"
   elseif status >= 400 then
     err = data and data.message or 'NovelCheck answered ' .. status .. '.'
     if not NORMAL[status] then A.problem(name .. ' -> ' .. status .. ' ' .. err) elseif status ~= 404 then A.log(name .. ' -> ' .. status .. ' ' .. err) end
   elseif o.save and not r.saved then err = 'The reader could not save the file (' .. tostring(r.err) .. ').'
   elseif not o.save and not o.raw and not data then
-    err = 'NovelCheck sent something unexpected.'
-    A.problem(name .. ': an answer that is not a list (' .. tostring(r.err or #tostring(r.body or '')) .. ')')
+    err = cut and 'The connection is too slow just now.' or 'NovelCheck sent something unexpected.'
+    (cut and A.log or A.problem)(name .. ': an answer that is not a list (' .. tostring(r.err or #tostring(r.body or '')) .. ')')
   end
   if o.done then A.guard(o.done, not err and (data or r) or nil, err, status, r) end
   while N.offline and line[1] do -- one request without an answer is enough: the ones behind it don't each wait for theirs
@@ -150,7 +155,7 @@ function pump()
   o.began = A.ms()
   A.at((o.method or 'GET') .. ' ' .. o.path:match('^[^?]*'))
   -- the second try of a request is a short one, but not of a download: a large part of a book needs its time
-  local limit = (N.offline or o.again) and not o.save and 12000 or o.timeout or 20000
+  local limit = (N.offline or o.again) and not (o.save or o.cut) and 12000 or o.timeout or 20000
   send({ url = (o.base or b) .. o.path, method = o.method or 'GET', headers = headers, body = body, save = save, timeout_ms = limit },
     function(r) finish(o, r) end)
 end

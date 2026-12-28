@@ -15,7 +15,7 @@ touch(24 + 3 * 88 + 40, 470)
 reader:idle()
 shows('Your stars')
 key('back')
-hides('Reading now')
+shows('You are not reading a book right now.')
 
 -- what was asked for in NovelCheck is done
 tap('More')
@@ -152,7 +152,7 @@ open((source():gsub('version = "[%d.]+"', 'version = "0.9.1"', 1)))
 hides('install it')
 tap('More')
 find('Sync now')
-tap('Nightstand')
+tap('Reading')
 shows('is here: install it')
 draw('27-update')
 tap('is here: install it') -- this firmware opens it: straight to the installer, but only once

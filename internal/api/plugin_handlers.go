@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -35,13 +36,16 @@ type pluginBook struct {
 	Stars  float64  `json:"stars,omitempty"`  // Hardcover readers' average
 	Genres []string `json:"genres,omitempty"`
 	// For the Xteink app, which can't turn to a page and says it instead.
-	There *placeThere `json:"there,omitempty"`
+	There *placeThere       `json:"there,omitempty"`
+	After *nextBook         `json:"after,omitempty"` // what to read after a book being read, when the list was asked for with ?after=1
+	Own   *store.DeviceName `json:"own,omitempty"`   // what the reader that asks calls it, when that is something else
 }
 
 // placeThere is how far someone is in a book on another reader than their Xteink.
 type placeThere struct {
 	Percent int    `json:"percent"`
 	Device  string `json:"device"`
+	Day     string `json:"day"` // when that was, "2026-12-25"
 }
 
 // placeThere is nil when that isn't known, or when the book is over there.
@@ -51,7 +55,7 @@ func (s *Server) placeThere(places map[int64]store.Progress, id int64) *placeThe
 	if percent < 1 || s.Store.AtEnd(id, p.Percent) {
 		return nil
 	}
-	return &placeThere{percent, p.Device}
+	return &placeThere{percent, p.Device, time.Unix(p.At, 0).Format("2006-01-02")}
 }
 
 // handlePluginUpNext: GET /kosync/plugin/up-next.
@@ -61,7 +65,8 @@ func (s *Server) handlePluginUpNext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, _ := s.Store.ListQueue(u.ID, false)
-	places := s.Store.ProgressElsewhere(u.ID)
+	places, device := s.Store.ProgressElsewhere(u.ID), strings.TrimSpace(r.URL.Query().Get("device"))
+	own := s.Store.OwnTitles(u.ID, device)
 	books := []pluginBook{}
 	for _, it := range items {
 		b, err := s.Store.BookByID(it.BookID, u)
@@ -73,6 +78,10 @@ func (s *Server) handlePluginUpNext(w http.ResponseWriter, r *http.Request) {
 			continue // nothing to download
 		}
 		pb.Status, pb.There = it.Status, s.placeThere(places, b.ID)
+		if it.Status == "reading" && r.URL.Query().Has("after") {
+			pb.After = s.nextInSeries(u, b, device)
+		}
+		pb.calls(own)
 		books = append(books, pb)
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"user": u.Username, "books": books})

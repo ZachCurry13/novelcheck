@@ -15,6 +15,8 @@ type nextBook struct {
 	Have     bool   `json:"have"`               // false: the family has no file of it to download
 	Filename string `json:"filename,omitempty"` // the file, when the book is on the reader that asks
 	Place    string `json:"place"`              // "#4", or "The Lost Logs #2" from a series that belongs to this one
+	N        int    `json:"n"`                  // the how manieth of the list in the order to read it, and of how many
+	Of       int    `json:"of"`
 }
 
 // nextInSeries is the book to read after this one: of its series, or of one that belongs with it (novellas, a sequel series).
@@ -33,10 +35,12 @@ func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *n
 		return nil
 	}
 	b := &list[i]
-	next := &nextBook{Place: b.Place, Filename: s.Store.DeviceFile(u.ID, strings.TrimSpace(device), b.ID)}
+	device = strings.TrimSpace(device)
+	next := &nextBook{Place: b.Place, N: i + 1, Of: len(list), Filename: s.Store.DeviceFile(u.ID, device, b.ID)}
 	if next.pluginBook, next.Have = s.pluginBookFor(&b.Book); !next.Have {
-		next.pluginBook = pluginBook{ID: b.ID, Title: b.Title, Author: b.Author, Level: b.SpiceLevel}
+		next.pluginBook = bareBook(&b.Book)
 	}
+	next.calls(s.Store.OwnTitles(u.ID, device))
 	return next
 }
 
@@ -75,7 +79,7 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 	for i, b := range list {
 		h, ok := known[b.ID]
 		if !ok { // not in the library: its page has a way to ask for it
-			h = pluginHit{pluginBook: pluginBook{ID: b.ID, Title: b.Title, Author: b.Author, Level: b.SpiceLevel}, NoFile: true}
+			h = pluginHit{pluginBook: bareBook(&b.Book), NoFile: true}
 		}
 		rows[i] = row{h, b.Place, b.MyStatus}
 	}

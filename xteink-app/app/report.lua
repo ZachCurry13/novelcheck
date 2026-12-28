@@ -4,18 +4,23 @@ local A = require('app')
 local R = require('reader')
 local B = {}
 
--- downloads makes a way to find what this app downloaded by title and author; got is the list of it (down.lua)
+-- downloads makes a way to find what this app downloaded by title and author, NovelCheck's or the reader's; got is the list of it
+-- (down.lua)
 function B.downloads(got)
   local add, find = R.index()
   for _, g in pairs(got or {}) do add(g) end
-  return find
+  for _, g in pairs(got or {}) do if g.own then add({ title = g.own.title, author = g.own.author, g = g }) end end -- after all of NovelCheck's titles
+  return function(title, author)
+    local g = find(title, author)
+    return g and (g.g or g)
+  end
 end
 
--- book describes one: b is the reader's own entry, g what was noted when its file was downloaded
+-- book describes one, by the title and author the reader has: b is its own entry, g what was noted when its file was downloaded
 function B.book(b, g)
   g = g or {}
   local done = b.finished == true
-  return { md5 = g.md5 or '', filename = g.name or b.title .. '.' .. (b.format or 'epub'), title = g.title or b.title, author = g.author or b.author or '',
+  return { md5 = g.md5 or '', filename = g.name or b.title .. '.' .. (b.format or 'epub'), title = b.title, author = b.author or g.author or '',
     format = g.format or b.format or 'epub', size = g.size or 0, percent = done and 1 or (tonumber(b.percent) or 0) / 100, opened_on = b.last or '',
     finished = done, finished_on = done and b.last or '', seconds = math.floor(tonumber(b.sec) or 0) }
 end

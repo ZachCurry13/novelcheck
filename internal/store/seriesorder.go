@@ -40,12 +40,16 @@ func (s *Store) seriesFamilies() map[string]*[]string {
 	type series struct {
 		Name    string `db:"name"`
 		Authors string `db:"authors"`
+		key     []string
 	}
 	var rows []series
 	_ = s.DB.Select(&rows, `SELECT MIN(name) AS name, GROUP_CONCAT(author, ' & ') AS authors FROM
 		(SELECT MIN(series) AS name, author FROM books WHERE series != '' GROUP BY LOWER(series), author) GROUP BY LOWER(name)`)
+	for i := range rows {
+		rows[i].key = seriesKey(rows[i].Name)
+	}
 	slices.SortFunc(rows, func(a, b series) int {
-		return cmp.Or(cmp.Compare(len(seriesKey(a.Name)), len(seriesKey(b.Name))), cmp.Compare(len(a.Name), len(b.Name)), strings.Compare(a.Name, b.Name))
+		return cmp.Or(cmp.Compare(len(a.key), len(b.key)), cmp.Compare(len(a.Name), len(b.Name)), strings.Compare(a.Name, b.Name))
 	})
 	type family struct {
 		names *[]string
@@ -53,7 +57,7 @@ func (s *Store) seriesFamilies() map[string]*[]string {
 	}
 	out, byKey := make(map[string]*[]string, len(rows)), map[string][]family{}
 	for _, r := range rows {
-		key, people := seriesKey(r.Name), namesOf(r.Authors)
+		key, people := r.key, namesOf(r.Authors)
 		var names *[]string
 		for n := 1; n <= len(key) && names == nil; n++ {
 			for _, f := range byKey[strings.Join(key[:n], " ")] {

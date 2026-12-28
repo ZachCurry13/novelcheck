@@ -30,13 +30,18 @@ type DeviceBook struct {
 func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading bool) (moved []int) {
 	var was []struct {
 		File    string  `db:"filename"`
+		Title   string  `db:"title"`
+		MD5     string  `db:"md5"`
 		Percent float64 `db:"percent"`
 		At      int64   `db:"opened_at"`
 	}
-	_ = s.DB.Select(&was, `SELECT filename, percent, opened_at FROM device_books WHERE user_id = ? AND device = ?`, userID, device)
-	before := map[string]int{}
+	_ = s.DB.Select(&was, `SELECT filename, title, md5, percent, opened_at FROM device_books WHERE user_id = ? AND device = ?`, userID, device)
+	before, titled := map[string]int{}, map[string]int{} // titled: the ones reported by the title in the file only
 	for i, w := range was {
 		before[w.File] = i
+		if w.MD5 == "" {
+			titled[w.Title] = i
+		}
 	}
 	now := time.Now().Unix()
 	for i := range books {
@@ -46,6 +51,9 @@ func (s *Store) readAt(userID int64, device string, books []DeviceBook, reading 
 			continue
 		}
 		at, known := before[b.Filename]
+		if i, ok := titled[b.Title]; ok && was[i].Percent == b.Percent { // the app now says which download that is
+			at, known = i, true
+		}
 		switch {
 		case known && was[at].Percent != b.Percent, !known && reading:
 			b.OpenedAt = now
@@ -189,12 +197,28 @@ func (s *Store) DeviceFile(userID int64, device string, bookID int64) string {
 	return name
 }
 
-// DeviceName is the proper title and author of a library book on a device.
+// DeviceName is a title and author for a book on a device: the library's (DeviceNames) or its own (OwnTitles).
 type DeviceName struct {
 	MD5      string `db:"md5" json:"md5"`
 	Filename string `db:"filename" json:"filename"`
 	Title    string `db:"title" json:"title"`
 	Author   string `db:"author" json:"author"`
+}
+
+// OwnTitles are the books a device has under another title than NovelCheck's, by book. An app that knows the device's books by
+// their titles finds them that way.
+func (s *Store) OwnTitles(userID int64, device string) map[int64]DeviceName {
+	var rows []struct {
+		BookID int64 `db:"book_id"`
+		DeviceName
+	}
+	_ = s.DB.Select(&rows, `SELECT d.book_id, d.md5, d.filename, d.title, d.author FROM device_books d JOIN books b ON b.id = d.book_id
+		WHERE d.user_id = ? AND d.device = ? AND d.ignored = 0 AND d.title NOT IN ('', b.title) ORDER BY d.percent, d.filename`, userID, device)
+	out := map[int64]DeviceName{}
+	for _, r := range rows {
+		out[r.BookID] = r.DeviceName
+	}
+	return out
 }
 
 // DeviceNames are the device's files that are library books (not just looked

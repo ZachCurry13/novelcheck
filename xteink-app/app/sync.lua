@@ -46,22 +46,27 @@ function S.report()
   R.load(60)
   D.check()
   D.fresh = nil
-  local rows, named, whose = {}, {}, {}
+  local rows, named, whose, renamed, sure = {}, {}, {}, false, 0
   for _, g in pairs(D.got) do
-    local b = R.find(g.title, g.author) or { title = g.title }
+    local b = R.got(g)
+    if b and b.title ~= (g.own or g).title then g.own, renamed = { title = b.title, author = b.author }, true end
+    b = b or { title = g.title }
+    if b.file == g.name then sure = sure + 1 end
     rows[#rows + 1], named[b] = B.book(b, g), true
     whose[#rows] = b.title
   end
+  local ours = #rows
   for _, b in ipairs(R.all) do
     if b.here and not named[b] and #rows < 499 then
       rows[#rows + 1] = B.book(b)
       whose[#rows] = b.title
     end
   end
+  if renamed then C.write('books.json', D.got) end
   local now = R.current()
   local r, err = S.post('device', { device = C.v.device, plugin_version = 'xteink ' .. A.version, books = rows })
   if not r then return nil, err end
-  A.log('reported ' .. A.count(#rows, 'book') .. ', ' .. (r.matched or 0) .. ' known (' .. (R.counts or '') .. ')')
+  A.log('reported ' .. A.count(#rows, 'book') .. ', ' .. (r.matched or 0) .. ' known, ' .. sure .. ' of ' .. ours .. ' downloads by their file (' .. (R.counts or '') .. ')')
   for _, l in ipairs(r.left or {}) do
     local had = D.deleted[tostring(l.id)]
     if had then S.post('left', { book_id = l.id, choice = 'keep' }) end -- deleted in this app, which says that NovelCheck keeps it

@@ -92,7 +92,7 @@ local function space()
   R.load(60)
   D.check()
   for id, g in pairs(D.got) do
-    local b = R.find(g.title, g.author)
+    local b = R.got(g)
     if b and b.finished then done[#done + 1] = { id = id, title = g.title, size = g.size or 0 } end
   end
   if #done == 0 then return A.say('No finished book that came from NovelCheck is on this reader.') end

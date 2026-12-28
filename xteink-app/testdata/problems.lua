@@ -58,6 +58,24 @@ shows("Can't reach NovelCheck")
 reader.mute = nil
 tap('New')
 shows('The Larch Tree')
+
+-- a list that a slow connection cut off is asked for once more, with more time; when that is not enough, the saved one stays, and
+-- there is nothing to report
+local function lists() local n = 0 for _, a in ipairs(reader.asked) do if a:find('/plugin/new$') then n = n + 1 end end return n end
+local told, n = problems(), lists()
+tap('Nightstand')
+local fast = reader.speed
+reader.speed = #file('storage/c-new.json') / 30000
+tap('New')
+hides('Offline')
+assert(lists() == n + 2, lists() - n)
+tap('Nightstand')
+reader.speed = reader.speed / 100
+tap('New')
+shows('The Larch Tree')
+shows('Offline: this is from')
+assert(lists() == n + 4 and problems() == told, problems())
+reader.speed = fast
 close()
 
 -- the reader closes the app in the middle of something: the next start says what it was, and after the second time in a row the

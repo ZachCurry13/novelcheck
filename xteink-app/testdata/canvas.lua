@@ -16,7 +16,7 @@ function Canvas.width(s, font, bold)
   return w * FONTS[font][1] / 1000
 end
 
-function Canvas.new() return setmetatable({ svg = {}, texts = {}, count = 0, wrong = {} }, Canvas) end
+function Canvas.new() return setmetatable({ svg = {}, texts = {}, images = 0, count = 0, wrong = {} }, Canvas) end
 
 local function esc(s) return (s:gsub('[&<>"]', { ['&'] = '&amp;', ['<'] = '&lt;', ['>'] = '&gt;', ['"'] = '&quot;' })) end
 function Canvas:add(fmt, ...)
@@ -56,6 +56,7 @@ end
 function Canvas:image(img, x, y, o)
   num(x, y, o.w, o.h)
   assert(img.data, 'a picture that was released')
+  self.images = self.images + 1
   self:add('<image x="%d" y="%d" width="%d" height="%d" href="data:image/jpeg;base64,%s"/>', x, y, o.w, o.h, img.data)
 end
 

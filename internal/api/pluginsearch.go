@@ -20,7 +20,6 @@ const pluginHitLimit = 30
 
 type pluginHit struct {
 	pluginBook
-	Series   string `json:"series,omitempty"`
 	NoFile   bool   `json:"no_file,omitempty"` // in the library but with nothing to download here (an audiobook, a paper copy): search still lists it
 	OnDevice bool   `json:"on_device"`
 	Queue    string `json:"queue,omitempty"` // the status on the Nightstand, when it is there
@@ -39,20 +38,30 @@ func (s *Server) pluginBookFor(b *store.Book) (pluginBook, bool) {
 	if st, err := os.Stat(best.Path); err == nil {
 		size = st.Size()
 	}
-	pb := pluginBook{ID: b.ID, Title: b.Title, Author: b.Author, Format: format, Size: size, Level: b.SpiceLevel, Stars: b.HCRating,
-		URL: "/kosync/plugin/book/" + strconv.FormatInt(b.ID, 10) + "/" + fileName(b.Title, format)}
-	if b.Series != "" {
-		pb.Series = b.Series
-		if b.SeriesIndex > 0 {
-			pb.Series += " #" + strconv.FormatFloat(b.SeriesIndex, 'f', -1, 64)
-		}
-	}
+	pb := bareBook(b)
+	pb.Format, pb.Size, pb.URL = format, size, "/kosync/plugin/book/"+strconv.FormatInt(b.ID, 10)+"/"+fileName(b.Title, format)
 	for _, k := range genres.Split(b.Genres) {
 		if l := genres.Label(k); l != "" && len(pb.Genres) < 3 {
 			pb.Genres = append(pb.Genres, l)
 		}
 	}
 	return pb, true
+}
+
+// bareBook is what e-readers show of a book without a file to download.
+func bareBook(b *store.Book) pluginBook {
+	pb := pluginBook{ID: b.ID, Title: b.Title, Author: b.Author, Level: b.SpiceLevel, Stars: b.HCRating, Series: b.Series}
+	if b.Series != "" && b.SeriesIndex > 0 {
+		pb.Series += " #" + strconv.FormatFloat(b.SeriesIndex, 'f', -1, 64)
+	}
+	return pb
+}
+
+// calls says what the reader that asks calls the book, when that is another title (own: store.OwnTitles).
+func (pb *pluginBook) calls(own map[int64]store.DeviceName) {
+	if n, ok := own[pb.ID]; ok {
+		pb.Own = &n
+	}
 }
 
 // hits turns books into search results marked with what the person has already.
@@ -66,7 +75,7 @@ func (s *Server) hitsWith(u *store.User, device string, books []store.Book, with
 	for _, id := range s.Store.DeviceBookIDs(u.ID, device) {
 		onDevice[id] = true
 	}
-	queued := map[int64]string{}
+	queued, own := map[int64]string{}, s.Store.OwnTitles(u.ID, device)
 	if items, err := s.Store.ListQueue(u.ID, false); err == nil {
 		for _, it := range items {
 			queued[it.BookID] = it.Status
@@ -79,10 +88,11 @@ func (s *Server) hitsWith(u *store.User, device string, books []store.Book, with
 			if !withNoFile || !s.Store.Owned(books[i].ID) {
 				continue
 			}
-			pb = pluginBook{ID: books[i].ID, Title: books[i].Title, Author: books[i].Author, Level: books[i].SpiceLevel, Stars: books[i].HCRating}
+			pb = bareBook(&books[i])
 		}
 		pb.Status = queued[books[i].ID]
-		out = append(out, pluginHit{pluginBook: pb, NoFile: !ok, Series: books[i].Series, OnDevice: onDevice[books[i].ID], Queue: queued[books[i].ID]})
+		pb.calls(own)
+		out = append(out, pluginHit{pluginBook: pb, NoFile: !ok, OnDevice: onDevice[books[i].ID], Queue: queued[books[i].ID]})
 	}
 	return out
 }

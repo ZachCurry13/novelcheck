@@ -32,13 +32,20 @@ function E.source(name)
   return s
 end
 E.books.cover = E.source('cover.jpg')
+-- settle draws the screen and lets the app work until it rests; a drawing may ask for more, such as the covers of what it shows
+local function settle()
+  for _ = 1, 5 do
+    E.draw()
+    if not E.reader.job and #E.reader.timers == 0 then return end
+    E.reader:idle()
+  end
+  error('the screen is drawn again and again')
+end
 -- open starts the app and lets it work until it rests; twist may change the firmware's calls first
 function E.open(source, twist)
   E.reader.twist = twist
   E.reader:start(source or E.source())
-  E.draw()
-  E.reader:idle()
-  E.draw()
+  settle()
 end
 -- asleep locks the reader. Its sleep screen has to be done after one drawing, without the network, so that the reader can be
 -- woken again at once. later goes on to the session after that, which may ask NovelCheck and is drawn again with the answer; it
@@ -102,10 +109,7 @@ function E.tap(text, later)
   if not t then error('there is no “' .. text .. '” to tap: ' .. words(), 2) end
   E.touch(math.floor(t.x + t.w / 2), math.floor(t.y + t.h / 2))
   E.draw()
-  if not later then
-    E.reader:idle()
-    E.draw()
-  end
+  if not later then settle() end
 end
 -- find turns pages, from the first one on, until the words are there, then taps them
 function E.find(text)
@@ -122,8 +126,7 @@ end
 function E.key(k)
   local kept = E.reader:call('a button', E.reader.app.on_input, E.reader.ctx, { type = 'key', key = k, phase = 'down' })
   E.reader.ms = E.reader.ms + 1000
-  E.reader:idle()
-  E.draw()
+  settle()
   return kept
 end
 function E.type(...) for _, s in ipairs({ ... }) do table.insert(E.reader.typed, s) end end

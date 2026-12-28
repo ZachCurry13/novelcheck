@@ -108,7 +108,7 @@ local function more(s)
         require('covers').open(b)
       end)
     end
-    if b.own then
+    if b.own and not D.there(b.id) then -- NovelCheck knows which book a file of its own is
       add('Wrong book?', 'The reader has it as “' .. b.own.title .. '”', function()
         A.back()
         require('match').wrong(b)

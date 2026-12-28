@@ -68,17 +68,19 @@ function A.day() return A.now().here // 86400 end
 function A.ms() return math.tointeger(A.try(function() return A.ctx.clock:millis() end)) or 0 end
 function A.today() return A.date(A.day()) end
 
+-- short is "Dec 24" for "2026-12-24"
+local MONTHS = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' }
+function A.short(date) return (MONTHS[tonumber(date:sub(6, 7))] or '?') .. ' ' .. tonumber(date:sub(9, 10)) end
+
 -- clock is "9:20" ("9:20 AM" when the reader's clock is set to twelve hours), or "Dec 24" for another day; at counts seconds the
 -- way now().here does.
-local MONTHS = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' }
 function A.clock(at)
   local s = at % 86400
   if at // 86400 == A.day() then
     local h, m = s // 3600, s % 3600 // 60
     return A.now().half and string.format('%d:%02d %s', (h + 11) % 12 + 1, m, h < 12 and 'AM' or 'PM') or string.format('%d:%02d', h, m)
   end
-  local d = A.date(at // 86400)
-  return MONTHS[tonumber(d:sub(6, 7))] .. ' ' .. tonumber(d:sub(9, 10))
+  return A.short(A.date(at // 86400))
 end
 
 -- ----- screens: a table with draw(self); it may have open(self), again(self) for coming back to it, close(self), and the page

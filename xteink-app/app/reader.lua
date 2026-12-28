@@ -1,5 +1,5 @@
 -- What the reader itself knows: the book being read, the books in its library, reading time by day. It gives titles and
--- authors, not files, so books are matched to NovelCheck's by name.
+-- authors, and only its library names the files, so most books are matched to NovelCheck's by name.
 local A = require('app')
 local R = { all = {} }
 
@@ -45,7 +45,18 @@ function R.index()
     return loose
   end
 end
-local lookup = function() end
+local lookup, files = function() end, {} -- files: the books of its library by the name of their file, false for two of one name
+
+-- known looks a book of the reader's own lists up in NovelCheck's list of the books here: by its file, else by the title and
+-- author the reader has for it
+function R.known(books)
+  local by, add, find = {}, R.index()
+  for _, k in ipairs(books or {}) do
+    by[k.filename or ''] = k
+    add({ title = (k.own or '') ~= '' and k.own or k.title, author = k.own and k.own_author or k.author, k = k })
+  end
+  return function(b) return b.file and by[b.file] or (find(b.title, b.author) or {}).k end
+end
 
 local function calls(name, ...)
   local arg = table.pack(...)
@@ -101,13 +112,14 @@ function R.load(age)
   local stats = timed(calls('all_books') or {})
   local last = timed(R.recent())
   local shelf, whole = timed(library())
-  R.all = {}
+  R.all, files = {}, {}
   local add, find = R.index()
   local seen, sure = {}, false
   for _, list in ipairs({ stats, last, shelf }) do
     for _, b in ipairs(list) do
       if type(b) == 'table' and type(b.title) == 'string' then
-        local had = b.id and seen[b.id] or find(b.title, b.author)
+        local file = type(b.file) == 'string' and b.file:match('[^/]+$') or nil
+        local had = b.id and seen[b.id] or find(b.title, b.author, function(x) return not (file and x.file) end) -- another file is another book
         if not had then
           had = { id = b.id, title = b.title }
           R.all[#R.all + 1] = had
@@ -115,6 +127,7 @@ function R.load(age)
         elseif list ~= stats then had.id = b.id or had.id end -- the number to open it with
         if b.id then seen[b.id] = had end
         -- each of the lists knows other things about a book
+        if file then had.file, files[file] = file, files[file] == nil and had end
         had.author, had.format = had.author or b.author, had.format or b.format
         had.percent, had.last = had.percent or tonumber(b.percent), had.last or b.last_date
         had.sec = had.sec or tonumber(b.sec) or tonumber(b.read_sec)
@@ -129,14 +142,27 @@ function R.load(age)
   R.counts = string.format('%d with statistics, %d recent, %d in the library%s; %s ms', #stats, #last, #shelf, whole and '' or ' (not all)', table.concat(took, ' + '))
 end
 
+-- quick does for the books read last what load does for all of them. It takes only a moment, for the first screen.
+function R.quick()
+  if R.at then return end
+  local add, find = R.index()
+  for _, b in ipairs(R.recent()) do
+    if type(b) == 'table' and type(b.title) == 'string' then
+      add({ id = b.id, title = b.title, author = b.author, percent = tonumber(b.percent), last = b.last_date, finished = b.finished == true, here = true })
+    end
+  end
+  lookup = find
+end
+
 -- find gives the reader's own entry for a book that is here; with any also for one whose file is gone
 local function here(b) return b.here end
 function R.find(title, author, any) return lookup(title, author, not any and here or nil) end
--- of does that for a book of a list. One the reader has under another title than NovelCheck brings that title along (own).
-function R.of(b)
-  local o = b.own or b
-  return R.find(o.title, o.author)
-end
+-- of does that for a book of a list, and is says whether a book of a list is the one the reader calls title. One the reader has
+-- under another title than NovelCheck brings that title along (own).
+function R.of(b) return b.own and R.find(b.own.title, b.own.author) or R.find(b.title, b.author) end
+function R.is(b, title) return b.own ~= nil and R.same(b.own.title, title) or R.same(b.title, title) end
+-- got does it for a download (down.lua): the name of its file is sure, where the reader tells it
+function R.got(g) return files[g.name] or g.own and R.find(g.own.title, g.own.author) or R.find(g.title, g.author) end
 
 -- further is there (how far someone is in a book on another reader), when that is past where this one is
 function R.further(there, percent) return there and there.percent > (tonumber(percent) or 0) + 2 and there or nil end

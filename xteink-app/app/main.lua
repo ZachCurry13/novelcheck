@@ -10,6 +10,7 @@ local S = require('sync')
 local T = require('trouble')
 
 local ROOTS = {
+  Reading = function() return require('reading').screen() end,
   Nightstand = function() return require('home').screen() end,
   New = function() return require('find').new() end,
   Search = function() return require('find').search() end,
@@ -21,7 +22,7 @@ function A.tab(name) if C.signed() then A.root(ROOTS[name]()) end end
 -- after each: on a real reader they took two seconds together, in which no touch came through
 function A.start()
   if not C.signed() then return A.root(require('signin').screen()) end
-  A.tab('Nightstand')
+  A.tab('Reading')
   A.after(30, function() J.go(function()
     R.load()
     J.pause()
