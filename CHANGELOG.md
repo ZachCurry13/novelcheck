@@ -34,6 +34,7 @@ becomes the release notes for that version and is shown in the app under
 - **Some wait for an admin there instead, with the reason:** a book that may be one the library has under another name, one that was removed from Calibre, one that is protected, and those of people who may not add books. PDFs stay in the backup only. This was tested against a stand-in for Calibre. {admin}
 
 ### 🔧 Smaller
+- **The bookshelf on the Nightstand has its wall, its wooden board and its lights again.** NovelCheck's own security rules had been keeping the browser from drawing them, and with **Spines** the books had lost their colors and sizes.
 - **Audiobookshelf's "can't edit books" message** now comes when the account really lacks that permission. Before, it said that the sign-in was wrong; and a server that didn't answer could be taken for missing permission. {admin}
 - **Tidying titles no longer claims that Calibre's Content server and NovelCheck look at two different libraries** when a title was changed in Calibre a moment ago. NovelCheck now looks into the library folder first, and says it only when the folder really has another title. {admin}
 

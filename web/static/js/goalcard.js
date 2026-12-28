@@ -15,7 +15,7 @@ function cardHTML(d) {
       <label class=" flex items-center gap-2 text-sm"><input name="listening" type="checkbox" ${g.minutes === 0 || g.listening ? "checked" : ""}> Listening to audiobooks counts</label>
       <p class="text-xs text-slate-400">The reminder comes to your phones only if the goal isn't met by then. KOReader's reading counts once its statistics have synced. 0 minutes removes the goal.</p>
       <button class="btn-primary">Save</button></form></details>`;
-  if (!g.minutes) return `<section class="card"><h2 class="font-semibold">📖 Daily reading goal</h2><p class="text-sm text-slate-400">Pick a few minutes a day and keep a streak going.${d.streak ? ` You've read ${d.streak} days in a row.` : ""}</p>${form}</section>`;
+  if (!g.minutes) return `<section class="card"><h2 class="font-semibold">📖 Daily reading goal</h2><p class="text-sm text-slate-400">Pick a few minutes a day and keep a streak going.${d.streak > 1 ? ` You've read ${d.streak} days in a row.` : ""}</p>${form}</section>`;
   const left = Math.max(0, g.minutes - mins);
   const week = d.week.map((w) => `<span class="block h-2 flex-1 rounded-full ${w.seconds >= g.minutes * 60 ? "bg-indigo-400" : w.seconds > 0 ? "bg-slate-700" : "bg-slate-800"}" title="${w.day}: ${Math.floor(w.seconds / 60)} min"></span>`).join("");
   return `<section class="card space-y-1"><div class="flex items-baseline justify-between"><h2 class="font-semibold">📖 Today's reading</h2><span class="text-sm text-slate-400">🔥 ${d.streak} ${d.streak === 1 ? "day" : "days"}</span></div>

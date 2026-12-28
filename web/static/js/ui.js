@@ -31,7 +31,7 @@ export function toast(msg, isError = false, link = null) {
     const a = document.createElement("a");
     a.href = link.href;
     a.textContent = link.label;
-    a.className = "ml-3 whitespace-nowrap font-semibold text-indigo-300 underline";
+    a.className = "ml-3 whitespace-nowrap font-semibold underline";
     a.onclick = () => t.classList.add("hidden");
     t.append(a);
   }

@@ -52,11 +52,11 @@ function bookHTML(b, mode, i) {
   const tip = esc(`${b.title}${b.author ? ` · ${b.author}` : ""}`);
   if (mode === "covers") {
     const plain = `<b>${esc(b.title)}</b><small>${esc(b.author || "")}</small>`;
-    return `<div class="bs-cover" ${b.book_id ? `data-open="${Number(b.book_id)}" role="button" tabindex="0"` : ""} data-plain="${esc(plain)}" style="${vars}--bs-art:${ART[h % ART.length](tc)}" title="${tip}">${b.book_id
-      ? `<img src="/api/books/${Number(b.book_id)}/cover${coverBust ? `?v=${coverBust}` : ""}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : plain}</div>`;
+    return `<div class="bs-cover" ${b.book_id ? `data-open="${Number(b.book_id)}" role="button" tabindex="0"` : ""} data-plain="${esc(plain)}" data-style="${vars}--bs-art:${ART[h % ART.length](tc)}" title="${tip}">${b.book_id
+      ? `<img src="/api/books/${Number(b.book_id)}/cover${coverBust ? `?v=${coverBust}` : ""}" alt="" loading="lazy" data-style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : plain}</div>`;
   }
   const last = (b.author || "").trim().split(/\s+/).pop();
-  return `<div class="bs-spine${i % 11 === 7 ? " bs-lean" : ""}" ${b.book_id ? `data-open="${Number(b.book_id)}" role="button" tabindex="0"` : ""} style="${vars}width:${WIDTHS[h % WIDTHS.length]}px;height:${HEIGHTS[(h >>> 3) % HEIGHTS.length]}px" title="${tip}"><i>${esc(b.title)}</i><em>${esc(last)}</em></div>`;
+  return `<div class="bs-spine${i % 11 === 7 ? " bs-lean" : ""}" ${b.book_id ? `data-open="${Number(b.book_id)}" role="button" tabindex="0"` : ""} data-style="${vars}width:${WIDTHS[h % WIDTHS.length]}px;height:${HEIGHTS[(h >>> 3) % HEIGHTS.length]}px" title="${tip}"><i>${esc(b.title)}</i><em>${esc(last)}</em></div>`;
 }
 
 export async function renderBookshelf(host, state) {
@@ -106,17 +106,19 @@ export async function renderBookshelf(host, state) {
       for (let x = -10; x <= 810; x += 8) wire += `${wire ? "L" : "M"}${x} ${yAt(x).toFixed(1)}`;
       for (let i = 0; i <= 15; i++) {
         const x = i * 53 + 10, y = yAt(x), c = T.lights[i % T.lights.length];
-        bulbs += `<g class="bs-bulb" style="animation-delay:${(i * 0.37).toFixed(2)}s"><circle cx="${x}" cy="${y + 7}" r="9" fill="${c}" filter="url(#bs-g)" opacity=".85"/><rect x="${x - 1.6}" y="${y - 2}" width="3.2" height="5" fill="#10151c" opacity=".7"/><ellipse cx="${x}" cy="${y + 8}" rx="3.8" ry="5.5" fill="${c}"/></g>`;
+        bulbs += `<g class="bs-bulb" data-style="animation-delay:${(i * 0.37).toFixed(2)}s"><circle cx="${x}" cy="${y + 7}" r="9" fill="${c}" filter="url(#bs-g)" opacity=".85"/><rect x="${x - 1.6}" y="${y - 2}" width="3.2" height="5" fill="#10151c" opacity=".7"/><ellipse cx="${x}" cy="${y + 8}" rx="3.8" ry="5.5" fill="${c}"/></g>`;
       }
     }
     const vars = ["w1", "w2", "glow", "ink", "wood", "wood2", "wood3"].map((k) => `--bs-${k}:${T[k]}`).join(";");
-    sceneHost.innerHTML = `<div class="bs-scene" style="${vars}">
-      <div class="bs-wallpat" style="background-image:${T.pat};background-size:${T.patSize}"></div><div class="bs-sky">${T.sky}</div>
-      ${pref.hang ? `<div class="bs-garland" style="height:90px"><svg viewBox="0 0 800 90" preserveAspectRatio="xMidYMin slice" style="overflow:visible;width:100%;height:100%">${T.hang()}</svg></div>` : ""}
+    sceneHost.innerHTML = `<div class="bs-scene" data-style="${vars}">
+      <div class="bs-wallpat" data-style="background-image:${T.pat};background-size:${T.patSize}"></div><div class="bs-sky">${T.sky}</div>
+      ${pref.hang ? `<div class="bs-garland" data-style="height:90px"><svg viewBox="0 0 800 90" preserveAspectRatio="xMidYMin slice" data-style="overflow:visible;width:100%;height:100%">${T.hang()}</svg></div>` : ""}
       ${T.lights && pref.lights ? `<div class="bs-lights"><svg viewBox="0 0 800 70" preserveAspectRatio="xMidYMin slice"><defs><filter id="bs-g"><feGaussianBlur stdDeviation="3.5"/></filter></defs><path d="${wire}" fill="none" stroke="#10151c" stroke-width="1.6" opacity=".7"/>${bulbs}</svg></div>` : ""}
       <canvas class="bs-fall"></canvas>
       <div class="bs-title"><b>Books read in ${pref.year}</b><span>${books.length} book${books.length === 1 ? "" : "s"}${pages ? ` · ${pages.toLocaleString()} pages` : ""}</span></div>
       ${shelves}</div>`;
+    // the page's security rules refuse style="" in markup, so the scene's colors and sizes are set from here
+    sceneHost.querySelectorAll("[data-style]").forEach((e) => (e.style.cssText = e.dataset.style));
     if (pref.fall) stopFalling = startFalling(sceneHost.querySelector(".bs-fall"), sceneHost.querySelector(".bs-scene"), T);
   }
 

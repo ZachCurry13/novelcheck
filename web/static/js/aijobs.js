@@ -7,6 +7,7 @@ import { renderAICards, box } from "./aijobscards.js";
 import { JOBS } from "./aijobsrank.js";
 import { setup, setField } from "./aisetup.js";
 import { tiersOf, renderTier } from "./aitiers.js";
+import { setBars } from "./progress.js";
 
 const vramKey = (u) => `nc:vram:${u}`; // the same place the Ollama finder remembers it
 const mem = (fn) => { try { return fn(); } catch { return ""; } };
@@ -42,10 +43,11 @@ export async function renderAIJobs(host, form, settings) {
     const pct = st.bench_total ? Math.round((100 * st.bench_done) / st.bench_total) : 0;
     const manual = tiers.flatMap((t) => t.jobs).map((j) => `<label class="block text-sm">${j.icon} ${j.title}<input data-job="${j.key}" value="${esc(val(j.key))}" class="input mt-1 w-full py-1 text-sm" placeholder="${j.key === "deep_read_model" ? "Same as rating books" : j.key === "vision_model" ? "Picked automatically" : ""}"></label>`).join("");
     host.innerHTML = `<div class="card space-y-2"><h3 class="text-lg font-semibold">🤖 AI</h3><p class="text-sm text-slate-400">Every rating goes down this list until one answers.</p>
-      ${st.benching ? `<div class="rounded-lg bg-slate-800/60 p-3"><p class="text-sm font-semibold">Testing… ${st.bench_done} of ${st.bench_total}</p><div class="my-1 h-2 overflow-hidden rounded bg-slate-800"><div class="h-2 bg-indigo-500" style="width:${pct}%"></div></div><p class="text-xs text-slate-400">Trying ${esc(st.bench_model || "")}. You can leave this page.</p></div>` : ""}
+      ${st.benching ? `<div class="rounded-lg bg-slate-800/60 p-3"><p class="text-sm font-semibold">Testing… ${st.bench_done} of ${st.bench_total}</p><div class="my-1 h-2 overflow-hidden rounded bg-slate-800"><div class="h-2 bg-indigo-500" data-pct="${pct}"></div></div><p class="text-xs text-slate-400">Trying ${esc(st.bench_model || "")}. You can leave this page.</p></div>` : ""}
       ${tiers.map((t) => renderTier(t, settings, infos[t.id], current).replace("</details></div>", `</details>${infos[t.id].error ? `<p class="text-sm text-amber-300">${esc(infos[t.id].error)}</p>` : ""}</div>`)).join("")}
       <p class="text-xs text-slate-400">"Read it right" means the answer matched on six well-known books, two short passages and one drawn cover: a good hint, not proof for your own books. Fit uses each model's file size plus about 1.5 GB of working room. "Use this" fills in a setting; press Save at the bottom to keep it.</p>
       <details class="pt-1"><summary class="cursor-pointer text-sm text-slate-400">More options</summary><div class="mt-2 space-y-3"><div class="space-y-2 rounded-lg bg-slate-800/60 p-3"><p class="font-semibold">Choose by hand</p>${manual}</div><div data-cards class="space-y-3"></div></div></details></div>`;
+    setBars(host);
     renderAICards(host.querySelector("[data-cards]"), settings, st, infos.main?.vram || 0);
     fresh = !!st.benching;
     if (st.benching) timer = setTimeout(paint, 4000);

@@ -26,8 +26,9 @@ export async function renderCleanupTab(host, state) {
       <div id="cu-abs-body" class="mt-2"></div></details></div>
     <div class="card space-y-2"><details id="cu-mem"><summary class="cursor-pointer font-semibold">Remembered ratings and covers (and how to forget them)</summary>
       <div id="cu-mem-body" class="mt-2"></div></details></div>
-    <div class="card space-y-1"><p class="font-semibold">Kindle tools</p><p class="text-sm text-slate-400">The Kindle remote, matching, books that left an e-reader, unknown Kindle books and Kindle backups are all in one place now.</p>
-      <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Open Kindle → Setup</a></div>
+    <div class="card space-y-1"><p class="font-semibold">Kindle tools</p><p class="text-sm text-slate-400">The Kindle remote, matching and the setup of e-readers are under Kindle. Books on e-readers that the library doesn't have, and the e-readers' backups, are under Admin.</p>
+      <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Open Kindle → Setup</a>
+      <a href="#/admin?tab=delivery" class="btn-ghost inline-flex">Open Admin → E-readers &amp; Delivery</a></div>
     <div class="card space-y-2"><details id="cu-up"><summary class="cursor-pointer font-semibold">⬆️ Upload e-books to Calibre and audiobooks to Audiobookshelf (experimental)</summary>
       <div id="cu-up-body" class="mt-2"></div></details></div></div>`;
   mountCleanup(host.querySelector("#cu-guided"));
