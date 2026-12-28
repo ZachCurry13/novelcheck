@@ -65,6 +65,12 @@ If you'd rather run the tunnel as its own TrueNAS app (for example because you a
 3. In Step 2, set the URL to `YOUR-TRUENAS-IP:30080` instead of `localhost:8080`.
 4. Leave **Remote access** in NovelCheck turned off.
 
+## Updates of the connector
+
+The connector is a program from Cloudflare (`cloudflared`) that gets a new version every few weeks. NovelCheck looks for one once a day while remote access is on. It downloads it with the connector's own update command, which checks the download, tries the new version out beside the one in use, and changes over only when it has reached Cloudflare. That interrupts remote access for a few seconds. A version that doesn't connect is dropped and tried again after a week.
+
+The newer version is kept in the `connector` folder of NovelCheck's data folder. If the page says that the data folder doesn't allow programs to run in it, the dataset is set to "exec off": the connector then stays at the version that came with NovelCheck. To go back to that version yourself, untick **Keep the connector up to date by itself** and click **Save & connect**.
+
 ## Troubleshooting
 
 - **Status stays "Starting" or shows "Retrying":** check the token. Copy it again from **Zero Trust → Networks → Tunnels → novelcheck → Configure**, paste it, and click **Save & connect**. The log box shows Cloudflare's messages.

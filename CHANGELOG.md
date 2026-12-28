@@ -4,6 +4,42 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.109]
+
+### 🔄 Your place in a book
+- **Your place follows you between different files of one book.** Progress sync knows a book only by its file. The same book from two sources was two books to it, and so was one that Calibre had written new details into, so the place stayed on one reader. NovelCheck now knows which files are the same book and gives each reader the newest place, named the way that reader's own file names it.
+- **A file that Calibre changed is recognized again.** Its fingerprint was taken only once. After this update NovelCheck looks at every book file once more in the background; it reads only a few kilobytes of each.
+- **A file an Xteink got from somewhere else** is recognized once the NovelCheck app or its sleep screen has said how far that book is.
+- **What it can't do:** an Xteink's own sync sends and asks for places only while you read with Wi-Fi on, and no app can set the page there. A copy with another text, a different edition for example, keeps its own place.
+- **Not tried on real readers yet**, only with made-up books.
+
+### 🔖 Nightstand
+- **Books you have no longer count as "not in your library".** A file on an e-reader now finds its library book by the words in its name too: "Glass Harbor, The", "Tidewater Chronicles 2", or title and author the wrong way round. Until now such files could end up on the Nightstand as entries of their own.
+- **The entries that are already there can be joined with your books.** They stand on one card at the top of the Nightstand, with ticks and **Join all**; nothing is joined by itself. The same card is under **Library → Find duplicates**. {admin}
+- **Joining two entries keeps everything.** Until now the stars, highlights, bookmarks and reading times of the entry that went away were lost. They move to the book that stays.
+- **A book your account's limits hide says so.** It just didn't open, and never reached an e-reader.
+
+### 📊 Reading stats
+- **Pages from an Xteink.** It counts the time, not the pages. NovelCheck now works them out from how far your place moved, and says "about". Where the place isn't known, there is still only the time.
+- **An Xteink's own sync shows the name you gave the reader**, not "GanCao", the name of its firmware.
+
+### 📚 Books and series
+- **A book's window shows the right book.** Pages are kept ready and renewed in the background, and while much was going on another book's details could end up in one.
+- **Find the missing books** in a series works again, and so does the notice about the next book of a series. Hardcover switched off the kind of search this used, and NovelCheck took the refusal for a bad token; the token was fine. It now uses Hardcover's own search, and takes a series only when its name and author fit. Tested against a stand-in, not against Hardcover itself.
+
+### 🌐 Remote access
+- **The Cloudflare connector keeps itself up to date** while NovelCheck runs. Once a day it looks for a newer version, checks the download, tries it beside the one in use, and changes over only when it connects. If the new one keeps stopping, the one that came with NovelCheck is used. The switch and the version are on the **Remote access** card. {admin}
+
+### ⚡ Less waiting
+- **Pages no longer wait for the disk.** Every change was written all the way to the disk before the next one could start, so while NovelCheck was busy in the background, a page could take seconds to answer. The price: after a power cut the last few changes may be missing. The database itself stays whole.
+- **Suggested Reads, matching e-reader files, and AI apps that read a book** have much less to work out each time.
+
+### 🔧 Smaller
+- **The Audiobookshelf cleanup stops when Audiobookshelf is gone**, for example while it restarts, and goes on another time. Before, it tried every book and noted an error for each. {admin}
+- **No false errors** for a book that was deleted while the smart library read it, or for an AI app that asks whether the connector can stream. {admin}
+- **The server report hides the secret in the wanted list's link.** If you gave a report to someone, make a new link under **Integrations → Share the wanted list**. {admin}
+- **Integrations** names the versions of the Kindle app and the Xteink app too. {admin}
+
 ## [2.1.108]
 
 ### 📱 The Xteink app 1.1.1
