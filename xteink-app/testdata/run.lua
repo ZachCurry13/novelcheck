@@ -40,18 +40,30 @@ function E.open(source, twist)
   E.reader:idle()
   E.draw()
 end
--- asleep puts the reader to sleep: the sleep screen is drawn at once, and again when it has its answer
-function E.asleep(name, reason, twist)
+-- asleep locks the reader. Its sleep screen has to be done after one drawing, without the network, so that the reader can be
+-- woken again at once. later goes on to the session after that, which may ask NovelCheck and is drawn again with the answer; it
+-- gives the seconds in between.
+local function session(name, reason, twist)
   E.reader.twist = twist
   E.reader:sleep(E.source('lockscreen.lua'), reason)
-  E.draw()
+  E.draw(name)
+end
+function E.asleep(name, twist)
+  session(name, 'first', twist)
+  local r = E.reader
+  assert(r.over and not r.dirty and not r.job and not r.hung and #r.timers == 0, 'the lock is not over after one drawing')
+end
+function E.later(name, twist)
+  local took = E.reader:sleeps_on()
+  session(name, 'timer', twist)
   E.reader:idle()
   E.draw(name)
   assert(E.reader.over, 'the sleep screen never says that it is done')
+  return took
 end
 function E.draw(name)
   local c = Canvas.new()
-  E.reader.app.on_draw(E.reader.ctx, c)
+  E.reader:call('drawing', E.reader.app.on_draw, E.reader.ctx, c)
   E.canvas = c
   local first = c.texts[1] and c.texts[1].s or 'an empty screen'
   for _, w in ipairs(c:check()) do
@@ -82,7 +94,7 @@ end
 function E.touch(x, y, gesture)
   local r = E.reader
   r.app.on_input(r.ctx, { type = 'pointer', phase = 'down', x = x, y = y })
-  r.app.on_input(r.ctx, { type = 'pointer', phase = 'up', gesture = gesture or 'tap', x = x, y = y })
+  r:call('a touch', r.app.on_input, r.ctx, { type = 'pointer', phase = 'up', gesture = gesture or 'tap', x = x, y = y })
 end
 -- tap touches the words on the screen and waits until the app rests (or not: later)
 function E.tap(text, later)
@@ -108,7 +120,7 @@ function E.find(text)
   error('“' .. text .. '” is on no page: ' .. words(), 2)
 end
 function E.key(k)
-  local kept = E.reader.app.on_input(E.reader.ctx, { type = 'key', key = k, phase = 'down' })
+  local kept = E.reader:call('a button', E.reader.app.on_input, E.reader.ctx, { type = 'key', key = k, phase = 'down' })
   E.reader.ms = E.reader.ms + 1000
   E.reader:idle()
   E.draw()
@@ -131,6 +143,7 @@ end
 
 local ok, err = xpcall(assert(loadfile(script, 't', E)), debug.traceback)
 if not ok then wrong[#wrong + 1] = err end
+for _, w in ipairs(E.reader.wrong) do if not seen[w] then seen[w], wrong[#wrong + 1] = true, w end end
 if #wrong > 0 then
   pcall(E.close) -- which writes the app's log
   local log = E.file('storage/log.json')

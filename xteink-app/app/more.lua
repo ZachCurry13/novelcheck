@@ -11,7 +11,7 @@ local X = require('update')
 local O = {}
 
 local function when(at) -- at counts like A.now().epoch
-  if not at then return 'Not yet' end
+  if (at or 0) == 0 then return 'Not yet' end
   local t = A.now()
   return 'Last: ' .. A.clock(at + t.here - t.epoch)
 end
@@ -28,7 +28,7 @@ The reader's own sync carries your place, highlights and bookmarks from one e-re
 
 It works by itself only while you read with Wi-Fi on. By hand: in a book, More, KOReader progress sync.
 
-With NovelCheck as sleep screen (under Settings here), your place and reading time also go to NovelCheck by themselves each time the reader goes to sleep.
+With NovelCheck as sleep screen (under Settings here), your place and reading time also go to NovelCheck by themselves, a few minutes after the reader went to sleep.
 
 Read the copy you downloaded from NovelCheck on every e-reader: the sync knows a book by its file.]]
 
@@ -59,6 +59,9 @@ local function gone()
       rows[i] = { b.title, b.author, function()
         M.ask(b.title, 'This book was on your reader and is not any more. What should NovelCheck do?', {
           { 'Keep it in my library', function() choose('keep', 'Kept.') end },
+          { 'Take it off my Nightstand', function()
+            require('home').remove(b.id, function() choose('keep', 'Off your Nightstand. It stays in your library.') end)
+          end },
           { "Don't show it to me any more", function() choose('hide', 'Hidden. Books I hid, under Settings, brings it back.') end },
           { 'Ask to delete it for everyone', function() choose('delete', 'Asked. An admin decides.') end } })
       end }

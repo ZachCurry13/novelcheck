@@ -36,7 +36,7 @@ end
 
 function T.unknown(b)
   M.ask(b.title, 'NovelCheck does not know this book on your reader, so it has no spice level here.', {
-    { 'Read it', function() if not R.open(b.title, b.author) then A.say('Open it from your library: this app could not.') end end },
+    { 'Read it', function() require('open')(b) end },
     { 'Find it in NovelCheck', function() T.find(b) end }, { 'Look it up online', function() require('find').lookup(b.title) end } })
 end
 

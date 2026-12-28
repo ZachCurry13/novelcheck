@@ -68,7 +68,7 @@ find('Settings')
 find('Restore from NovelCheck')
 draw('25-restore')
 tap('Restore')
-shows('1 file restored.')
+shows('1 file is back.')
 assert(file('card/Documents/Recipes.txt') == ('flour, sugar, butter\n'):rep(9000))
 assert(file('card/Pictures/Lighthouse.jpg') == 'newer')
 close()
@@ -91,6 +91,7 @@ draw('26-space')
 tap('Delete them here')
 shows('1 book deleted from this reader.')
 assert(not file('card/Downloads/The Lantern Keeper - Theo Marsh.epub'))
+assert(not file('files/the-lantern-keeper-theo-marsh.epub')) -- where it was moved to when it was opened
 key('back')
 hides('These left your reader') -- deleted here, so there is nothing to decide
 

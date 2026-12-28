@@ -2,6 +2,7 @@
 local A = require('app')
 local C = require('conf')
 local D = require('down')
+local K = require('card')
 local M = require('menu')
 local F = {}
 local INSIDE = { Downloads = true, Documents = true, Public = true }
@@ -9,7 +10,7 @@ local INSIDE = { Downloads = true, Documents = true, Public = true }
 -- named makes a folder of what someone typed: "Novels" goes into top, "Documents/Novels" where it says
 local function named(text, top)
   local parts = {}
-  for p in text:gmatch('[^/\\]+') do if p:find('[^ .]') then parts[#parts + 1] = D.safe(p, '') end end
+  for p in text:gmatch('[^/\\]+') do if p:find('[^ .]') then parts[#parts + 1] = K.safe(p, '') end end
   if not parts[1] then return nil end
   local first = parts[1]:sub(1, 1):upper() .. parts[1]:sub(2):lower()
   if INSIDE[first] then parts[1] = first else table.insert(parts, 1, top) end
@@ -24,22 +25,21 @@ function F.screen()
   A.at('looking for folders')
   A.try(function() A.ctx.budget:extend() end)
   for _, name in ipairs(D.FOLDERS) do
-    if D.takes(name) then
+    if K.takes(name) then
       shared[#shared + 1] = name
       top = top or INSIDE[name] and name
     end
   end
   if top then add(top .. '/NovelCheck') end
   for _, name in ipairs(shared) do add(name) end
-  if C.v.folder ~= '' then add(C.v.folder) end
+  if C.v.folder ~= '' and K.takes(C.v.folder) then add(C.v.folder) end
   for _, name in ipairs(shared) do
-    local got = INSIDE[name] and A.try(function() return D.folder(name):list() end)
-    for _, e in ipairs(type(got) == 'table' and got or {}) do
+    for _, e in ipairs(INSIDE[name] and K.list(name) or {}) do
       if type(e) == 'table' and e.dir and type(e.name) == 'string' and not e.name:find('^%.') then add(name .. '/' .. e.name) end
     end
   end
   local function pick(path)
-    if not D.takes(path) then return A.say('The reader does not let an app save there.') end
+    if not K.takes(path) then return A.say('The reader does not let an app save there.') end
     add(path)
     C.set('folder', path)
     A.say('New books go to ' .. path .. '.')

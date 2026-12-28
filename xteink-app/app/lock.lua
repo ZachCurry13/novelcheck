@@ -1,7 +1,9 @@
--- The sleep screen: the cover of the book being read, with the place in it on a card. When the reader goes to sleep it also tells
+-- The sleep screen: the cover of the book being read, with the place in it on a card. While the reader sleeps it also tells
 -- NovelCheck that place, the reading time and the passages sent from a book, so that nobody has to open the app for it. The reader
--- runs this file by itself in short sessions (some 15 seconds): one when it locks, then one an hour at most. A session may end
--- at any moment, so what matters is written down before the slow part. What it remembers is in lock.json.
+-- runs this file by itself in short sessions (some 15 seconds): one when it locks, later ones by its timer. The one at the lock
+-- only draws, once, and uses no network: someone may want to go on reading, and a real reader once could not be unlocked after
+-- one that asked the server and drew again. A few minutes later, if there is news, the next one sends it. A session may end at
+-- any moment, so what matters is written down before the slow part. What it remembers is in lock.json.
 local A = require('app')
 local B = require('report')
 local C = require('conf')
@@ -15,7 +17,7 @@ local function note(text)
   local t = A.now()
   K.log = K.log or {}
   K.log[#K.log + 1] = string.format('%s %02d:%02d %s', A.today(), t.hour, t.minute, text)
-  if #K.log > 20 then table.remove(K.log, 1) end
+  if #K.log > 40 then table.remove(K.log, 1) end
 end
 
 -- a problem is told once: with the next message, or by the app when it opens
@@ -33,13 +35,23 @@ function A.problem(text)
   noting = false
 end
 
-local function wake(sec) A.try(function() A.ctx.lock:set_interval(math.max(60, math.min(3600, sec))) end) end
+-- wake asks for the next session: sec seconds from now or somewhat later, an hour at most. The reader doesn't count from now but
+-- wakes when its clock shows a multiple of the interval, so this takes the one that comes round soonest after that.
+local function wake(sec)
+  local here, best, soonest = A.now().here, 3600, nil
+  for m = 4, 60 do
+    local rest = m * 60 - here % (m * 60)
+    if 1440 % m == 0 and rest >= sec and (not soonest or rest < soonest) then best, soonest = m * 60, rest end
+  end
+  A.try(function() A.ctx.lock:set_interval(best) end)
+end
 
--- tell sends what changed since the last time. Not more often than every five minutes, as short naps would keep Wi-Fi on; without
--- an answer it waits a quarter of an hour, and after a few of those an hour.
-local function tell()
-  wake(3600)
-  if not C.signed() or not A.ctx.net then return end
+-- tell sends what changed since the last time; at the lock it only asks for a session to do that in, SOON seconds later: the
+-- reader gives Wi-Fi to one session in three minutes (net_interval_sec in the manifest). Not more often than every five minutes,
+-- as short naps would keep Wi-Fi on; without an answer it waits a quarter of an hour, and after a few of those an hour.
+local SOON = 195
+local function tell(locking)
+  if not C.signed() then return end
   local got, now = B.downloads(C.read('books.json')), A.now().epoch
   local add, recent = R.index()
   for _, b in ipairs(R.recent()) do add(b) end
@@ -54,12 +66,16 @@ local function tell()
   key = key .. '|' .. last
   if key == K.key and not K.problem then return end
   local fails, since = K.fails or 0, now - (K.tried or 0)
-  local rest = fails == 0 and 300 or fails < 4 and 900 or 3600
-  if since >= 0 and since < rest then return wake(rest - since) end
+  local rest = since >= 0 and (fails == 0 and 300 or fails < 4 and 900 or 3600) - since or 0
+  if locking or rest > 15 then return wake(math.max(rest, SOON)) end -- the reader may wake some seconds early
 
   K.tried, K.fails = now, fails + 1 -- a session that is cut off counts as no answer
   save()
   wake(900)
+  if not A.ctx.net then -- a low battery, or it failed a few times
+    note('the reader gave no Wi-Fi')
+    return save()
+  end
   if book then
     book.last = A.today()
     for _, d in ipairs(days) do if R.same(d.title, book.title) then book.last = d.date end end
@@ -68,7 +84,7 @@ local function tell()
     days = days[1] and days, highlights = sent[1] and sent, problem = K.problem }
   local began = A.ms()
   local job, err = A.try(function()
-    return A.ctx.net:request({ url = C.v.server .. '/kosync/plugin/asleep', method = 'POST', timeout_ms = 20000, body = A.ctx.json:encode(body),
+    return A.ctx.net:request({ url = C.v.server .. '/kosync/plugin/asleep', method = 'POST', timeout_ms = 15000, body = A.ctx.json:encode(body),
       headers = { ['x-auth-user'] = C.v.user, ['x-auth-key'] = C.v.key, ['Accept'] = 'application/json', ['Content-Type'] = 'application/json' } }, function(c, r)
       A.ctx, waiting = c or A.ctx, false
       A.guard(function()
@@ -80,14 +96,16 @@ local function tell()
           if book then K.place = { title = book.title, percent = book.percent, at = K.at } end
           wake(3600)
         end
-        note(tostring(A.ctx.lock.reason) .. ': ' .. (d and 'sent' or 'not sent (' .. tostring(r.err or r.status) .. ')') .. ' in ' .. (A.ms() - began) // 100 / 10 .. ' s')
+        note((d and 'sent' or 'not sent (' .. tostring(r.err or r.status) .. ')') .. ' in ' .. (A.ms() - began) // 100 / 10 .. ' s')
         save()
       end)
       A.redraw()
     end)
   end)
   waiting = job ~= nil
-  if not job then note('not sent: ' .. tostring(err)) end
+  if waiting then return end
+  note('not sent: ' .. tostring(err))
+  save()
 end
 
 -- left is about how long the rest takes at this pace; nothing when the pace can't be right, as for a book begun on another reader
@@ -134,18 +152,25 @@ end
 function on_load(ctx)
   A.ctx = ctx
   A.guard(function()
+    wake(3600) -- first of all: else the reader comes back every three minutes, as the manifest has it
+    local began, locking = A.ms(), ctx.lock.reason ~= 'timer'
     C.load()
     K = C.read('lock.json') or {}
     if K.version ~= A.version then K.version, K.told = A.version, nil end
     K.ran = A.now().here
     save()
     book = R.current()
-    tell() -- before the cover, which takes a few seconds: Wi-Fi wakes up in the meantime
-    if not book then return end
-    local ok, still = pcall(function() return A.ctx.screen.gray_still end)
-    book.gray = ok and still == 4 or nil
-    -- the cover inside the book is sharp at this size; without one, the small one of the reader's library
-    pic = A.try(function() return A.ctx.reader:cover(book.id, { source = 'epub', max_w = 1200, max_h = U.H, gray = book.gray }) end) or R.cover(book.id)
+    if book then
+      local ok, still = pcall(function() return A.ctx.screen.gray_still end)
+      book.gray = ok and still == 4 or nil
+      -- the cover inside the book is sharp at this size; without one, the small one of the reader's library
+      pic = A.try(function() return A.ctx.reader:cover(book.id, { source = 'epub', max_w = 1200, max_h = U.H, gray = book.gray }) end) or R.cover(book.id)
+    end
+    tell(locking)
+    if locking then -- for whoever looks into a reader that would not wake up
+      note('locked, ready in ' .. (A.ms() - began) // 100 / 10 .. ' s, counter ' .. A.ms() // 1000)
+      save()
+    end
   end)
 end
 

@@ -61,14 +61,46 @@ function R.recent() return calls('books') or {} end
 function R.days(from, to) return calls('book_days', from, to) or {} end
 function R.cover(id) return A.try(function() return A.ctx.reader:cover(id) end) end
 
+-- library is the reader's library, a page at a time, and whether that is all of it. How many books a page may have is not the
+-- same everywhere, so it starts high, and what the reader refused is not asked for again.
+local asks, MOST = { { limit = 100 }, { limit = 50 }, { limit = 20 }, { status = 'unread', limit = 20 } }, 300
+local function library()
+  local out, seen, J = {}, {}, require('job')
+  while true do
+    local ask, n = asks[1], #out
+    local t = calls('library', { status = ask.status, limit = ask.limit, offset = n > 0 and n or nil })
+    if t then
+      local total = math.tointeger(t.total)
+      for _, b in ipairs(type(t.books) == 'table' and t.books or t) do
+        if type(b) == 'table' and not seen[b.id or b] then seen[b.id or b], out[#out + 1] = true, b end
+      end
+      if total and #out >= total or not total and #out - n < ask.limit then return out, true end
+      if #out == n or #out >= MOST then return out, false end -- the same page again: this reader has no way to the others
+    elseif n > 0 or not asks[2] then return out, false
+    else table.remove(asks, 1) end
+    J.rest()
+  end
+end
+
 -- load reads everything the reader lists, each book once. all_books are its reading statistics, where a book stays after its
--- file is gone; books are the last ones read, library is its library. here says that the book is on the reader: when library
--- names a book that was started, it lists more than unread books and can be trusted for that.
-function R.load()
+-- file is gone; books are the last ones read. here says that the book is on the reader: when library is whole and names a book
+-- that was started, it lists more than unread books and can be trusted for that. This takes a second or two on a real reader:
+-- with age, lists read less than so many seconds ago will do.
+function R.load(age)
+  local now = A.now().epoch
+  if age and R.at and now >= R.at and now - R.at < age then return end
   A.at("reading the reader's own lists")
   A.try(function() A.ctx.budget:extend() end)
-  local stats, last = calls('all_books') or {}, R.recent()
-  local shelf = calls('library', { sort = 'added', limit = 500 }) or calls('library', { sort = 'added', limit = 100 }) or {}
+  local J, began, took = require('job'), A.ms(), {}
+  local function timed(...)
+    took[#took + 1] = A.ms() - began
+    J.rest()
+    began = A.ms()
+    return ...
+  end
+  local stats = timed(calls('all_books') or {})
+  local last = timed(R.recent())
+  local shelf, whole = timed(library())
   R.all = {}
   local add, find = R.index()
   local seen, sure = {}, false
@@ -92,14 +124,19 @@ function R.load()
       end
     end
   end
-  if not sure then for _, b in ipairs(R.all) do b.here = true end end
-  lookup = find
-  R.counts = #stats .. ' with statistics, ' .. #last .. ' recent, ' .. #shelf .. ' in the library'
+  if not sure or not whole then for _, b in ipairs(R.all) do b.here = true end end
+  lookup, R.at = find, now
+  R.counts = string.format('%d with statistics, %d recent, %d in the library%s; %s ms', #stats, #last, #shelf, whole and '' or ' (not all)', table.concat(took, ' + '))
 end
 
 -- find gives the reader's own entry for a book that is here; with any also for one whose file is gone
 local function here(b) return b.here end
 function R.find(title, author, any) return lookup(title, author, not any and here or nil) end
+-- of does that for a book of a list. One the reader has under another title than NovelCheck brings that title along (own).
+function R.of(b)
+  local o = b.own or b
+  return R.find(o.title, o.author)
+end
 
 -- leave opens a page of the reader's own, which closes this app; it answers only when it refuses
 function R.leave(what, o)
@@ -107,21 +144,6 @@ function R.leave(what, o)
   local went, why = A.try(function() local _, no = A.ctx.system:open(what, o) return true, no end)
   if why then A.log('the reader did not open ' .. what .. ': ' .. tostring(why)) end
   return went and not why
-end
-
--- open opens a book; false when the reader doesn't list it (yet), or can't open it any more
-function R.open(title, author)
-  R.load()
-  local b = R.find(title, author)
-  if not b or not b.id then return false end
-  A.log('open ' .. b.title)
-  A.at(nil) -- the reader closes this app to open the book
-  local ok, err = A.try(function() return A.ctx.system:open('book', { id = b.id }) end)
-  if err then
-    A.problem('“' .. b.title .. '” did not open: ' .. tostring(err))
-    b.here = false
-  end
-  return not err and ok ~= false
 end
 
 return R

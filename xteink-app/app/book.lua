@@ -29,12 +29,6 @@ local function about(i) -- the text under the heads-up, a paragraph each
   return t
 end
 
-local function read(b)
-  if R.open(b.title, b.author) then return end
-  local g = D.got[tostring(b.id)]
-  A.say(g and 'Your library does not list it yet. The file is in ' .. g.folder .. ', in All Files.' or 'Open it from your library: this app could not find it there.')
-end
-
 local function ask(s, format)
   post('wish', { book_id = s.b.id, format = format }, function()
     A.say('Asked for. You will see it when it is there.')
@@ -52,9 +46,16 @@ local function free(s)
 end
 
 local function shelf(s, add)
-  post(add and 'nightstand' or 'nightstand/remove', { book_id = s.b.id }, function()
-    s.i.queue = add and 'queued' or nil
-    A.say(add and 'On your Nightstand.' or 'Taken off your Nightstand.')
+  local H = require('home')
+  local function now(queue, said)
+    s.b.queue = queue
+    if s.i then s.i.queue = queue end
+    A.say(said)
+  end
+  if not add then return H.remove(s.b.id, function() now(nil, 'Off your Nightstand. It stays in your library.') end) end
+  post('nightstand', { book_id = s.b.id }, function()
+    H.added(s.b.id)
+    now('queued', 'On your Nightstand.')
   end)
 end
 
@@ -63,7 +64,7 @@ local function first(s)
   local b, i = s.b, s.i or {}
   if D.now == b.id then return 'Downloading… ' .. (D.part > 0 and math.floor(D.part * 100) .. '%' or '') end
   if D.waits(b) then return 'Waiting to download' end
-  if D.have(b) then return 'Read it', function() read(b) end end
+  if D.have(b) then return 'Read it', function() require('open')(b) end end
   if b.url and D.opens(b.format) then return 'Download to this reader', function() D.get(b) end end
   if b.url then return "This reader can't open a " .. b.format:upper() end
   if i.pending then return 'Being rated now…' end
@@ -211,9 +212,9 @@ function B.open(b)
     end
     local label, fn = first(self)
     U.button(U.M, 584, 440, 58, label, fn, fn ~= nil)
-    local i = self.i or {}
+    local i = self.i or { queue = b.queue }
     local on = i.queue == 'queued' or i.queue == 'reading'
-    if self.i and not i.rating_only and not i.blocked and not i.pending then
+    if (self.i or on) and not i.rating_only and not i.blocked and not i.pending then
       U.button(U.M, 650, 318, 48, on and 'Remove from Nightstand' or 'Add to Nightstand', function() shelf(self, not on) end)
     end
     U.button(346, 650, 114, 48, 'Options', function() more(self) end)

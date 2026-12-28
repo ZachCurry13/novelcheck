@@ -150,12 +150,13 @@ export async function renderQueue(view, state) {
   };
 }
 
-// noFile says, before ▶ is pressed, that a book has nothing to deliver (a
-// paper book, one from an imported list, AZW3/MOBI only), so ▶ only marks it
-// as reading.
+// noFile says, before ▶ is pressed, that a book has nothing to deliver (one
+// the library doesn't have, a paper book, one from an imported list, AZW3/MOBI
+// only), so ▶ only marks it as reading.
 function noFile(i, user) {
   const method = user.delivery_method;
-  if (!i.owned || i.file === "send" || !["email", "koreader"].includes(method)) return "";
+  if (!i.owned) return user.role === "friend" ? "" : `<span class="block text-xs text-sky-300">Not in your library yet: ▶ marks it as reading</span>`;
+  if (i.file === "send" || !["email", "koreader"].includes(method)) return "";
   const why = i.file === "other" ? "AZW3/MOBI only, which Amazon won't take" : `No ${method === "email" ? "EPUB or PDF" : "file"} to send`;
   return `<span class="block text-xs text-slate-400" title="▶ marks it as reading without sending anything">${why}: ▶ marks it as reading</span>`;
 }
@@ -163,7 +164,6 @@ function noFile(i, user) {
 // On phones the row is the cover, two lines of title and small ▶ / ✕
 // buttons; tapping the cover or title opens the book's window.
 function queueRow(i, idx, user) {
-  const mine = i.owned || user.role === "friend"; // a friend reads her own copy: ▶ only marks it
   return `
     <li data-item="${i.id}" data-book="${i.book_id}" data-file="${esc(i.file || "none")}" class="card flex items-center gap-2 p-2 sm:gap-3 sm:p-3">
       <span class="drag-handle px-1" title="Drag to reorder" aria-label="Drag to reorder">⠿</span>
@@ -174,13 +174,12 @@ function queueRow(i, idx, user) {
           <span class="block truncate text-xs text-slate-400"><span data-pos>${idx + 1}</span> · ${esc(i.author || "Unknown author")}</span>
           ${deepBanner(i)}
           ${i.progress ? `<span class="block text-xs text-indigo-300">${pct(i.progress)}% read · ${ago(i.progress.at)}</span>` : ""}
-          ${mine ? noFile(i, user) : `<span class="block text-xs text-sky-300">Not in your library yet</span>`}
+          ${noFile(i, user)}
         </span>
       </button>
       <span class="hidden shrink-0 md:block">${classChip(i)}</span>
       <span class="flex shrink-0 flex-col items-center gap-1 sm:flex-row sm:gap-2">
-        ${mine ? `<button data-act="start" class="btn-primary h-10 w-10 p-0 sm:w-auto sm:px-4" title="Start reading" aria-label="Start reading">▶&#xFE0E;<span class="hidden sm:inline"> Start Reading</span></button>`
-          : `<a href="#/wishlist" class="btn-ghost h-10 w-10 p-0 sm:w-auto sm:px-3" title="Get a copy first" aria-label="Wishlist">⭐<span class="hidden sm:inline"> Wishlist</span></a>`}
+        <button data-act="start" class="btn-primary h-10 w-10 p-0 sm:w-auto sm:px-4" title="Start reading" aria-label="Start reading">▶&#xFE0E;<span class="hidden sm:inline"> Start Reading</span></button>
         <button data-act="hide" class="btn-ghost h-9 w-10 p-0" title="Put aside: off your Nightstand, still in your library" aria-label="Put aside">🙈</button>
         <button data-act="remove" class="btn-ghost h-9 w-10 p-0" title="Remove from your Nightstand" aria-label="Remove from your Nightstand">✕</button>
       </span>

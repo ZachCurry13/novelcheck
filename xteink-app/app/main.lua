@@ -5,6 +5,7 @@ local C = require('conf')
 local N = require('net')
 local R = require('reader')
 local D = require('down')
+local J = require('job')
 local S = require('sync')
 local T = require('trouble')
 
@@ -16,21 +17,27 @@ local ROOTS = {
 }
 function A.tab(name) if C.signed() then A.root(ROOTS[name]()) end end
 
--- start opens the first screen; the reader's own lists and the sync come after it has been drawn once
+-- start opens the first screen; the reader's own lists and the sync come after it has been drawn once, in steps with a pause
+-- after each: on a real reader they took two seconds together, in which no touch came through
 function A.start()
   if not C.signed() then return A.root(require('signin').screen()) end
   A.tab('Nightstand')
-  A.after(30, function()
+  A.after(30, function() J.go(function()
     R.load()
+    J.pause()
+    A.at('looking for the downloads')
     D.check()
     require('update').tidy()
-    A.top():again()
+    J.pause()
+    local s = A.top()
+    if s.again then s:again() end
+    J.pause()
     if not require('finish').check() then
       if D.line[1] then D.run() end
       require('settings').offer()
     end
     if S.due() then S.run() end
-  end)
+  end) end)
 end
 
 function on_load(ctx)
@@ -115,6 +122,7 @@ function on_resume(ctx)
   A.ctx = ctx
   if not A.drawn then return end
   A.guard(function()
+    A.log('on the screen again, counter ' .. A.ms() // 1000)
     S.asleep()
     if S.due() then S.run() end
     A.redraw()

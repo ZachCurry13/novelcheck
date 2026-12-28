@@ -149,7 +149,9 @@ function pump()
   local save = o.save or o.big and { to = 'files', name = BIG } or nil
   o.began = A.ms()
   A.at((o.method or 'GET') .. ' ' .. o.path:match('^[^?]*'))
-  send({ url = (o.base or b) .. o.path, method = o.method or 'GET', headers = headers, body = body, save = save, timeout_ms = (N.offline or o.again) and 12000 or o.timeout or 20000 },
+  -- the second try of a request is a short one, but not of a download: a large part of a book needs its time
+  local limit = (N.offline or o.again) and not o.save and 12000 or o.timeout or 20000
+  send({ url = (o.base or b) .. o.path, method = o.method or 'GET', headers = headers, body = body, save = save, timeout_ms = limit },
     function(r) finish(o, r) end)
 end
 

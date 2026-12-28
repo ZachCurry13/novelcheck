@@ -37,13 +37,13 @@ end
 -- sent is the line under the book being read
 function S.sent(b)
   local p = S.v.place
-  if p and p.title == b.title and p.percent == b.percent then return 'Sent to NovelCheck, ' .. A.clock(p.at) end
+  if p and p.title == b.title and p.percent == b.percent then return 'Sent to NovelCheck ' .. A.clock(p.at) end
   return S.busy and 'Sending to NovelCheck…' or 'Not sent to NovelCheck yet'
 end
 
 -- report says what is on the reader. NovelCheck notes a book as gone only when this app had downloaded it.
 function S.report()
-  R.load()
+  R.load(60)
   D.check()
   D.fresh = nil
   local rows, named = {}, {}
@@ -162,11 +162,12 @@ local function all(by_hand)
   local lost = passages()
   require('tasks').run(t.tasks or {})
   if C.v.nightstand then
-    local up, gone = S.ask({ path = '/kosync/plugin/up-next', big = true }), {}
+    local up, gone, list = S.ask({ path = '/kosync/plugin/up-next', big = true }), {}, {}
     for _, b in ipairs(up and up.books or {}) do
       local id = tostring(b.id)
-      if D.gone[id] then gone[id] = true elseif D.opens(b.format) then D.add(b) end
+      if D.gone[id] then gone[id] = true else list[#list + 1] = b end
     end
+    D.add(list)
     if up and next(D.gone) then -- one that left the Nightstand and is put there again comes again
       D.gone = gone
       C.write('gone.json', gone)

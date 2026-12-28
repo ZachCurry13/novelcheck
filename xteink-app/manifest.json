@@ -9,6 +9,6 @@
   "permissions": ["net", "reader", "folders"],
   "home": true,
   "requires": ["pointer"],
-  "lockscreen": { "enabled": true, "entry": "lockscreen.lua", "interval_sec": 3600, "net": true },
+  "lockscreen": { "enabled": true, "entry": "lockscreen.lua", "interval_sec": 180, "net": true, "net_interval_sec": 180 },
   "reader_actions": [{ "id": "send", "on": ["text"], "name": "To NovelCheck" }]
 }

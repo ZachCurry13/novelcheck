@@ -70,7 +70,7 @@ local function rest()
 end
 function A.at(what)
   if what == doing then return end
-  doing = what
+  doing, A.doing = what, what
   if not what then crashes = 0 end
   if A.drawn or what == 'opening' then keep() end
   if what and not resting then
@@ -95,7 +95,7 @@ function T.load()
     crashes = (tonumber(was.crashes) or 0) + 1
     A.problem('the app was closed in the middle of: ' .. doing)
   elseif was.open then A.log('the last visit had no end: asleep or switched off?') end
-  A.log('open, version ' .. A.version)
+  A.log('open, version ' .. A.version .. ', counter ' .. A.ms() // 1000)
   local k = C.read('lock.json')
   if k and k.problem then -- the sleep screen had one and could not tell it
     A.problem('on the sleep screen: ' .. k.problem)

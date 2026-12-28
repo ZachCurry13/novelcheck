@@ -3,7 +3,7 @@
 -- whether it does, so it is asked), else the steps by hand. Settings and downloads stay when it is installed over this one.
 local A = require('app')
 local C = require('conf')
-local D = require('down')
+local K = require('card')
 local J = require('job')
 local N = require('net')
 local M = require('menu')
@@ -44,7 +44,7 @@ function X.tidy()
   local S = require('sync')
   local f = S.v.fetched
   if not f or older(A.version, f.version) then return end
-  A.try(function() D.folder(f.folder):remove(f.name) end)
+  A.try(function() K.folder(f.folder):remove(f.name) end)
   A.try(function() A.ctx.files:remove(OWN) end)
   S.v.fetched = nil
   S.save()
@@ -70,16 +70,16 @@ function X.fetch()
   local S, v = require('sync'), X.new()
   if not v or X.here() then return true end
   local old = S.v.fetched
-  if old then A.try(function() D.folder(old.folder):remove(old.name) end) end
+  if old then A.try(function() K.folder(old.folder):remove(old.name) end) end
   local name, folder = 'NovelCheck-' .. v:gsub('[^%d.]', '') .. '.xtapp', nil
   for _, f in ipairs({ 'Downloads', 'Documents', 'Public' }) do
-    local d = not folder and D.folder(f)
+    local d = not folder and K.folder(f)
     if d and A.try(function() return d:write(name, 'x') end) then folder = f end
   end
   if not folder then return nil, 'No folder on this reader takes the file. Download it in NovelCheck and copy it over by USB.' end
   local path = '/kosync/plugin/xteink-app.xtapp?name=' .. N.enc(C.v.device) .. '&server=' .. N.enc(C.v.server)
-  local ok, err = D.save(path, 0, folder, name)
-  local f = D.folder(folder)
+  local ok, err = K.save(path, 0, folder, name)
+  local f = K.folder(folder)
   -- the reader checks the file again when it installs it; this catches an error page or a cut-off download
   local head = ok and A.try(function() return f:read(name, 0, 12) end) or ''
   if ok and (head:sub(1, 4) ~= 'XTAP' or #head < 12 or string.unpack('<i4', head, 9) ~= A.try(function() return f:size(name) end)) then ok, err = nil, 'The file did not arrive whole. Try again.' end
@@ -112,7 +112,7 @@ end
 -- get is the button: the installer or the steps, after fetching the file if it isn't here (any more)
 function X.get()
   local f, S = X.here(), require('sync')
-  if f and A.try(function() return D.folder(f.folder):exists(f.name) end) then
+  if f and A.try(function() return K.folder(f.folder):exists(f.name) end) then
     if f.direct then
       f.direct = false -- once: if it wasn't the installer that came up, the next tap shows the steps
       S.save()

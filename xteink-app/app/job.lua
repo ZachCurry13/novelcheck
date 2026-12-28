@@ -33,5 +33,7 @@ function J.wait(start)
 end
 
 function J.pause(ms) J.wait(function(done) A.after(ms or 1, done) end) end
+-- rest is a pause inside a job and nothing outside of one, for work that is done both ways
+function J.rest() if current then J.pause() end end
 
 return J

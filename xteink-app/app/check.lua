@@ -54,17 +54,31 @@ function K.text()
     c.files:remove('test.xtapp')
     return tostring(yes) .. (why and ' (' .. tostring(why) .. ')' or '')
   end))
+  for _, g in pairs(D.got) do
+    if g.folder ~= require('card').OWN then
+      add('can open a file in a shared folder', tried(function() return c.system:can_open('file', { name = g.name, folder = g.folder }) end))
+      add('and by its path', tried(function() return c.system:can_open('file', { name = g.folder .. '/' .. g.name }) end))
+      break
+    end
+  end
   add('font', tried(function() return c.fonts.small:measure('NovelCheck') .. '/' .. c.fonts.medium:measure('NovelCheck') .. '/' .. c.fonts.large:measure('NovelCheck') end))
   add('reading now', tried(function() return c.reader:current() end))
   local today = A.day()
-  for _, call in ipairs({ { 'books' }, { 'all_books' }, { 'library', { sort = 'added', limit = 500 } }, { 'library', { sort = 'added', limit = 100 } }, { 'library', { status = 'unread', limit = 20 } },
-    { 'days', A.date(today - 7), A.date(today) }, { 'book_days', A.date(today - 364), A.date(today) } }) do
-    local v = tried(function() return c.reader[call[1]](c.reader, call[2], call[3]) end)
-    add(call[1], type(v) == 'table' and #v .. ' × ' .. shape(v[1] or v) or v)
+  for _, call in ipairs({ { '', 'books' }, { '', 'all_books' }, { '', 'summary' }, { ' of 7 days', 'days', A.date(today - 7), A.date(today) }, { ' of a year', 'book_days', A.date(today - 364), A.date(today) },
+    { ' limit 100', 'library', { limit = 100 } }, { ' limit 50', 'library', { limit = 50 } }, { ' limit 20', 'library', { limit = 20 } }, { ' offset 1', 'library', { limit = 20, offset = 1 } },
+    { ' sort added', 'library', { limit = 20, sort = 'added' } }, { ' unread', 'library', { limit = 20, status = 'unread' } }, { ' reading', 'library', { limit = 20, status = 'reading' } }, { ' finished', 'library', { limit = 20, status = 'finished' } } }) do
+    local v = tried(function() return c.reader[call[2]](c.reader, call[3], call[4]) end)
+    local list = type(v) == 'table' and (type(v.books) == 'table' and v.books or v)
+    add(call[2] .. call[1], list and #list .. (v.total and ' of ' .. tostring(v.total) or '') .. ' × ' .. shape(list[1] or v) or v)
   end
-  for _, name in ipairs({ 'Pushed Books', 'Downloads', 'Documents', 'Public', 'Pictures', 'Music', 'Pushed Images', 'Pushed Fonts', 'Fonts' }) do
+  -- the last ones are guesses, to learn what else a backup could reach
+  for _, name in ipairs({ 'Pushed Books', 'Downloads', 'Documents', 'Public', 'Pictures', 'Music', 'Pushed Images', 'Pushed Fonts', 'Fonts', 'Books', 'Comics', 'Notes', 'Screenshots', 'Wallpapers', 'Dictionaries' }) do
     local f = tried(function() return c.files:folder(name) end)
-    local listed = type(f) ~= 'string' and tried(function() return #f:list() end)
+    local listed = type(f) ~= 'string' and tried(function()
+      local l = f:list()
+      if name == 'Downloads' then add('a file in ' .. name, l[1] or 'none') end
+      return #l
+    end)
     local wrote = type(f) ~= 'string' and tried(function()
       local ok, err = f:write('novelcheck-test.txt', 'ok')
       if ok then f:remove('novelcheck-test.txt') end
@@ -72,7 +86,7 @@ function K.text()
     end)
     add('folder ' .. name, listed and 'files ' .. tostring(listed) .. ', write ' .. tostring(wrote) or f)
   end
-  add('downloads', #D.line .. ' waiting, books go to ' .. (C.v.folder == '' and 'no folder yet' or C.v.folder))
+  add('downloads', #D.line .. ' waiting, books go to ' .. D.place()) -- which picks another one if apps can't write to the chosen one
   add('books', R.counts or 'not read yet')
   add('home address', C.v.home and C.v.home ~= '' and 'set' or 'none')
   return table.concat(out, '\n')

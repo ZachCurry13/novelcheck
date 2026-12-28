@@ -238,7 +238,7 @@ func TestXteinkApp(t *testing.T) {
 	})
 	var bodies string
 	_ = x.st.DB.Get(&bodies, `SELECT group_concat(body, '') FROM device_logs`)
-	for _, want := range []string{"XTEINK APP LOG (a check", "folder Documents: files 2, write true", "library: 3 × "} {
+	for _, want := range []string{"XTEINK APP LOG (a check", "folder Documents: files 2, write true", "library limit 100: nothing (invalid_argument)", "library limit 20: 3 of 3 × "} {
 		if !strings.Contains(bodies, want) {
 			t.Errorf("the logs lack %q", want)
 		}
@@ -280,6 +280,70 @@ func TestXteinkAppTellsItsProblems(t *testing.T) {
 	}
 	if strings.Contains(all, x.key()) {
 		t.Error("the logs hold the sign-in")
+	}
+}
+
+// The backup holds what an app can reach, and brings it back to a reader that was reset, with the books from NovelCheck.
+func TestXteinkBackupAndRestore(t *testing.T) {
+	x := newXteink(t)
+	u, _ := x.st.UserByName("admin")
+	code, _ := x.st.KosyncCode(u.ID, false)
+	x.source(xteinkapp.NewSignIn(x.srv.URL, "admin", code, "Sam's Xteink"))
+	x.run("reset.lua")
+	root := filepath.Join(x.data, "kindle-backup", itoa(u.ID), "Sam's Xteink")
+	for name, want := range map[string]bool{"Documents/a/b/c/d/e/deep.txt": true, "Downloads/Chess-1.0.xtapp": true, "Pushed Fonts/Serif.ttf": true,
+		"Downloads/NovelCheck-9.9.9 (1).xtapp": false, "Downloads/The Elm Tree - June Whitlock.epub": false} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(name))); (err == nil) != want {
+			t.Errorf("in the backup, %s: %v", name, err == nil)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "Documents", "list.txt")); string(b) != "[x] milk" {
+		t.Errorf("the edited file in the backup: %q", b)
+	}
+}
+
+// Many books, a slow reader, and a folder that takes no files.
+func TestXteinkAppWithManyBooks(t *testing.T) {
+	x := newXteink(t)
+	u, _ := x.st.UserByName("admin")
+	code, _ := x.st.KosyncCode(u.ID, false)
+	x.source(xteinkapp.NewSignIn(x.srv.URL, "admin", code, "Sam's Xteink"))
+	x.run("shelf.lua")
+	var bodies string
+	_ = x.st.DB.Get(&bodies, `SELECT group_concat(body, '') FROM device_logs`)
+	if strings.Contains(bodies, "slow: ") || !strings.Contains(bodies, "47 in the library; ") {
+		t.Errorf("the logs: %s", bodies)
+	}
+}
+
+// The whole Nightstand is fetched at once over a slow connection, and books are taken off it on the reader.
+func TestXteinkWholeNightstand(t *testing.T) {
+	x := newXteink(t)
+	u, _ := x.st.UserByName("admin")
+	for i := 1; i <= 60; i++ {
+		title := "Letter " + strconv.Itoa(i)
+		x.book(title, "Rosa Quill", "", 0, "epub", 3<<10, 0)
+		_ = x.st.Enqueue(u.ID, x.ids[title])
+	}
+	_ = x.st.Enqueue(u.ID, x.ids["Salt & Starlight: A Novel of the Outer Islands and the People Who Stayed There"])
+	x.st.HideQueuedBook(u.ID, x.ids["Winter at Fallow House"])
+	x.st.HideQueuedBook(u.ID, x.ids["The Quiet Harbor"])
+	code, _ := x.st.KosyncCode(u.ID, false)
+	x.source(xteinkapp.NewSignIn(x.srv.URL, "admin", code, "Sam's Xteink"))
+	x.run("nightstand.lua")
+
+	on := map[string]bool{}
+	items, _ := x.st.ListQueue(u.ID, false)
+	for _, it := range items {
+		on[it.Title] = true
+	}
+	if len(items) != 59 || on["The Lantern Keeper"] || on["Letter 1"] || on["Letter 2"] || !on["Letter 3"] {
+		t.Errorf("on the Nightstand: %d, %v", len(items), on)
+	}
+	var n int
+	_ = x.st.DB.Get(&n, `SELECT COUNT(*) FROM device_books WHERE book_id = ?`, x.ids["Letter 6"])
+	if p := x.st.ReadingProgress(u.ID)[x.ids["Letter 6"]]; p.Percent != 0.4 || n != 1 {
+		t.Errorf("a book the reader names by its file: %+v, on the reader %d times", p, n)
 	}
 }
 

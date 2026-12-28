@@ -11,8 +11,8 @@ import (
 )
 
 // A Kindle reader's Nightstand book with nothing Amazon takes (only on an
-// imported list, or only AZW3 in Calibre) says so, and ▶ marks it as
-// reading instead of failing to email it.
+// imported list, only AZW3 in Calibre, or not in the library at all) says so,
+// and ▶ marks it as reading instead of failing to email it.
 func TestStartReadingWithoutAFileToSend(t *testing.T) {
 	lib := t.TempDir()
 	srv, st := setupWith(t, func(s *api.Server) { s.Cfg.CalibreDir = lib })
@@ -28,7 +28,8 @@ func TestStartReadingWithoutAFileToSend(t *testing.T) {
 	p := filepath.Join(lib, "a.azw3")
 	_ = os.WriteFile(p, []byte("x"), 0o644)
 	_ = st.AddCopy(cal, azw, p, "azw3", "1")
-	for _, id := range []int64{onList, azw} {
+	nowhere, _ := st.UpsertBook("Not In The Library", "Author", "", "")
+	for _, id := range []int64{onList, azw, nowhere} {
 		admin.do("POST", "/api/queue", map[string]int64{"book_id": id}, true)
 	}
 
@@ -39,14 +40,16 @@ func TestStartReadingWithoutAFileToSend(t *testing.T) {
 		files[it["title"].(string)] = it["file"].(string)
 		ids[it["title"].(string)] = itoa(int64(it["id"].(float64)))
 	}
-	if files["Only On A List"] != "none" || files["Only Azw Three"] != "other" {
+	if files["Only On A List"] != "none" || files["Only Azw Three"] != "other" || files["Not In The Library"] != "none" {
 		t.Fatalf("files: %v", files)
 	}
-	res, out := admin.do("POST", "/api/queue/"+ids["Only On A List"]+"/start", nil, true)
-	if res.StatusCode != 200 || out["status"] != "reading" || !strings.Contains(out["delivery_note"].(string), "Nothing was sent") {
-		t.Fatalf("list book: %d %v", res.StatusCode, out)
+	for _, title := range []string{"Only On A List", "Not In The Library"} {
+		res, out := admin.do("POST", "/api/queue/"+ids[title]+"/start", nil, true)
+		if res.StatusCode != 200 || out["status"] != "reading" || !strings.Contains(out["delivery_note"].(string), "Nothing was sent") {
+			t.Fatalf("%s: %d %v", title, res.StatusCode, out)
+		}
 	}
-	res, out = admin.do("POST", "/api/queue/"+ids["Only Azw Three"]+"/start", nil, true)
+	res, out := admin.do("POST", "/api/queue/"+ids["Only Azw Three"]+"/start", nil, true)
 	if res.StatusCode != 200 || !strings.Contains(out["delivery_note"].(string), "AZW3") {
 		t.Fatalf("azw3 book: %d %v", res.StatusCode, out)
 	}

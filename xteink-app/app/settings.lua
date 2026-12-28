@@ -12,7 +12,9 @@ The reader asks whether NovelCheck may be the sleep screen. Tap OK there.
 
 It shows only while the reader's own setting is right: Settings, Display, Off wallpaper must be on Default.
 
-To try it, open a book, then put the reader to sleep. The cover comes up at once, and some ten seconds later the line at the bottom says that it is in step with NovelCheck.
+To try it, open a book, then put the reader to sleep. The cover comes up at once. A few minutes later, if the reader still sleeps, NovelCheck gets your place, and the line at the bottom says so.
+
+If the reader does not wake up: hold the power button for about ten seconds, let go, then turn it on again.
 
 Settings, NovelCheck as sleep screen, switches it off again.]]
 
@@ -80,14 +82,14 @@ end
 function T.offer()
   if C.v.offered or not A.ctx.lockscreen or asleep() then return end
   C.set('offered', true)
-  M.ask('Sleep screen', 'When the reader sleeps, it can show the cover of your book with your place in it. Each time it goes to sleep it then sends your place and reading time to NovelCheck by itself, without opening this app.', {
+  M.ask('Sleep screen', 'When the reader sleeps, it can show the cover of your book with your place in it. A few minutes later it then sends your place and reading time to NovelCheck by itself, without opening this app.', {
     { 'Use it', sleep }, { 'Not now' } })
 end
 
 -- space offers to delete downloads that are finished
 local function space()
   local done = {}
-  R.load()
+  R.load(60)
   D.check()
   for id, g in pairs(D.got) do
     local b = R.find(g.title, g.author)
@@ -112,8 +114,8 @@ local function about()
   local fw = A.try(function() return A.ctx.device.firmware end)
   A.go(M.page('About', 'NovelCheck for Xteink, version ' .. A.version .. '\nReader firmware ' .. tostring(fw or 'unknown') .. '\n\nServer: ' .. C.v.server .. '\nSigned in as ' .. C.v.user ..
     '\nAt home it uses: ' .. ((C.v.home or '') ~= '' and C.v.home or 'the same address (an admin can set a home address in NovelCheck)') ..
-    '\n\nNovelCheck syncs while it is open: when you open it, or after every book when it is the home screen. As the sleep screen it also sends your place, your reading time and what you picked in a book each time the reader goes to sleep. More than that an app can not do in the background on this reader.' ..
-    '\n\nThe backup holds the shared folders (Documents, Downloads, Public, Pushed Books, pictures, fonts), your settings here and your reading history. It can not reach books in other folders of the card or the settings of the reader itself.' ..
+    '\n\nNovelCheck syncs while it is open: when you open it, or after every book when it is the home screen. As the sleep screen it also sends your place, your reading time and what you picked in a book, a few minutes after the reader went to sleep. More than that an app can not do in the background on this reader.' ..
+    '\n\nThe backup holds what is in the shared folders (Documents, Downloads, Public, Pushed Books, pictures, music, fonts), your settings here, your reading history and the list of the books from NovelCheck, which a restore downloads again. It can not reach other folders of the card or the settings of the reader itself. Highlights and bookmarks go through the reader\'s own sync: More, Reading place.' ..
     '\n\nWhen something goes wrong, the app sends a note to your own NovelCheck by itself: what it was doing, its last steps (they can name books), the firmware and the battery. Never your password or sync key, and nothing goes to anyone else.', 'More'))
 end
 
@@ -144,9 +146,7 @@ function T.screen()
       end },
       { 'Free up space', 'Delete finished books from here', space },
       { 'Books I hid', 'Show them again', function() require('more').hidden() end },
-      { 'Restore from NovelCheck', 'Missing files and these settings', function()
-        M.ask('Restore', 'Bring back the files from the backup of “' .. C.v.device .. '” that are missing on this reader, and the settings of this app? Files that are here stay as they are.', { { 'Restore', require('backup').restore }, { 'Not now' } })
-      end },
+      { 'Restore from NovelCheck', 'Missing files, books and these settings', function() require('restore').ask() end },
       { 'Look for an update', 'This is version ' .. A.version, function()
         A.say('Looking…')
         require('job').go(function()

@@ -7,51 +7,66 @@ local function sent() -- how often it has asked NovelCheck
   return n
 end
 
--- the app was never opened: the sign-in inside the file is enough
+reader.later = 36000 - os.time() % 86400 -- it is ten in the morning: just before midnight the waiting times come out differently
+
+-- the app was never opened: the sign-in inside the file is enough. The lock only draws; some minutes later NovelCheck gets the news.
 mark(1, 'The Quiet Harbor', 'The light had been out for years.')
 asleep('35-asleep')
 shows('The Quiet Harbor')
 shows('Mara Ellison')
 shows('40%')
 shows('about 2 h 15 min left')
+hides('In step with NovelCheck')
+assert(sent() == 0)
+local took = later('35-asleep-later')
+assert(took >= 195 and took <= 240, took)
 shows('In step with NovelCheck · ')
 assert(canvas.texts[#canvas.texts].s:match('%d:%d%d [AP]M$'), canvas.texts[#canvas.texts].s)
 assert(sent() == 1 and reader.every == 3600)
 
--- nothing new: no Wi-Fi for that. A few pages on it waits until five minutes after the last time.
-asleep(nil, 'timer')
-assert(sent() == 1)
+-- nothing new: no Wi-Fi for that, and an hour's sleep. A few pages on it waits until five minutes after the last time.
+later()
+asleep()
+shows('In step with NovelCheck · ')
+assert(sent() == 1 and reader.every == 3600)
 local harbor = books.current
 harbor.percent, harbor.read_sec = 55, 6600
 books.days[2].sec = 3000
 asleep()
 shows('55%')
 shows('Last in step with NovelCheck')
-assert(sent() == 1 and reader.every <= 300 and reader.every > 200, reader.every)
+later()
+assert(sent() == 2)
+harbor.percent = 56
+asleep()
+took = later()
+assert(took >= 285 and sent() == 3, took)
 
--- by then there is no connection, so it tries again after a quarter of an hour
-reader.later, reader.offline = 301, true
-asleep('36-asleep-offline', 'timer')
+-- without a connection it tries again after a quarter of an hour, also when the reader was awake in between, or gives no Wi-Fi
+harbor.percent, reader.offline = 57, true
+asleep()
+later('36-asleep-offline')
 shows('Last in step with NovelCheck')
-assert(sent() == 2 and reader.every == 900)
+assert(sent() == 4)
 reader.offline = false
-asleep(nil, 'timer')
-assert(sent() == 2 and reader.every > 800)
-reader.later = 1300
-asleep(nil, 'timer')
+asleep()
+took = later(nil, function(ctx) ctx.net = nil end)
+assert(took >= 885 and sent() == 4, took)
+took = later()
 shows('In step with NovelCheck · ')
-assert(sent() == 3 and reader.every == 3600)
+assert(took >= 885 and sent() == 5 and reader.every == 3600, took)
+assert(file('storage/lock.json'):find('the reader gave no Wi%-Fi'))
 
 -- the app knows what the sleep screen sent. A passage of a book NovelCheck doesn't have stays until the app has said so.
 mark(2, 'Field Notes', 'Rain, all day.')
 mark(3, 'The Quiet Harbor', 'She counted the steps, and there was one more.')
-reader.later = 1900
 asleep()
-assert(sent() == 4 and #reader.inbox == 3)
+later()
+assert(sent() == 6 and #reader.inbox == 3)
 open()
 shows('“Field Notes” is not in NovelCheck yet. What you sent from it waits here.')
 tap('Not now')
-shows('Sent to NovelCheck, ')
+shows('Sent to NovelCheck ')
 tap('More')
 find('Settings')
 shows('1 passage waiting here')
@@ -65,10 +80,11 @@ shows('In step with NovelCheck.')
 close()
 
 -- a finished book, and none at all
-harbor.percent, harbor.finished, reader.later = 100, true, 2600
+harbor.percent, harbor.finished = 100, true
 asleep('37-asleep-finished')
 shows('Finished')
-assert(sent() == 5)
+later()
+assert(sent() == 7)
 books.current = nil
 asleep('38-asleep-no-book')
 shows('No book is open right now.')
@@ -85,6 +101,6 @@ asleep()
 Canvas.image = image
 books.cover, harbor.title = nil, 'A Book with a Title That Is Much Too Long for the Card at the Bottom of the Screen'
 asleep('39-asleep-no-cover')
-reader.later = 9000
-asleep(nil, nil, function(ctx) ctx.reader.book_days = nil end)
+asleep(nil, function(ctx) ctx.reader.book_days = nil end)
 assert(file('storage/lock.json'):find('book_days'), file('storage/lock.json'))
+later()

@@ -7,11 +7,10 @@ local N = require('net')
 local T = {}
 
 local function fetch(list)
-  local n = 0
   for _, b in ipairs(list) do
     if not D.opens(b.format) then return 'failed', '“' .. b.title .. '” is a ' .. tostring(b.format):upper() .. ', which this reader does not open.' end
-    if D.add(b) then n = n + 1 end
   end
+  local n = D.add(list)
   if n == 0 then return 'done', 'Already here.' end
   local got, bad = J.wait(function(done) D.run(done) end)
   if bad then return 'failed', got .. ' of ' .. n .. ' came. ' .. bad end

@@ -1,16 +1,39 @@
--- The first screen: the book being read, and the Nightstand under it.
+-- The first screen: the book being read, and the Nightstand under it. A book is taken off the Nightstand here too.
 local A = require('app')
 local U = require('ui')
+local C = require('conf')
+local D = require('down')
+local N = require('net')
 local R = require('reader')
 local P = require('pics')
 local L = require('lists')
 local X = require('update')
 local H = {}
+local CACHE = 'c-nightstand.json'
+local off = {} -- taken off since the list on the screen came from NovelCheck
+
+-- remove takes a book off the Nightstand: in NovelCheck, in the list kept here and in the line of downloads. What is on the
+-- reader stays there. done follows when that went well; a 404 says that it was not on it any more.
+function H.remove(id, done)
+  N.post('/kosync/plugin/nightstand/remove', { book_id = id }, function(_, err, status)
+    if err and status ~= 404 then return A.say(err) end
+    off[id] = true
+    D.forget(id)
+    local c = C.read(CACHE)
+    if c and c.list then
+      for i = #c.list, 1, -1 do if c.list[i].id == id then table.remove(c.list, i) end end
+      C.write(CACHE, c)
+    end
+    done()
+  end, true)
+end
+function H.added(id) off[id] = nil end
 
 function H.screen()
   local S = require('sync')
-  local now -- the book being read, unless it is finished
+  local now, is -- the book being read, unless it is finished; whether this is the reader's home screen
   local function look()
+    is = A.try(function() return A.ctx.system:is_home() end) == true
     now = R.current()
     if now and (now.finished or (tonumber(now.percent) or 0) >= 100) then now = nil end
     if now then P.reader(now.id) end
@@ -31,20 +54,37 @@ function H.screen()
     U.bar(160, 190, 236, 14, percent / 100)
     U.right(452, 185, percent .. '%', 'medium', true)
     U.text(160, 222, U.fit(S.sent(now), 'small', 292), 'small')
-    U.hit(16, 70, 448, 196, function()
-      if not R.open(now.title, now.author) then A.say('Open it from your library: this app could not.') end
-    end)
+    U.hit(16, 70, 448, 196, function() require('open')({ title = now.title, author = now.author, reader = now.id }) end)
     return 286
   end
   local function card()
     local y = now and reading() or U.TOP + 12
-    if not X.here() then return y end
-    U.button(16, y - 6, 448, 48, 'Version ' .. X.new() .. ' is here: install it', X.get, true)
-    return y + 56
+    if X.here() then
+      U.button(16, y - 6, 448, 48, 'Version ' .. X.new() .. ' is here: install it', X.get, true)
+      y = y + 56
+    end
+    if is then
+      U.button(16, y - 6, 448, 40, "The reader's own menu", function() if not R.leave('menu') then A.say('The reader did not open it.') end end, false, 'small')
+      y = y + 48
+    end
+    return y
   end
-  local o = L.screen({ title = 'NovelCheck', back = 'Nightstand', heading = 'Your Nightstand', tab = 'Nightstand', path = '/kosync/plugin/up-next', cache = 'c-nightstand.json',
+  local o
+  o = L.screen({ title = 'NovelCheck', back = 'Nightstand', heading = 'Your Nightstand', tab = 'Nightstand', path = '/kosync/plugin/up-next', cache = CACHE,
     empty = 'Nothing here yet. Find a book under New or Search and add it to your Nightstand.', top = card,
-    skip = function(b) return now ~= nil and R.same(b.title, now.title) end })
+    pick = function(d)
+      off = {}
+      local list = L.slim(d.books)
+      for _, b in ipairs(list) do b.queue = 'queued' end -- its page then has the way off the Nightstand at once
+      return list
+    end,
+    skip = function(b) return off[b.id] or now ~= nil and R.same(b.title, now.title) end,
+    remove = function(b)
+      H.remove(b.id, function()
+        o:see()
+        A.say('“' .. b.title .. '” is off your Nightstand. It stays in your library.')
+      end)
+    end })
   local open, again = o.open, o.again
   function o:open()
     look()

@@ -19,8 +19,9 @@ local function readable(text)
   end))
 end
 
--- problem writes down what went wrong and sends it to NovelCheck, at notes what the app is about to do: trouble.lua takes both
--- over, and the sleep screen (lock.lua) has a problem of its own. failed does it with an error and gives back its first line.
+-- problem writes down what went wrong and sends it to NovelCheck, at notes what the app is about to do (A.doing): trouble.lua
+-- takes both over, and the sleep screen (lock.lua) has a problem of its own. failed does it with an error and gives back its
+-- first line.
 function A.problem(text) A.log(text) end
 function A.at() end
 function A.failed(err)
@@ -105,7 +106,7 @@ function A.guard(fn, ...)
   inside = inside + 1
   local ok, a = A.run(fn, ...)
   inside = inside - 1
-  if began and A.ms() - began > 800 then A.log('slow: ' .. A.ms() - began .. ' ms') end
+  if began and A.ms() - began > 800 then A.log('slow: ' .. A.ms() - began .. ' ms, ' .. (A.doing or 'nothing noted')) end
   if ok then return a end
   A.wrong(a)
 end

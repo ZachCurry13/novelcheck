@@ -56,7 +56,7 @@ local function options(list)
     if #missing > 0 then
       rows[1] = { 'Get all ' .. #missing .. ' that are not here', 'They download one after another', function()
         A.back()
-        for _, b in ipairs(missing) do D.add(b) end
+        D.add(missing)
         D.run()
       end }
     end
@@ -92,24 +92,25 @@ end
 -- row draws a book: what can be done with it is on the right
 function L.row(b, y, o)
   local side, get
-  if o.side then side = o.side(b)
+  if o.editing then get = { 'Remove', 104, function() o.remove(b) end, 'small' }
+  elseif o.side then side = o.side(b)
   elseif D.now == b.id then side = D.part > 0 and math.floor(D.part * 100) .. '%' or 'Getting…'
   elseif D.have(b) then side = 'On reader'
   elseif D.waits(b) then side = 'Waiting'
   elseif not b.url then side = 'No file'
   elseif not D.opens(b.format) then side = b.format:upper()
-  else get = true end
-  local w = U.W - 2 * U.M - (get and 98 or U.width(side or '', 'small') + 14)
+  else get = { 'Get', 84, function() D.get(b) end } end
+  local w = U.W - 2 * U.M - (get and get[2] + 14 or U.width(side or '', 'small') + 14)
   U.text(U.M, y + 20, U.fit(b.title, 'medium', w, true), 'medium', true)
   U.text(U.M, y + 53, U.fit(under(b), 'small', w), 'small')
   if side then U.right(U.W - U.M, y + 38, side, 'small') end
   U.line(y + 90)
   U.hit(0, y, U.W, ROW, function() o.tap(b) end)
-  if get then U.button(376, y + 22, 84, 50, 'Get', function() D.get(b) end, true) end
+  if get then U.button(U.W - U.M - get[2], y + 22, get[2], 50, get[1], get[3], true, get[4]) end
 end
 
--- screen takes {title, heading, tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), empty, foot = {label, fn}}: top
--- draws above the list and gives where it ends, foot is a button after the last book
+-- screen takes {title, heading, tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), remove(b), empty, foot = {label,
+-- fn}}: top draws above the list and gives where it ends, remove takes a book off the list, foot is a button after the last book
 function L.screen(o)
   o.at, o.all, o.shown, o.total = 1, o.all or {}, {}, 0
   o.tap = o.tap or function(b) require('book').open(b) end
@@ -142,10 +143,18 @@ function L.screen(o)
     U.header(o.title, #A.stack > 1)
     local y = o.top and o.top() or U.TOP + 12
     if o.heading then
-      local n = #o.shown == o.total and '' or #o.shown .. ' of ' .. o.total
-      U.text(U.M, y, U.fit(o.heading, 'medium', 300, true), 'medium', true)
-      U.right(374, y + 3, n, 'small')
-      if #o.all > 0 then U.button(388, y - 6, 72, 36, 'Sort', function() options(o) end, false, 'small') end
+      local n = #o.shown == o.total and '' or #o.shown .. '/' .. o.total
+      local right = o.remove and 314 or 388
+      U.text(U.M, y, U.fit(o.heading, 'medium', right - U.M - (n ~= '' and U.width(n, 'small') + 12 or 0), true), 'medium', true)
+      U.right(right, y + 3, n, 'small')
+      o.editing = o.editing and #o.shown > 0
+      if o.remove and #o.shown > 0 then
+        U.button(326, y - 6, 68, 36, o.editing and 'Done' or 'Edit', function()
+          o.editing = not o.editing
+          A.redraw()
+        end, false, 'small')
+      end
+      if #o.all > 0 then U.button(402, y - 6, 58, 36, 'Sort', function() options(o) end, false, 'small') end
       y = y + 30
     end
     local per, foot = (U.BOTTOM + 4 - y) // ROW, not o.busy and o.foot

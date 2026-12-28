@@ -143,7 +143,7 @@ function F.mine()
   local function pick(d)
     local out, add, known = {}, R.index()
     for _, k in ipairs(d.books or {}) do add({ title = (k.own or '') ~= '' and k.own or k.title, author = k.own and k.own_author or k.author, k = k }) end
-    R.load()
+    R.load(60)
     for _, b in ipairs(R.all) do
       local k = (known(b.title, b.author) or {}).k or {}
       if b.here then
@@ -163,8 +163,7 @@ function F.mine()
   return L.screen({ title = 'On this reader', tab = 'More', heading = 'Your books here', path = '/kosync/plugin/kindle-mine?' .. N.dev(), saved = A.now().here, all = pick({}), pick = pick,
     side = function(b) return b.finished and 'Finished' or (b.percent or 0) > 0 and math.floor(b.percent) .. '%' or 'Not started' end,
     tap = function(b)
-      if b.id then book(b) elseif b.own then require('match').unknown(b)
-      elseif not R.open(b.title, b.author) then A.say('Open it from your library: this app could not.') end
+      if b.id then book(b) elseif b.own then require('match').unknown(b) else require('open')(b) end
     end })
 end
 

@@ -138,7 +138,7 @@ end
 function U.strip(state, n, of)
   if A.note then
     local lines = U.wrap(A.note, 'small', U.W - 2 * U.M, 2, true)
-    for i = 1, #lines do U.text(U.M, 701 + (i - 1) * 18 + (#lines == 1 and 8 or 0), lines[i], 'small', true) end
+    for i = 1, #lines do U.text(U.M, 697 + (i - 1) * 18 + (#lines == 1 and 12 or 0), lines[i], 'small', true) end
     return
   end
   if state then U.text(U.M, 709, U.fit(state, 'small', 290), 'small') end
