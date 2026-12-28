@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strings"
 )
 
 // Fix is what the cleanup (api/absclean.go) changes on one audiobook: only the fields that are set.
@@ -75,8 +74,9 @@ func (c *Client) ApplyFix(ctx context.Context, itemID string, f Fix) error {
 	return nil
 }
 
+// rights: the books were read with the same sign-in, so a write that is refused is about its permissions.
 func rights(err error) error {
-	if err != nil && (strings.Contains(err.Error(), "403") || strings.Contains(err.Error(), "Forbidden")) {
+	if errors.Is(err, ErrSignedOut) {
 		return ErrNoEditRights
 	}
 	return err
