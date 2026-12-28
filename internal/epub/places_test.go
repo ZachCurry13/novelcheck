@@ -41,7 +41,7 @@ func TestPlaces(t *testing.T) {
 	}
 	// The cover is the first part of the book; the entry without a file isn't one.
 	at("/body/DocFragment[2]/body/p[1]/text().0", 10, 20)
-	at("/body[1]/DocFragment[2]/body[1]/p[2]/text()[2].3", 20, 40)
+	at("/body[1]/DocFragment[2]/body[1]/p[2]/text()[2].3", 32, 40)
 	at("/body/DocFragment[2]/body/h1", 0, 10)
 	at("/body/DocFragment[2].0", 0, 40)
 	at("/body/DocFragment[3]/body/div[1]/p[2]/span/text().0", 60, 70)
@@ -54,13 +54,13 @@ func TestPlaces(t *testing.T) {
 	for fraction, want := range map[float64]string{
 		0:           "/body/DocFragment[2]/body/h1/text().0",
 		0.12:        "/body/DocFragment[2]/body/p[1]/text().0",
-		20.0 / 90:   "/body/DocFragment[2]/body/p[2]/text().0",
-		40.0 / 90:   "/body/DocFragment[3]/body/div[1]/p[1]", // begins with something else than text of its own
-		60.0 / 90:   "/body/DocFragment[3]/body/div[1]/p[2]",
+		20.0 / 90:   "/body/DocFragment[2]/body/p[2]/text()[1].0",
+		40.0 / 90:   "/body/DocFragment[3]/body/div[1]/p[1]/i/text().0", // begins with something else than text of its own
+		60.0 / 90:   "/body/DocFragment[3]/body/div[1]/p[2]/span/text().0",
 		70.0 / 90:   "/body/DocFragment[3]/body/div[1]/p[3]/text().0",
 		80.0 / 90:   "/body/DocFragment[3]/body/div[2]/text().0",
-		35.0 / 90:   "", // far into one long paragraph: its start would be a jump back
-		1 - 1.0/900: "",
+		35.0 / 90:   "/body/DocFragment[2]/body/p[2]/text()[2].6", // far into one long paragraph: its start would be a jump back
+		1 - 1.0/900: "/body/DocFragment[3]/body/div[2]/text().13",
 	} {
 		got := p.Near(fraction)
 		if got != want {
@@ -70,6 +70,32 @@ func TestPlaces(t *testing.T) {
 			if from, _, ok := p.At(got); !ok || math.Abs(from-fraction) > 0.021 {
 				t.Errorf("%q is at %.3f (%v), not %.3f", got, from, ok, fraction)
 			}
+			if f, _, ok := p.At(Numbered(got)); !ok || math.Abs(f-fraction) > 0.021 {
+				t.Errorf("%q is at %.3f (%v), not %.3f", Numbered(got), f, ok, fraction)
+			}
+		}
+	}
+	if got := Numbered("/body/DocFragment[3]/body/div/p[2]/span/text().7"); got != "/body/DocFragment[3]/body/div[1]/p[2]/span[1]/text()[1].7" {
+		t.Error(got)
+	}
+}
+
+// A book without paragraphs, as some conversions make them: only lines with a break after them. The names are the ones KOReader's
+// own engine gives such places: it counts white space between two breaks, and has what follows a break that isn't closed in it.
+func TestPlacesInLooseText(t *testing.T) {
+	line := strings.Repeat("ab cde ", 10) // fifty letters
+	p := placesOf(t, `<html><body>
+		`+line+`<br/>
+		<br/>`+line+`<br/>`+line+`</body></html>`,
+		`<html><body>`+line+`<br>`+line+`<br>`+line+`</body></html>`)
+	for i, want := range []string{"/body/DocFragment[2]/body/text()[1].0", "/body/DocFragment[2]/body/text()[3].0", "/body/DocFragment[2]/body/text()[4].0",
+		"/body/DocFragment[3]/body/text().0", "/body/DocFragment[3]/body/br/text().0", "/body/DocFragment[3]/body/br/br/text().0"} {
+		at := float64(i) / 6
+		if got := p.Near(at); got != want {
+			t.Errorf("%.3f: %q, want %q", at, got, want)
+		}
+		if from, to, ok := p.At(want); !ok || math.Abs(from-at) > 0.001 || math.Abs(to-at-1.0/6) > 0.001 {
+			t.Errorf("%s: %.3f to %.3f (%v)", want, from, to, ok)
 		}
 	}
 }

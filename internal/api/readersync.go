@@ -190,7 +190,7 @@ func (s *Server) handleSyncPlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices := []map[string]any{}
-	if p, ok := s.place(u, doc, asksFromXteink(r)); ok {
+	if p, _, ok := s.place(u, doc, asksFromXteink(r)); ok {
 		devices = append(devices, map[string]any{"device_id": p.DeviceID, "device": p.Device, "percentage": p.Percentage,
 			"progress": p.Progress, "position": nil, "timestamp": p.Timestamp})
 	}

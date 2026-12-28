@@ -43,7 +43,7 @@ func (s *Store) NewestPlace(userID, bookID int64, own KosyncProgress, deviceID s
 		WHERE b.user_id = ? AND b.book_id = ? AND b.ignored = 0 AND b.percent > 0 AND b.opened_at > 0
 		ORDER BY updated_at`, userID, userID, bookID, own.Document, deviceID, deviceID, AppDeviceID, xteink, userID, bookID)
 	for _, p := range rows {
-		if p.Timestamp > own.Timestamp && (p.DeviceID != AppDeviceID || p.Percentage > own.Percentage) {
+		if takesOver(p.Percentage, p.Timestamp, own.Percentage, own.Timestamp) && (p.DeviceID != AppDeviceID || p.Percentage > own.Percentage) {
 			own = p
 		}
 	}

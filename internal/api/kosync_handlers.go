@@ -98,7 +98,7 @@ func (s *Server) handleKosyncPut(w http.ResponseWriter, r *http.Request) {
 		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
 		return
 	}
-	s.notePlace(w, u, p.Document, p)
+	s.notePlace(w, u, p.Document, "sent", p)
 	kosyncJSON(w, http.StatusOK, map[string]any{"document": p.Document, "timestamp": p.Timestamp})
 }
 
@@ -108,8 +108,11 @@ func (s *Server) handleKosyncGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc := strings.ToLower(chi.URLParam(r, "document"))
-	if p, ok := s.place(u, doc, asksFromXteink(r)); ok {
-		s.notePlace(w, u, doc, p)
+	p, why, ok := s.place(u, doc, asksFromXteink(r))
+	if !ok {
+		p, why = store.KosyncProgress{}, strings.Replace(why, "its own place", "no place", 1)
+	}
+	if s.notePlace(w, u, doc, why, p); ok {
 		kosyncJSON(w, http.StatusOK, p)
 		return
 	}

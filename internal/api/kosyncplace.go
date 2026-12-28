@@ -16,12 +16,13 @@ import (
 // edition from elsewhere, or the same file after Calibre wrote new details into it. NovelCheck knows they are the same book and
 // answers with the newest place, named so that the file asked about has it: KOReader goes to the first page when it doesn't.
 
-// place is where someone is in the book a file holds (ok false: not known). xteink says that an Xteink asks.
-func (s *Server) place(u *store.User, document string, xteink bool) (store.KosyncProgress, bool) {
+// place is where someone is in the book a file holds (ok false: not known), and why it is that one, for the sync log. xteink
+// says that an Xteink asks.
+func (s *Server) place(u *store.User, document string, xteink bool) (p store.KosyncProgress, why string, ok bool) {
 	own, known := s.Store.Kosync(u.ID, document)
 	book := s.kosyncBook(u.ID, document)
 	if book == 0 {
-		return own, known
+		return own, "its own place", known
 	}
 	own.Document = document
 	best := s.Store.NewestPlace(u.ID, book, own, "", !xteink)
@@ -29,12 +30,16 @@ func (s *Server) place(u *store.User, document string, xteink bool) (store.Kosyn
 		best = own
 	}
 	if best == own && (xteink || !store.IsXteinkSync(own.Device)) { // how the Xteink's firmware names a place isn't published: another reader gets it checked
-		return own, known
+		return own, "its own place", known
 	}
+	from := fmt.Sprintf("; elsewhere %.1f%% on %s", best.Percentage*100, s.Store.DeviceName(u.ID, best.Device))
 	file, same := s.fileOf(document, book)
 	here := placesIn(file)
-	if here == nil || !same && !s.sameText(u, own, known, here) { // no file to look in, or another edition: a place in it says nothing about this one
-		return own, known
+	if here == nil {
+		return own, "its own place: no EPUB of it to look in" + from, known
+	}
+	if !same && !s.sameText(u, own, known, xteink, here) { // a place in another edition says nothing about this one
+		return own, "its own place: it may be another edition" + from, known
 	}
 	if !has(here, best) {
 		at := best.Percentage
@@ -44,23 +49,31 @@ func (s *Server) place(u *store.User, document string, xteink bool) (store.Kosyn
 			}
 		}
 		if best.Progress = here.Near(at); best.Progress == "" {
-			return own, known
+			return own, "its own place: the other has no name in this file" + from, known
 		}
 	}
 	best.Document = document
-	if !xteink {
+	best.Timestamp = max(best.Timestamp, own.Timestamp+1) // also when this reader only opened the book since
+	if xteink {
+		best.Progress = epub.Numbered(best.Progress)
+	} else {
 		best.Device = s.Store.DeviceName(u.ID, best.Device)
 	}
-	return best, true
+	return best, "the place from elsewhere" + from, true
 }
 
-// sameText says whether a copy that isn't in the library reads like the library's: the place kept for it is there too or,
-// without one another reader could open, it is an EPUB by its name on the reader.
-func (s *Server) sameText(u *store.User, own store.KosyncProgress, known bool, here *epub.Places) bool {
-	if epub.IsPlace(own.Progress) {
+// sameText says whether a copy that isn't in the library reads like the library's: the place kept for it is there too or, at the
+// start of the book, where a place it doesn't have takes nobody away, it is an EPUB by its name on the reader. The list of an
+// Xteink has no fingerprints; what is on it came from here.
+func (s *Server) sameText(u *store.User, own store.KosyncProgress, known, xteink bool, here *epub.Places) bool {
+	switch place := epub.IsPlace(own.Progress); {
+	case place && own.Percentage >= store.Started:
 		return has(here, own)
+	case known && !place && !store.IsXteinkSync(own.Device): // the page of a PDF
+		return false
 	}
-	return (!known || store.IsXteinkSync(own.Device)) && isEPUB(s.Store.ReaderFile(u.ID, own.Document))
+	name := s.Store.ReaderFile(u.ID, own.Document)
+	return isEPUB(name) || xteink && name == ""
 }
 
 func isEPUB(name string) bool { return strings.EqualFold(filepath.Ext(name), ".epub") }
@@ -103,14 +116,18 @@ func (s *Server) fileOf(document string, book int64) (file string, same bool) {
 
 var placeNumbers = regexp.MustCompile(`\d+`)
 
-// notePlace adds the last place a reader sent or got to what its sync asked for (synctrace.go): its form, without the numbers,
-// as that isn't published for the Xteink; who it is from; and whether NovelCheck knows the book.
-func (s *Server) notePlace(w http.ResponseWriter, u *store.User, document string, p store.KosyncProgress) {
-	known := "a book NovelCheck knows"
-	if s.Store.DocBookFor(u.ID, document) == 0 {
-		known = "a file NovelCheck doesn't know"
+// notePlace adds a place a reader sent or got to what its sync asked for (synctrace.go): which book, how far, the form of its
+// name, without the numbers, as that isn't published for the Xteink, who it is from, and why it is this one.
+func (s *Server) notePlace(w http.ResponseWriter, u *store.User, document, why string, p store.KosyncProgress) {
+	known := "a file NovelCheck doesn't know"
+	if id := s.Store.DocBookFor(u.ID, document); id > 0 {
+		known = fmt.Sprintf("book %d", id)
 	}
-	setDetail(w, fmt.Errorf("last: %s, a place like %q, signed %q", known, clipText(placeNumbers.ReplaceAllString(p.Progress, "#"), 80), clipText(p.Device, 40)))
+	if p.Progress == "" && p.Percentage == 0 {
+		setDetail(w, fmt.Errorf("%s: %s", known, why))
+		return
+	}
+	setDetail(w, fmt.Errorf("%s: %s, %.1f%%, a place like %q, signed %q", known, why, p.Percentage*100, clipText(placeNumbers.ReplaceAllString(p.Progress, "#"), 80), clipText(p.Device, 40)))
 }
 
 // asksFromXteink says whether an Xteink's own sync sends a request (the maker's firmware or CrossPoint).

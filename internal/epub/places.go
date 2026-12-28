@@ -2,12 +2,15 @@ package epub
 
 import (
 	"archive/zip"
+	"bytes"
 	"errors"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 )
@@ -31,14 +34,15 @@ type spot struct {
 	step
 	from, to int  // letters before it, and before what follows it
 	own      bool // it holds text itself, not only in blocks inside it
-	text     bool // and begins with it
+	length   int  // a stretch of text: how many characters
+	first    bool // and it is the first of its paragraph
 }
 
-// inline are the elements inside a line of text; void the ones nothing can be in.
-var (
-	inline = set("a abbr b bdi bdo big cite code data del dfn em font i ins kbd label mark q rp rt ruby s samp small span strike strong sub sup time tt u var")
-	void   = set("area base br col embed hr img input link meta param source track wbr image")
-)
+// text is what KOReader calls a stretch of text between two elements.
+const text = "text()"
+
+// inline are the elements inside a line of text.
+var inline = set("a abbr b bdi bdo big br cite code data del dfn em font i ins kbd label mark q rp rt ruby s samp small span strike strong sub sup time tt u var")
 
 func set(words string) map[string]bool {
 	out := map[string]bool{}
@@ -85,12 +89,19 @@ func (p *Places) part(n int, doc string) {
 			p.shut(open, 0)
 			return
 		case html.TextToken:
-			n := letters(z.Text())
-			if n == 0 || len(open) == 0 {
+			if len(open) == 0 {
 				continue
 			}
-			p.words(open)
+			words := z.Text()
+			in, n := open[len(open)-1], letters(words)
+			p.by[step{in, text, 0}]++ // KOReader counts the white space between two "<br/>" too
+			if n == 0 {
+				continue
+			}
+			add(step{in, text, p.by[step{in, text, 0}]})
 			p.total += n
+			at := &p.spots[len(p.spots)-1]
+			at.to, at.length, at.first = p.total, utf8.RuneCount(bytes.Join(bytes.Fields(words), []byte(" "))), p.first(open)
 		case html.StartTagToken, html.SelfClosingTagToken:
 			raw, _ := z.TagName()
 			name := string(raw)
@@ -106,7 +117,7 @@ func (p *Places) part(n int, doc string) {
 			}
 			if kind == html.SelfClosingTagToken {
 				z.NextIsNotRawText() // "<title/>": what follows isn't in it
-			} else if !void[name] {
+			} else { // one that is never closed, even a "<br>", has what follows inside it for KOReader
 				open = append(open, len(p.spots)-1)
 			}
 		case html.EndTagToken:
@@ -124,19 +135,16 @@ func (p *Places) part(n int, doc string) {
 	}
 }
 
-// words notes that text comes next: it belongs to the innermost block.
-func (p *Places) words(open []int) {
-	first := p.total
-	for i := len(open) - 1; i >= 0; i-- {
-		s := &p.spots[open[i]]
-		if i == len(open)-1 && s.from == first {
-			s.text = true
-		}
-		if !inline[s.name] {
+// first says whether a text is the first one of its paragraph, the innermost block.
+func (p *Places) first(open []int) bool {
+	for _, at := range slices.Backward(open) {
+		if s := &p.spots[at]; !inline[s.name] {
+			had := s.own
 			s.own = true
-			return
+			return !had
 		}
 	}
+	return false
 }
 
 // shut ends the elements from the ith on.
@@ -157,16 +165,28 @@ func letters(b []byte) int {
 	return n
 }
 
-var stepRE = regexp.MustCompile(`^([A-Za-z][\w:-]*|text\(\))(?:\[(\d{1,6})\])?(?:\.\d{1,7})?$`)
+var stepRE = regexp.MustCompile(`^([A-Za-z][\w:-]*|text\(\))(?:\[(\d{1,6})\])?(?:\.(\d{1,7}))?$`)
 
 // IsPlace says whether a name is one KOReader gives a place in an EPUB.
 func IsPlace(name string) bool {
 	return strings.HasPrefix(name, "/body") && strings.Contains(name, "/DocFragment[")
 }
 
-// At says how far into the book (0 to 1) the paragraph a place names begins and ends; ok is false when the book doesn't have it.
+var unnumbered = regexp.MustCompile(`^([^\[\].]+)(\.\d+)?$`)
+
+// Numbered writes a place with a number at every step, also where there is only one of a kind: ".../div[1]/p[7]/text()[1].0". An
+// Xteink's own sync writes them so.
+func Numbered(place string) string {
+	steps := strings.Split(place, "/")
+	for i := 4; i < len(steps); i++ { // after "/body/DocFragment[12]/body"
+		steps[i] = unnumbered.ReplaceAllString(steps[i], "$1[1]$2")
+	}
+	return strings.Join(steps, "/")
+}
+
+// At says how far into the book (0 to 1) a place is, and where its paragraph ends; ok is false when the book doesn't have it.
 func (p *Places) At(place string) (from, to float64, ok bool) {
-	in := -1
+	in, chars := -1, 0
 	for i, s := range strings.Split(strings.TrimPrefix(place, "/"), "/") {
 		m := stepRE.FindStringSubmatch(s)
 		if m == nil || (i == 0 || i == 2) && m[1] != "body" || i == 1 && m[1] != "DocFragment" {
@@ -175,41 +195,51 @@ func (p *Places) At(place string) (from, to float64, ok bool) {
 		if i == 0 || i == 2 {
 			continue
 		}
-		if m[1] == "text()" {
-			break
-		}
 		nth, _ := strconv.Atoi(m[2])
 		at, found := p.by[step{in, m[1], max(nth, 1)}]
+		if !found && m[1] == text {
+			break // the paragraph will do
+		}
 		if !found {
 			return 0, 0, false
 		}
 		in = at
+		chars, _ = strconv.Atoi(m[3])
 	}
 	if in < 0 {
 		return 0, 0, false
 	}
 	s := p.spots[in]
+	if s.length > 0 {
+		s.from += min(chars, s.length) * (s.to - s.from) / s.length
+	}
 	return float64(s.from) / float64(p.total), float64(s.to) / float64(p.total), true
 }
 
-// Near names the paragraph that far into the book, the way KOReader does ("" when no paragraph begins within 2 percent of it).
+// Near names the paragraph that far into the book, the way KOReader does. Where none begins within 2 percent of it, as in a
+// book without paragraphs, it is the character in the text.
 func (p *Places) Near(fraction float64) string {
-	want, best := int(math.Round(fraction*float64(p.total))), -1
+	want, best, line := int(math.Round(fraction*float64(p.total))), -1, -1
 	for i, s := range p.spots {
 		if s.from > want {
 			break
 		}
-		if s.own {
-			best = i
+		if s.name == text {
+			line = i
+			if s.first {
+				best = i
+			}
 		}
 	}
+	chars := 0
 	if best < 0 || want-p.spots[best].from > p.total/50 {
-		return ""
+		if best = line; best < 0 {
+			return ""
+		}
+		s := p.spots[best]
+		chars = min((min(want, s.to)-s.from)*s.length/(s.to-s.from), 8000) // KOReader cuts a text of more than 8192 characters in pieces
 	}
-	path := ""
-	if p.spots[best].text {
-		path = "/text().0"
-	}
+	path := "." + strconv.Itoa(chars)
 	for at := best; ; at = p.spots[at].in {
 		s := p.spots[at]
 		if s.in < 0 {

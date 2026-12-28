@@ -157,6 +157,23 @@ func TestPlaceAcrossCopies(t *testing.T) {
 	}
 	put(again, "/body/DocFragment[8]/body/p[1]/text().0", 0.7, "KindlePaperWhite5")
 	get(sent, kobo, "/body/DocFragment[8]/body/p[1]/text().0", 0.7, "KindlePaperWhite5")
+
+	// An Xteink got the book before Calibre wrote it anew. Its app lists no fingerprints, and its sync writes a number at every
+	// step. Having only opened the book there, at its start, takes nobody back to it.
+	before := tenChapters(t, filepath.Join(t.TempDir(), "e.epub"), "as it was before", "p")
+	st.SetDocBook(before, id)
+	get(before, xteink, "/body/DocFragment[8]/body/p[1]/text()[1].0", 0.7, "KindlePaperWhite5")
+	put(before, "/body/DocFragment[1]/body/p[1]/text()[1].0", 0.004, "GanCao")
+	get(before, xteink, "/body/DocFragment[8]/body/p[1]/text()[1].0", 0.7, "KindlePaperWhite5")
+	if out := call("GET", "/"+before, xteink, nil); out["timestamp"].(float64) <= float64(at) {
+		t.Fatalf("older than the start it takes over from: %v", out)
+	}
+	get(sent, kobo, "/body/DocFragment[8]/body/p[1]/text().0", 0.7, "KindlePaperWhite5")
+	if p := st.ReadingProgress(u.ID)[id]; p.Percent < 0.6 { // the list of its app said 62 percent
+		t.Fatalf("the book is shown at %v", p)
+	}
+	put(before, "/body/DocFragment[1]/body/p[4]/text()[1].0", 0.03, "GanCao") // read again from the start
+	get(before, xteink, "/body/DocFragment[1]/body/p[4]/text()[1].0", 0.03, "GanCao")
 }
 
 // srvIndex runs the fingerprint index over a library.

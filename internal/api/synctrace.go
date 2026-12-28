@@ -18,8 +18,9 @@ import (
 const syncTraceKeep = 40
 
 type syncTrace struct {
-	mu   sync.Mutex
-	seen map[string]*syncSeen
+	mu     sync.Mutex
+	seen   map[string]*syncSeen
+	places []string // the last ones asked for or sent, each with its time
 }
 
 type syncSeen struct {
@@ -58,6 +59,10 @@ func (t *syncTrace) add(r *http.Request, status int, note string) {
 	}
 	one.last, one.note = time.Now(), note
 	one.times++
+	if note != "" {
+		t.places = append(t.places, fmt.Sprintf("%s UTC %s %s", one.last.UTC().Format(time.DateTime), r.Method, note))
+		t.places = t.places[max(0, len(t.places)-syncTraceKeep):]
+	}
 }
 
 func (t *syncTrace) newestFirst() []string {
@@ -74,6 +79,9 @@ func (t *syncTrace) lines() []string {
 		if one.note != "" {
 			out[i] += ": " + one.note
 		}
+	}
+	for _, p := range slices.Backward(t.places) {
+		out = append(out, "  "+p)
 	}
 	return out
 }

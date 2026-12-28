@@ -114,7 +114,7 @@ func (s *Store) ReadingProgress(userID int64) map[int64]Progress {
 		WHERE d.user_id = ? AND d.book_id IS NOT NULL AND d.ignored = 0 AND d.percent > 0 AND d.opened_at > 0`, userID, userID, userID, userID, userID)
 	out := map[int64]Progress{}
 	for _, r := range rows {
-		if cur, ok := out[r.BookID]; !ok || r.At > cur.At {
+		if cur, ok := out[r.BookID]; !ok || takesOver(r.Percent, r.At, cur.Percent, cur.At) {
 			out[r.BookID] = Progress{Percent: r.Percent, Device: s.DeviceName(userID, r.Device), At: r.At}
 		}
 	}

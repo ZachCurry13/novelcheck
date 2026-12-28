@@ -17,6 +17,18 @@ import (
 // notes, thanks and a preview of the next book).
 const FinishedAt = 0.97
 
+// Started is how far into a book someone is reading it. A reader that has only opened it is at its start.
+const Started = 0.02
+
+// takesOver says whether a place in a book is the one to go by instead of another: the newer one is, but a reader that only
+// opened the book takes nobody back to its start.
+func takesOver(pct float64, at int64, was float64, wasAt int64) bool {
+	if pct >= Started != (was >= Started) {
+		return pct >= Started
+	}
+	return at > wasAt
+}
+
 // KosyncCode returns someone's sync code, making one when they have none
 // (or renew is set).
 func (s *Store) KosyncCode(userID int64, renew bool) (string, error) {
