@@ -27,7 +27,7 @@ An "Ink App" for the reader's own firmware. NovelCheck builds it as one `.xtapp`
 
 ## Backup and restore
 
-`backup.lua` copies what is in the shared folders to NovelCheck, once a day, in pieces that go on where they stopped. It leaves out books that came from NovelCheck, which has them, and NovelCheck's own installation files, which hold the sign-in. The firmware gives no change times, so files up to 64 KB are compared by their text and larger ones by their size. With them go the app's settings, a year of reading times and the list of downloaded books. `restore.lua` brings back what is missing and downloads those books again. A reader that never made a backup, but has one under its name in NovelCheck, is asked first: a new backup replaces the settings and the list.
+`backup.lua` copies what is in the shared folders to NovelCheck, once a day, in pieces that go on where they stopped. It leaves out books that came from NovelCheck, which has them, and NovelCheck's own installation files, which hold the sign-in. The firmware gives no change times, so files up to 64 KB are compared by their text and larger ones by their size. `sums.json` is the note of the last backup: NovelCheck is only asked about files that differ from it, and about all of them once a week or when it has lost its copies. Books the library has in the same format are noted there and not copied. With them go the app's settings, a year of reading times and the list of downloaded books. `restore.lua` brings back what is missing and downloads those books again. A reader that never made a backup, but has one under its name in NovelCheck, is asked first: a new backup replaces the settings and the list.
 
 ## Problems
 

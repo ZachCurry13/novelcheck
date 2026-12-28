@@ -11,7 +11,7 @@ local D = require('down')
 local K = require('card')
 local B = {}
 local FOLDERS = { 'Documents', 'Downloads', 'Public', 'Pushed Books', 'Pictures', 'Pushed Images', 'Pushed Fonts', 'Fonts', 'Music' }
-local PIECE, MOST = 65536, 1000000000
+local PIECE, MOST, WEEK = 65536, 1000000000, 604800
 B.OWN = 'NovelCheck app/'
 
 -- list adds the files of a folder and the folders in it. Whether list takes a folder is not known for every firmware: when it
@@ -64,13 +64,39 @@ local function send(S, f)
   return true
 end
 
+-- compare asks NovelCheck which files it wants, only about the ones that are new or changed since the last backup (sums.json), and
+-- about all of them once a week or when it has lost its copies. It gives the answer and the note of what NovelCheck has.
+-- shortcut: the firmware gives no change times. A small file goes again when its text is not the one noted, the app's own files
+-- always do; a larger one only when its size is another one, as reading all of it each day would take too long
+local function compare(S, files, by, all)
+  local was, now, ask, noted = C.read('sums.json') or {}, {}, {}, 0
+  for i, f in ipairs(files) do
+    by[f.path] = f
+    local small = f.size <= PIECE
+    if not f.own then f.sum = f.sum or small and K.md5(A.try(f.read, 0) or '') or '=' .. f.size end
+    local same = f.sum and f.sum == was[f.path]
+    if same and not all then now[f.path], noted = f.sum, noted + 1
+    else ask[#ask + 1] = { path = f.path, size = f.size, mtime = (f.own or small and not same) and 1 or nil } end -- 1 is never the time of NovelCheck's copy, so it takes this one
+    if i % 8 == 0 then J.pause() end
+  end
+  local r, err = S.post('kindle/check', { device = C.v.device, mode = 'backup', files = ask[1] and ask, noted = noted })
+  if not r then return nil, err end
+  if r.again and not all then return compare(S, files, by, true) end
+  if all then S.v.compared = A.now().epoch end
+  local wanted = {}
+  for _, path in ipairs(r.send or {}) do wanted[path] = true end
+  for _, q in ipairs(ask) do if not wanted[q.path] then now[q.path] = by[q.path].sum end end
+  r.have = (r.have or 0) + noted
+  return r, now
+end
+
 -- run makes a backup inside a job. By itself it works for four minutes at most and goes on the next time; asked for, it goes
 -- on until everything is there.
 function B.run(asked)
   local S = require('sync')
   if not S.v.newest then return nil, 'The backup needs a newer NovelCheck on the server.' end -- one that knows this app takes its pieces
   if not asked and not S.v.backup and not require('restore').first(S) then return nil, 'The backup waits for an answer.' end
-  local files, by, ours, sums, now = {}, {}, {}, C.read('sums.json') or {}, {}
+  local files, by, ours = {}, {}, {}
   for _, g in pairs(D.got) do ours[g.folder .. '/' .. g.name] = true end
   for _, name in ipairs(FOLDERS) do
     local f = K.folder(name)
@@ -78,25 +104,16 @@ function B.run(asked)
     if f then list(f, name, '', files, 1) end
     J.pause()
   end
-  own(files)
-  local ask = {}
-  A.at('comparing the files with the last backup')
-  for i, f in ipairs(files) do
-    if not ours[f.path] and not f.path:match('NovelCheck[^/]*%.xtapp$') then -- this app's own file holds the sign-in
-      by[f.path] = f
-      -- shortcut: the firmware gives no change times. A small file goes again when its text is not the one sent last, the app's
-      -- own files always do; a larger one only when its size is another one, as reading all of it each day would take too long
-      if f.size <= PIECE and not f.own then
-        f.sum = K.md5(A.try(f.read, 0) or '')
-        if f.sum == sums[f.path] then now[f.path] = f.sum end
-      end
-      ask[#ask + 1] = { path = f.path, size = f.size, mtime = (f.own or f.sum and not now[f.path]) and 1 or nil } -- 1 is never the time of NovelCheck's copy, so it takes this one
-    end
-    if i % 8 == 0 then J.pause() end
+  for i = #files, 1, -1 do -- not the books NovelCheck sent, and not this app's own file, which holds the sign-in
+    if ours[files[i].path] or files[i].path:match('NovelCheck[^/]*%.xtapp$') then table.remove(files, i) end
   end
-  local r, err = S.post('kindle/check', { device = C.v.device, mode = 'backup', files = ask })
-  if not r then return nil, err end
-  local start, sent, stop, why = A.now().epoch, 0, nil, nil
+  own(files)
+  A.at('comparing the files with the last backup')
+  local start = A.now().epoch
+  local r, now = compare(S, files, by, not S.v.compared or start < S.v.compared or start - S.v.compared > WEEK)
+  if not r then return nil, now end
+  start = A.now().epoch
+  local sent, stop, why = 0, nil, nil
   for i, path in ipairs(r.send or {}) do
     if not asked and A.now().epoch - start > 240 then
       A.log('backup: ' .. sent .. ' of ' .. #r.send .. ' files sent, the rest next time')

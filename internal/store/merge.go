@@ -52,6 +52,7 @@ var bookMoves = []string{
 	`UPDATE file_fingerprints SET book_id = ? WHERE book_id = ?`,
 	`UPDATE format_removals SET book_id = ? WHERE book_id = ?`,
 	`UPDATE device_books SET book_id = ? WHERE book_id = ?`,
+	`UPDATE backup_books SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE device_wrong SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE kindle_left SET book_id = ? WHERE book_id = ?`,
 	`UPDATE koreader_books SET book_id = ? WHERE book_id = ?`,

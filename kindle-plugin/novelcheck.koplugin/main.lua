@@ -591,7 +591,7 @@ function NovelCheck:downloadAll(quiet)
     end)
 end
 
-for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidynames", "search", "lookup", "updater", "devicereport", "bookshelfsrc", "highlights", "finishbook", "series", "kindlecopy", "tidybooks", "crashlogs", "kindletasks", "steps", "locked", "homeaddr", "freebooks", "leftbooks", "restore", "installapp", "hub", "tab" } do
+for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidynames", "search", "lookup", "updater", "devicereport", "bookshelfsrc", "highlights", "finishbook", "series", "backupnote", "kindlecopy", "tidybooks", "crashlogs", "kindletasks", "steps", "locked", "homeaddr", "freebooks", "leftbooks", "restore", "installapp", "hub", "tab" } do
     local ok, mod = loadOwn(name)
     if ok and type(mod) ~= "function" then
         ok, mod = false, "returned " .. type(mod) .. " instead of a function"

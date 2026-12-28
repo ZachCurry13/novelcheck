@@ -1,12 +1,13 @@
 --[[
 NovelCheck plugin: "Back up my Kindle" (apps, plugins, settings and books: everything on the Kindle's user storage
 except hidden and system folders and caches; see backupSkip on the server) and the older "Copy my Kindle" (only the
-books). Both send what NovelCheck does not have yet; a file is sent again when its size or change time differs.
+books). Both send what NovelCheck does not have yet; a file is sent again when its size or change time differs. A backup
+asks only about what changed since the last one (backupnote.lua).
 
 "Copy my Kindle". Looks through the whole device (every folder, not only the books KOReader
 opened) for e-book files and sends the ones NovelCheck does not have yet, one at a time, as they are: nothing is
-unlocked or changed. NovelCheck keeps every file and adds the unlocked ones to Calibre. Files that only look like
-books (this plugin's logs, KOReader's own folders) are left out. It resumes where it stopped, so a dropped
+unlocked or changed. A book the library has is not sent; one it doesn't have is kept and added to Calibre. Files that
+only look like books (this plugin's logs, KOReader's own folders) are left out. It resumes where it stopped, so a dropped
 connection costs nothing. It adds its functions to the NovelCheck plugin class (see main.lua).
 ]]
 
@@ -222,7 +223,7 @@ return function(NovelCheck)
                 self:findBooks(self:kindleRoot(), files, 0)
             end
         end)
-        local todo, sizes, mtimes = {}, {}, {}
+        local todo, sizes, mtimes, since = {}, {}, {}, nil
         local startSending, askBatch
         local function walk()
             if self.kindle_stop then
@@ -233,6 +234,7 @@ return function(NovelCheck)
                 for _i, f in ipairs(files) do
                     sizes[f.path], mtimes[f.path] = f.size, f.mtime
                 end
+                since = backup and self:sinceBackup(files) or { new = files, held = {}, save = function() end }
                 return UIManager:scheduleIn(0.02, function() askBatch(1) end)
             end
             UIManager:scheduleIn(0.02, walk)
@@ -242,14 +244,17 @@ return function(NovelCheck)
             if self.kindle_stop then
                 return give_up()
             end
-            if i > #files then
+            local asked = since.new
+            if i > #asked and i > 1 then
                 return startSending()
             end
             local list = {}
-            for j = i, math.min(i + 1999, #files) do
-                list[#list + 1] = { path = files[j].path, size = files[j].size, mtime = backup and files[j].mtime or nil }
+            for j = i, math.min(i + 1999, #asked) do
+                list[#list + 1] = { path = asked[j].path, size = asked[j].size, mtime = backup and asked[j].mtime or nil }
             end
-            local code, answer = self:request("/kosync/plugin/kindle/check", nil, json.encode{ device = self:deviceName(), mode = backup and "backup" or nil, files = list })
+            -- an empty list would arrive as an object: it is left out
+            local code, answer = self:request("/kosync/plugin/kindle/check", nil, json.encode{ device = self:deviceName(), mode = backup and "backup" or nil,
+                files = #list > 0 and list or nil, noted = since.noted })
             if code ~= 200 then
                 self:dlog("error", "kindle copy: NovelCheck answered " .. tostring(code))
                 if not quiet then
@@ -259,14 +264,26 @@ return function(NovelCheck)
                 return give_up()
             end
             local good, data = pcall(json.decode, answer)
-            for _k, p in ipairs((good and type(data) == "table" and type(data.send) == "table") and data.send or {}) do
-                todo[#todo + 1] = p
+            data = good and type(data) == "table" and data or {}
+            if data.again == true and since.noted then -- NovelCheck lost its copies: ask about every file
+                since = self:sinceBackup(files, true)
+                return UIManager:scheduleIn(0.02, function() askBatch(1) end)
+            end
+            local wanted = {}
+            for _k, p in ipairs(type(data.send) == "table" and data.send or {}) do
+                todo[#todo + 1], wanted[p] = p, true
+            end
+            for _k, f in ipairs(type(data.send) == "table" and list or {}) do
+                if not wanted[f.path] then
+                    since.held[f.path] = self:backupStamp(f.size, f.mtime)
+                end
             end
             UIManager:scheduleIn(0.02, function() askBatch(i + 2000) end)
         end
         -- 3. send what is missing, a piece at a time
         startSending = function()
             if #todo == 0 then
+                since.save()
                 if backup then
                     self.settings:saveSetting("last_backup", os.time())
                     self.settings:flush()
@@ -290,6 +307,7 @@ return function(NovelCheck)
         end
         local function finish(more)
             closeCur()
+            since.save()
             self.kindle_copy_running = false
             pcall(function() UIManager:allowStandby() end)
             if backup and more == 0 and failed == 0 and not self.kindle_stop then
@@ -354,6 +372,7 @@ return function(NovelCheck)
                 cur.tries = 0
                 if cur.offset >= cur.size then
                     sent = sent + 1
+                    since.held[cur.path] = self:backupStamp(cur.size, cur.mtime)
                     closeCur()
                 end
             elseif code == 409 then -- the server lost its place: start this file again

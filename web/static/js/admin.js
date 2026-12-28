@@ -64,7 +64,7 @@ export async function renderAdmin(view, state) {
     ${hasTab("cleanup") ? `<section data-panel="cleanup"><div id="cleanup-tab"></div></section>` : ""}
     ${hasTab("delivery") ? `<section data-panel="delivery" class="space-y-4">
       <div id="settings-delivery"></div>
-      ${can(u, "calibre") ? `<h2 class="text-lg font-semibold">Kindles of the family</h2>${kindleAdminHTML}` : ""}
+      ${can(u, "calibre") ? `<h2 class="text-lg font-semibold">E-readers of the family</h2>${kindleAdminHTML}` : ""}
       <div class="card space-y-1 text-sm${on(state.user, "koreader") ? "" : " module-off"}" data-module="koreader">
         <p class="font-semibold">KOReader</p>
         <p class="text-slate-400">Nothing to set up here: each reader finds their private catalog address and QR code under

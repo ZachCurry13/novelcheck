@@ -155,7 +155,7 @@ func (s *Server) healthItems() []healthItem {
 				issues = append(issues, note)
 				remind = &forgetDevice{UserID: d.UserID, Device: d.Device}
 			}
-			backedUp = backedUp || s.hasKindleBackup(d.UserID, d.Device)
+			backedUp = backedUp || s.hasKindleBackup(d.UserID, d.Device) || len(s.Store.BackupBooks(d.UserID, d.Device)) > 0
 			lastBackup = max(lastBackup, s.lastKindleBackup(d.UserID, d.Device))
 		}
 		if !stale && backedUp && lastBackup > 0 && time.Since(time.Unix(lastBackup, 0)) > 3*24*time.Hour {

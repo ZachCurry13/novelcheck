@@ -12,6 +12,13 @@ type laterSync struct {
 	accept  []int64
 }
 
+// syncPending says whether a read that syncSoon started is still going.
+func (s *Server) syncPending() bool {
+	s.later.mu.Lock()
+	defer s.later.mu.Unlock()
+	return s.later.running
+}
+
 func (s *Server) syncSoon(accept []int64) {
 	l := &s.later
 	l.mu.Lock()

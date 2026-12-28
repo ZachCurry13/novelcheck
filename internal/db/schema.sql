@@ -947,8 +947,18 @@ CREATE TABLE IF NOT EXISTS hc_more_cache (
     at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Book files found on a Kindle that NovelCheck has no book for: shown for review (Library cleanup), never added by
--- themselves, so no second copy of a book appears under a different name.
+-- Library books that were on an e-reader at its last backup: the library has the file, so the backup holds only this note.
+CREATE TABLE IF NOT EXISTS backup_books (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device  TEXT NOT NULL,
+    path    TEXT NOT NULL,                 -- where it is on the e-reader
+    size    INTEGER NOT NULL DEFAULT 0,    -- of the file there
+    book_id INTEGER REFERENCES books(id) ON DELETE SET NULL, -- NULL: it has left the library since
+    PRIMARY KEY (user_id, device, path)
+);
+
+-- Book files from an e-reader's backup that the library doesn't have. The ones marked to be added go into Calibre by themselves
+-- (api/backupadd.go); the others wait for an admin (E-readers & Delivery), with the reason in why.
 CREATE TABLE IF NOT EXISTS kindle_unknown (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

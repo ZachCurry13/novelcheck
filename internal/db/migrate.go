@@ -132,6 +132,8 @@ func migrate(d *sqlx.DB) error {
 		{"users", "content_warn", "TEXT NOT NULL DEFAULT ''"},       // Heads-up content keys (contentprefs.go)
 		{"users", "warn_spice", "INTEGER NOT NULL DEFAULT -1"},
 		{"hardcover_pushed", "day", "TEXT NOT NULL DEFAULT ''"},       // the finish day sent with it
+		{"kindle_unknown", "adding", "INTEGER NOT NULL DEFAULT 0"},    // 1: goes into Calibre by itself, 2: an admin chose it
+		{"kindle_unknown", "why", "TEXT NOT NULL DEFAULT ''"},         // why it waits for an admin
 		{"imported_reads", "by_device", "INTEGER NOT NULL DEFAULT 0"}, // 1: a reader's own "finished" mark, which can come days after the last page
 		{"imported_reads", "set_at", "INTEGER NOT NULL DEFAULT 0"},    // when the person set the day by hand (Unix seconds)
 		{"books", "published", "TEXT NOT NULL DEFAULT ''"},            // the day it came out, by Calibre ('' = unknown): the order of a series with novellas

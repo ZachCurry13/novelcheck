@@ -82,14 +82,14 @@ On a Kindle, KOReader's own Restart closes KOReader instead of reopening it; reo
 
 ## Copy my Kindle (NovelCheck 1.85 or newer, plugin 1.55.2)
 
-- The older books-only copy (no longer in the menu since plugin 1.62.0; **Back up** covers it, and NovelCheck's Kindle tasks can still ask for it) looks through the whole Kindle (every folder, not only what KOReader opened) for e-book files (EPUB, PDF, MOBI, AZW, AZW3, KFX and more) and sends the ones NovelCheck doesn't have yet. **Automatic > Copy my Kindle's books when online** does it by itself.
-- Files are copied exactly as they are, protected ones too; nothing is unlocked or changed. NovelCheck keeps every file in its `kindle-backup` folder and adds the ones that are not locked to Calibre (unless Calibre already has that title). Logs and other files that only look like books are left out.
+- The older books-only copy (no longer in the menu since plugin 1.62.0; **Back up** covers it, and NovelCheck's Kindle tasks can still ask for it) looks through the whole Kindle (every folder, not only what KOReader opened) for e-book files (EPUB, PDF, MOBI, AZW, AZW3, KFX and more) and sends the ones NovelCheck and its library don't have yet. **Automatic > Copy my Kindle's books when online** does it by itself.
+- Files are copied exactly as they are, protected ones too; nothing is unlocked or changed. NovelCheck keeps every file in its `kindle-backup` folder and adds a book the library doesn't have to Calibre, unless it is locked or may be there under another name (then an admin decides). Logs and other files that only look like books are left out.
 - One book at a time; if the connection drops it carries on next time.
 
 ## Back up the whole Kindle (NovelCheck 1.87 or newer, plugin 1.56.0)
 
-- **NovelCheck > Kindle care > Back up now** copies the Kindle's user storage to NovelCheck: KOReader and its plugins and settings (your reading progress, highlights and statistics too), KUAL and other launchers, fonts, dictionaries and your books. Hidden and system folders, caches and update downloads are left out. **Automatic > Back up my whole Kindle when online** does it once a day.
-- To restore on a new or reset Kindle (jailbroken, KOReader not needed first): in NovelCheck open **Library cleanup → Books copied from Kindles → Download everything (ZIP)**, plug the Kindle into a computer and unzip the ZIP into its top folder. The Kindle's own system and your Amazon account are not part of the backup.
+- **NovelCheck > Kindle care > Back up now** copies the Kindle's user storage to NovelCheck: KOReader and its plugins and settings (your reading progress, highlights and statistics too), KUAL and other launchers, fonts, dictionaries and your books. Hidden and system folders, caches and update downloads are left out. So are the books the library has in the same format: the backup notes them, and a restore takes them from the library. The plugin keeps a note of the last backup (a hidden file in KOReader's settings folder) and asks only about files that are new or changed; every file is compared once a week (plugin 1.81.0). **Automatic > Back up my whole Kindle when online** does it once a day.
+- To restore on a new or reset Kindle (jailbroken, KOReader not needed first): in NovelCheck open **Admin → E-readers & Delivery → E-reader backups → Everything (ZIP)**, plug the Kindle into a computer and unzip the ZIP into its top folder. The Kindle's own system and your Amazon account are not part of the backup.
 
 ## Tasks from the app (NovelCheck 1.91 or newer, plugin 1.59.0)
 

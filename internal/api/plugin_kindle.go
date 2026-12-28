@@ -11,12 +11,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // The KOReader plugin's "copy my Kindle" run: it lists every book file on the device (any folder, not only the ones
 // KOReader opened) and sends the ones this server doesn't have yet. Every file is kept as it is (protected ones too:
-// nothing is unlocked or changed) under /data/kindle-backup/<person>/<device>/. A file that is not locked is also
-// added to Calibre unless the library already has that title.
+// nothing is unlocked or changed) under /data/kindle-backup/<person>/<device>/. A book the library has isn't sent, only noted
+// (backupbooks.go); one it doesn't have goes into Calibre as well (backupadd.go).
 
 const maxKindleFile = 1 << 30
 
@@ -81,20 +83,13 @@ func kindleRel(p string) string {
 }
 
 func (s *Server) kindleDir(userID int64, device string) string {
-	d := strings.Map(func(r rune) rune {
-		if r == '/' || r == '\\' || r == 0 || r == ':' {
-			return '_'
-		}
-		return r
-	}, strings.TrimSpace(device))
-	if d == "" || d == "." || d == ".." { // ".." would be every person's backups
-		d = "kindle"
-	}
-	return filepath.Join(s.Cfg.DataDir, "kindle-backup", strconv.FormatInt(userID, 10), d)
+	return filepath.Join(s.Cfg.DataDir, "kindle-backup", strconv.FormatInt(userID, 10), store.BackupFolder(device))
 }
 
 // handlePluginKindleCheck: POST /kosync/plugin/kindle/check {"device", "files": [{"path", "size"}]} answers the
-// paths to send: books that are not on the server yet (same path and size) and not something that only looks like one.
+// paths to send: books that are not on the server yet (same path and size) nor in the library, and not something that only looks
+// like one. An e-reader that keeps a note of its last backup lists only what is new or changed, with how many files it left out
+// ("noted"); the answer "again" asks it for the whole list, as the server has no copies any more.
 func (s *Server) handlePluginKindleCheck(w http.ResponseWriter, r *http.Request) {
 	u := s.kosyncUser(w, r)
 	if u == nil {
@@ -108,13 +103,19 @@ func (s *Server) handlePluginKindleCheck(w http.ResponseWriter, r *http.Request)
 			Size  int64  `json:"size"`
 			Mtime int64  `json:"mtime"`
 		} `json:"files"`
+		Noted int `json:"noted"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&body); err != nil || len(body.Files) > maxKindleList {
 		kosyncJSON(w, http.StatusBadRequest, map[string]string{"message": "bad request"})
 		return
 	}
+	if body.Noted > len(s.Store.BackupBooks(u.ID, body.Device)) && !s.hasKindleBackup(u.ID, body.Device) {
+		kosyncJSON(w, http.StatusOK, map[string]any{"again": true, "send": []string{}})
+		return
+	}
 	root := s.kindleDir(u.ID, body.Device)
 	send, have, skipped := []string{}, 0, 0
+	var library []store.BackupBook
 	for _, f := range body.Files {
 		rel := kindleRel(f.Path)
 		backup := body.Mode == "backup"
@@ -127,12 +128,22 @@ func (s *Server) handlePluginKindleCheck(w http.ResponseWriter, r *http.Request)
 			have++
 			continue
 		}
+		if id := s.inLibrary(u, body.Device, rel); id > 0 {
+			library = append(library, store.BackupBook{Path: rel, Size: f.Size, BookID: id})
+			have++
+			continue
+		}
 		send = append(send, f.Path)
 	}
+	if err := s.Store.NoteBackupBooks(u.ID, body.Device, library); err != nil {
+		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
+		return
+	}
 	if len(send) == 0 {
+		_ = os.MkdirAll(root, 0o755)          // a backup of library books only is one too
 		s.noteKindleBackup(u.ID, body.Device) // nothing is missing: the backup is up to date
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"send": send, "have": have, "skipped": skipped})
+	kosyncJSON(w, http.StatusOK, map[string]any{"send": send, "have": have, "library": len(library), "skipped": skipped})
 }
 
 // handlePluginKindleFile: PUT /kosync/plugin/kindle/file?device=&path= with the file as the body.
@@ -169,27 +180,23 @@ func (s *Server) handlePluginKindleFile(w http.ResponseWriter, r *http.Request) 
 		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "can't save the file"})
 		return
 	}
-	kosyncJSON(w, http.StatusOK, s.finishKindleFile(r, u.ID, r.URL.Query().Get("device"), dest, rel, backup))
+	kosyncJSON(w, http.StatusOK, s.finishKindleFile(r, u, r.URL.Query().Get("device"), dest, rel, backup))
 }
 
 // finishKindleFile is what happens once a file is whole on the server: its change time is set (a backup), it is
-// marked locked or not, and a book is put on the Nightstand when NovelCheck knows it (or noted for review).
-func (s *Server) finishKindleFile(r *http.Request, userID int64, device, dest, rel string, backup bool) map[string]any {
+// marked locked or not, and a book is put on the Nightstand when NovelCheck knows it (or added to Calibre, or noted for review).
+func (s *Server) finishKindleFile(r *http.Request, u *store.User, device, dest, rel string, backup bool) map[string]any {
 	if m, _ := strconv.ParseInt(r.URL.Query().Get("mtime"), 10, 64); backup && m > 0 {
 		_ = os.Chtimes(dest, time.Unix(m, 0), time.Unix(m, 0)) // so the next check sees the file as unchanged
 	}
-	s.noteKindleBackup(userID, device)
+	s.noteKindleBackup(u.ID, device)
 	locked := kindleLocked(dest)
-	added := false
-	if !locked && !backup {
-		added = s.addKindleToCalibre(r, dest, path.Base(rel))
-	}
 	size := int64(0)
 	if fi, err := os.Stat(dest); err == nil {
 		size = fi.Size()
 	}
-	onShelf := s.kindleBookOnNightstand(userID, device, rel, size)
-	return map[string]any{"stored": true, "locked": locked, "added_to_calibre": added, "on_nightstand": onShelf}
+	onShelf := s.kindleBookOnNightstand(u, device, rel, size)
+	return map[string]any{"stored": true, "locked": locked, "on_nightstand": onShelf}
 }
 
 // handlePluginKindleChunk: PUT (or POST) /kosync/plugin/kindle/chunk?device=&path=&mode=&mtime=&offset=&total= with the next
@@ -257,7 +264,7 @@ func (s *Server) handlePluginKindleChunk(w http.ResponseWriter, r *http.Request)
 		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "can't save the file"})
 		return
 	}
-	out := s.finishKindleFile(r, u.ID, q.Get("device"), dest, rel, backup)
+	out := s.finishKindleFile(r, u, q.Get("device"), dest, rel, backup)
 	out["received"], out["done"] = offset+n, true
 	kosyncJSON(w, http.StatusOK, out)
 }

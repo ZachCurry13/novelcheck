@@ -44,7 +44,7 @@ func (s *Server) importDir() string {
 	return filepath.Join(s.Cfg.DataDir, "to-process")
 }
 
-// ImportLoop looks at the folder every few minutes (when an admin switched it on).
+// ImportLoop looks at the folder every few minutes (when an admin switched it on), and for books from backups that are to be added.
 func (s *Server) ImportLoop(ctx context.Context) {
 	t := time.NewTicker(importEvery)
 	defer t.Stop()
@@ -53,6 +53,7 @@ func (s *Server) ImportLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			s.addBackedUp(ctx)
 			if s.Store.SettingBool(keyImportOn) {
 				s.importOnce(ctx)
 			}

@@ -4,7 +4,14 @@ local function backup(says)
   find('Back up now')
   shows(says)
 end
-open()
+local asked -- what the last backup asked NovelCheck about
+open(nil, function(ctx)
+  local request = ctx.net.request
+  function ctx.net:request(o, fn)
+    if o.url:find('kindle/check', 1, true) then asked = o.body end
+    return request(self, o, fn)
+  end
+end)
 tap('Not now') -- the question about the sleep screen
 hides('Restore') -- a new reader, of which NovelCheck has nothing
 tap('New')
@@ -18,9 +25,12 @@ put('card/Documents/list.txt', '[ ] milk')
 put('card/Downloads/Chess-1.0.xtapp', 'XTAP of another app')
 put('card/Downloads/NovelCheck-9.9.9 (1).xtapp', 'XTAP with a sign-in')
 put('card/Pushed Fonts/Serif.ttf', 'a font')
-backup('Backed up 4 files.')
+put('card/Music/long.mp3', ('la'):rep(40000))
+backup('Backed up 5 files.')
+assert(asked:find('long.mp3', 1, true) and asked:find('"noted":0', 1, true), asked)
 put('card/Documents/list.txt', '[x] milk')
 backup('Backed up 1 file.')
+assert(asked:find('list.txt', 1, true) and not asked:find('long.mp3', 1, true) and asked:find('"noted":4', 1, true), 'only what changed: ' .. asked)
 tap('More')
 find('Settings')
 find('Ask for stars')
@@ -35,7 +45,7 @@ open()
 shows('NovelCheck has a backup of a reader with this name.')
 draw('55-restore-first')
 tap('Restore')
-shows("3 files and 1 book are back. 1 file can't be put back by an app.")
+shows("4 files and 1 book are back. 1 file can't be put back by an app.")
 draw('56-restored')
 assert(file('card/Documents/a/b/c/d/e/deep.txt') == 'far down' and file('card/Documents/list.txt') == '[x] milk' and file('card/Downloads/Chess-1.0.xtapp'))
 assert(#file(elm) == 3 * 1024 and file('storage/settings.json'):find('"stars":false', 1, true))

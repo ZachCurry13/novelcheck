@@ -26,6 +26,12 @@ becomes the release notes for that version and is shown in the app under
 - **A novella that ends early asks for its stars where the story ends**, in KOReader and in the Xteink app, instead of waiting for a last page you never reach.
 - **Find the missing books** looks up the side series as well.
 
+### 💾 Faster backups of your e-readers
+- **A backup leaves out the books the library has.** It only notes that they were on the e-reader. A restore takes them from the library, and so does the ZIP under **E-reader backups**. A book the library has only in another format is still copied, once.
+- **The e-reader keeps a note of its last backup** and asks NovelCheck only about files that are new or changed. Once a week, or when NovelCheck has lost its copies, it compares every file. This is in KOReader (plugin 1.81.0) and the Xteink app (1.2.0). The Kindle app (1.34.0) no longer reads every book from end to end just to list it.
+- **A book the library doesn't have now goes into Calibre by itself**, as EPUB where Calibre can make one; the file from the e-reader stays with it. To switch this off: **Admin → E-readers & Delivery → Books on e-readers that the library doesn't have**. {admin}
+- **Some wait for an admin there instead, with the reason:** a book that may be one the library has under another name, one that was removed from Calibre, one that is protected, and those of people who may not add books. PDFs stay in the backup only. This was tested against a stand-in for Calibre. {admin}
+
 ### 🔧 Smaller
 - **Audiobookshelf's "can't edit books" message** now comes when the account really lacks that permission. Before, it said that the sign-in was wrong; and a server that didn't answer could be taken for missing permission. {admin}
 - **Tidying titles no longer claims that Calibre's Content server and NovelCheck look at two different libraries** when a title was changed in Calibre a moment ago. NovelCheck now looks into the library folder first, and says it only when the folder really has another title. {admin}

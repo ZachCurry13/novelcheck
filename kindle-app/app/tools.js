@@ -18,7 +18,8 @@ function shellOut(cmd, out, limit, done) {
 function backupKindle(done) {
   var list = "/tmp/nc-bk-list.txt";
   note("Listing the books on this Kindle…");
-  shellOut("find /mnt/us/documents -type f 2>/dev/null | while IFS= read -r f; do printf '%s\\t%s\\n' \"$(wc -c < \"$f\")\" \"$f\"; done > " + list, list, 120, function (text) {
+  // stat, as wc reads every book from end to end on a Kindle
+  shellOut("find /mnt/us/documents -type f 2>/dev/null | while IFS= read -r f; do printf '%s\\t%s\\n' \"$(stat -c %s \"$f\" 2>/dev/null || wc -c < \"$f\")\" \"$f\"; done > " + list, list, 120, function (text) {
     if (text == null) return done(-1, 0, 0, 0);
     var files = [], lines = text.split("\n");
     for (var i = 0; i < lines.length; i++) {

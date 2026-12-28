@@ -2,7 +2,7 @@
 # NovelCheck app: copies new books from this Kindle to NovelCheck by itself, every 6 hours while the Kindle is on and
 # online, with no screen open. The app starts it ("start") each time it is opened; it ends at a restart of the Kindle
 # (open the app once afterwards) or when the file bg-off exists in the app's folder. It only sends books NovelCheck
-# does not have yet, the same ones the app's own backup would. Changes nothing on the Kindle. Log: bg-log.txt.
+# does not have yet (nor the library), the same ones the app's own backup would. Changes nothing on the Kindle. Log: bg-log.txt.
 
 APP=${NC_APP:-/mnt/us/extensions/novelcheck-app}
 ROOT=${NC_ROOT:-/mnt/us/documents}
@@ -20,19 +20,20 @@ H1="x-auth-user: $NCUSER"
 H2="x-auth-key: $NCKEY"
 
 log() { echo "$(date -u '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; if [ "$(wc -c < "$LOG")" -gt 20000 ]; then tail -c 10000 "$LOG" > "$LOG.new" && mv "$LOG.new" "$LOG"; fi; }
+size() { stat -c %s "$1" 2>/dev/null || wc -c < "$1"; } # stat, as wc reads the whole book
 enc() { sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/&/%26/g' -e 's/#/%23/g' -e 's/+/%2B/g' -e 's/?/%3F/g'; }
 
 pass() {
     LIST=/tmp/nc-bg-list.txt
     # Amazon's dictionaries and books named by Amazon's code (bought books) are not sent; names with a quote or backslash can't go in the JSON
     find "$ROOT" -type f 2>/dev/null | grep -v -i '/dictionaries/' | grep -v '["\\]' | grep -v -E '(^|[/_ -])B[0-9A-Z]{9}([_. -]|$)|_EBOK|_PDOC|_SAMPLE' > "$LIST"
-    JSON=$(while IFS= read -r f; do printf '{"path":"%s","size":%s},' "$f" "$(wc -c < "$f")"; done < "$LIST")
+    JSON=$(while IFS= read -r f; do printf '{"path":"%s","size":%s},' "$f" "$(size "$f")"; done < "$LIST")
     ANSWER=$(curl -sf -m 120 -X POST "$SERVER/kosync/plugin/kindle/check" -H "$H1" -H "$H2" -H "Content-Type: application/json" \
         --data "{\"device\":\"$DEVICE\",\"files\":[${JSON%,}]}") || { log "NovelCheck not reachable"; return; }
     SEND=$(printf '%s' "$ANSWER" | sed -n 's/.*"send":\[\([^]]*\)\].*/\1/p' | sed 's/","/\n/g; s/^"//; s/"$//')
     echo "$SEND" | while IFS= read -r f; do
         [ -n "$f" ] && [ -f "$f" ] || continue
-        [ "$(wc -c < "$f")" -le "$MAX" ] || continue
+        [ "$(size "$f")" -le "$MAX" ] || continue
         if curl -sf -m 900 -T "$f" -H "$H1" -H "$H2" "$SERVER/kosync/plugin/kindle/file?device=$(printf '%s' "$DEVICE" | enc)&path=$(printf '%s' "$f" | enc)" > /dev/null; then
             log "sent $(basename "$f")"
         else

@@ -18,10 +18,16 @@ import (
 // ones it sent there), send library books, move books into a folder. The plugin asks for the waiting ones (GET /kosync/plugin/tasks), does them, and
 // reports each (POST /kosync/plugin/tasks/result). Only these kinds exist; nothing else is ever run.
 
-// kindleBackedUp says whether the server holds a copy of a file with this name and size anywhere in a Kindle's copy.
-func (s *Server) kindleBackedUp(userID int64, device string) map[string]bool {
+// kindleBackedUp says whether the server holds a copy of a file with this name and size anywhere in a Kindle's copy, or the
+// library has the book.
+func (s *Server) kindleBackedUp(u *store.User, device string) map[string]bool {
 	have := map[string]bool{} // "name|size"
-	root := s.kindleDir(userID, device)
+	for _, b := range s.Store.BackupBooks(u.ID, device) {
+		if _, ok := s.libraryFile(u, b.BookID, ext(b.Path)); ok {
+			have[filepath.Base(b.Path)+"|"+strconv.FormatInt(b.Size, 10)] = true
+		}
+	}
+	root := s.kindleDir(u.ID, device)
 	_ = filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() || strings.HasSuffix(p, ".part") {
 			return nil
@@ -65,7 +71,7 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 		kind := s.Store.KindOfDevice(u.ID, device)
 		if device != "" {
 			all = s.Store.DeviceFiles(u.ID, device)
-			have = s.kindleBackedUp(u.ID, device)
+			have = s.kindleBackedUp(u, device)
 		}
 		if kind == store.XteinkSource {
 			removable = s.removable(all)
@@ -147,7 +153,7 @@ func (s *Server) handleKindleTasks(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, "pick a Kindle first")
 			return
 		}
-		have := s.kindleBackedUp(u.ID, device)
+		have := s.kindleBackedUp(u, device)
 		sizes := map[string]int64{}
 		files := s.Store.DeviceFiles(u.ID, device)
 		for _, f := range files {
