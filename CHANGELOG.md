@@ -4,6 +4,27 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.108]
+
+### 📱 The Xteink app 1.1.1
+- **Downloading a whole Nightstand no longer closes the app.** It saved its list of downloads anew for each book, which took so long that the reader closed it.
+- **Large books arrive.** The app asked for more time than the reader's firmware allows, so the request was refused, and the second try had 12 seconds. Books now come in parts with up to a minute for each, and in smaller parts over a slow connection.
+- **Take a book off your Nightstand on the reader:** **Edit** above the list, then **Remove**, or **Remove from Nightstand** on the book's page. It stays in your library, and a file that is already on the reader stays there. A book that was still waiting to be downloaded no longer comes.
+- **Read it** opens a book that was just downloaded. The reader's own library knows a book only after it was opened once, so the app could not open a new one. Now it opens the file itself. The first time, the file moves into the app's own folder for that, which takes a moment.
+- **The reader's own menu** has a button on the first screen while NovelCheck is the home screen.
+- **The sleep screen gets out of the way.** After going to sleep with NovelCheck as its sleep screen, a reader could not be unlocked for a while. The cause is not proven. So at that moment the app now does only what sleep screens known to be fine do: it draws the cover once and is done, without asking the server. If the reader still sleeps a few minutes later, it sends your place, your reading time and the passages you picked.
+- **If a reader does not wake up:** hold the power button for about ten seconds, let go, then turn it on again. **More → Settings → NovelCheck as sleep screen** switches the sleep screen off.
+- **The backup holds more:** what lies deeper inside folders, files up to 1 GB (before: 100 MB), a small file you edited even when its size stayed the same, and the installation files of other apps. Out of reach for any app: the other folders of the memory card, and the reader's own settings.
+- **A restore brings your books back.** What was missing before: books that came from NovelCheck are now downloaded again. And a reader that was reset, or has the app installed anew, asks whether to bring back its backup before a new one replaces it.
+- **It finds more of your books.** The reader's firmware refused the way the app asked for its library, so NovelCheck only heard of books that were opened lately. The app now asks in a way the firmware has answered.
+- **The first screen comes up faster.** The reader's lists are read afterward, a piece at a time.
+- **Downloads into Pushed Books** failed, because no app can write there. If that folder was chosen, books now go to one that works.
+- **How to get it:** the app finds this version at its next sync, and the button on its first screen shows the steps: **All Files**, the NovelCheck file, **OK**. Where the firmware lets an app open the installer, the button goes there directly.
+- **What a real reader has shown so far**, with the version before: the cover as sleep screen, syncing from there, reading times, the backup and the download of small books work. What is new in this version was only tested on a stand-in.
+
+### 🔖 Nightstand
+- **▶ is on every book.** A book that isn't in your library had none, so it could not be marked as being read there, a paper book for example. To put it on your wishlist, tap the book: its window has **Add to Wishlist**.
+
 ## [2.1.107]
 
 ### 📱 The Xteink app 1.1.0

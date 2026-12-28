@@ -1,5 +1,7 @@
 # Status
 
+- **2026-12-28:** 2.1.108 built on `fix/2.1.108-sleep-screen-unlock`: fixes for the Xteink app after its first days on a real X4 Pro (spec 357): downloading a whole Nightstand, large books, opening new downloads, taking books off the Nightstand on the reader, a sleep screen that only draws, a deeper backup with a restore. No dependency changed. All tests pass; nothing of it was tried on a real reader. Released at the owner's OK. Next: place sync between readers, books on the Nightstand that wrongly count as not in the library, and a tunnel connector that updates itself.
+
 - **2026-12-25 (later):** 2.1.107 built on `feat/2.1.107`: the Xteink app 1.1.0 (it syncs from the sleep screen, passages, a folder of its own, covers, wrong matches, deleting from the web), Reading stats from every reader (spec 356), and the heavy scenes built as 2.1.105 (spec 354). No dependency changed. All tests pass, and the pages were looked at in the browser with made-up data; nothing new was tried on a real reader. Released at the owner's OK the same day. Next: what the reader reports about itself.
 
 - **2026-12-25:** 2.1.106: an app for Xteink readers (spec 355). No dependency changed. The package installs on a real X4 Pro; what the app does there is only tested on a stand-in. Its reading time under Reading stats came with 2.1.107.
