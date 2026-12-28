@@ -189,8 +189,9 @@ func (s *Server) pushTitles(w http.ResponseWriter, r *http.Request, pushes []tit
 				renamed = append(renamed, "#"+strconv.Itoa(cid)+" is “"+have[cid]+"” there")
 				continue
 			}
-			if t, found := have[cid]; found && t == p.Title && seen[p.Book] != "" && seen[p.Book] != p.Title {
-				// The Content server already has the tidy title, yet the library NovelCheck reads still has the old one.
+			if t, found := have[cid]; found && t == p.Title && seen[p.Book] != "" && seen[p.Book] != p.Title && s.Syncer.TitleNow(cid) != p.Title {
+				// The Content server already has the tidy title, yet the folder NovelCheck reads still has the old one. (When the
+				// folder has it too, NovelCheck only hasn't read it again since: saving it once more does no harm.)
 				other = append(other, "#"+strconv.Itoa(cid))
 				continue
 			}

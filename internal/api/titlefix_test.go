@@ -5,10 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/jmoiron/sqlx"
+
+	"github.com/zachcurry13/novelcheck/internal/api"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -35,7 +39,8 @@ func TestTidyTitlesInCalibre(t *testing.T) {
 		}
 	}))
 	defer fake.Close()
-	srv, st := setup(t)
+	folder := ""
+	srv, st := setupWith(t, func(s *api.Server) { folder = s.Syncer.Dir })
 	admin := login(t, srv, "admin", "adminpass1")
 	cat, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
 	ids := map[string]int64{}
@@ -107,6 +112,20 @@ func TestTidyTitlesInCalibre(t *testing.T) {
 	skipped, _ = out["skipped"].([]any)
 	if res.StatusCode != 200 || out["fixed"].(float64) != 0 || len(skipped) != 1 || !strings.Contains(skipped[0].(string), "already shows the tidy title") || !strings.Contains(skipped[0].(string), "same library") {
 		t.Fatalf("a Content server that is ahead of NovelCheck's copy is explained: %d %v", res.StatusCode, out)
+	}
+
+	// The folder has the tidy title too, NovelCheck just hasn't read it again since: one library, and nothing to complain about.
+	cdb, err := sqlx.Open("sqlite", filepath.Join(folder, "metadata.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cdb.Exec(`CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT); INSERT INTO books VALUES (10, 'Sourcery')`); err != nil {
+		t.Fatal(err)
+	}
+	cdb.Close()
+	before := st.CountTitleFixes()
+	if res, out = admin.do("POST", "/api/admin/title-fixes", map[string]any{"ids": []int64{src}}, true); res.StatusCode != 200 || out["fixed"].(float64) != 1 || st.CountTitleFixes() != before-1 {
+		t.Fatalf("a title changed in Calibre a moment ago: %d %v", res.StatusCode, out)
 	}
 
 	// Admins only; titles are required.

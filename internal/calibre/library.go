@@ -149,6 +149,19 @@ func (s *Syncer) LibraryDir() string {
 	return s.Dir
 }
 
+// TitleNow is a book's title in the library folder at this moment, which can be newer than what NovelCheck last read ("" when
+// it can't be told).
+func (s *Syncer) TitleNow(id int) string {
+	cdb, err := OpenReadOnly(s.LibraryDir())
+	if err != nil {
+		return ""
+	}
+	defer cdb.Close()
+	var title string
+	_ = cdb.Get(&title, `SELECT title FROM books WHERE id = ?`, id)
+	return title
+}
+
 // SetLibrary validates rel, saves it, and re-syncs from the new location.
 // Copies from the previous library are dropped first so book ids from two
 // different Calibre libraries can't be confused; books present in both keep
