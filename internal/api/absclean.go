@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -67,7 +66,7 @@ func (s *Server) CleanAudiobooks(ctx context.Context, limit int) (string, error)
 		case f.Empty():
 		case m.certain && auto:
 			if err := c.ApplyFix(ctx, m.it.ID, f); err != nil {
-				if errors.Is(err, audiobookshelf.ErrNoEditRights) {
+				if audiobookshelf.Stops(err) {
 					return "", err
 				}
 				log.Printf("audiobookshelf cleanup %q: %v", m.it.Title, err)

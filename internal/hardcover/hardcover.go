@@ -7,6 +7,7 @@ package hardcover
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -145,8 +146,16 @@ func (c *Client) doOnce(ctx context.Context, query string, out any) error {
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	switch resp.StatusCode {
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized:
 		return errors.New("Hardcover didn't accept the token: copy it again from hardcover.app → Settings → Hardcover API (tokens can expire)")
+	case http.StatusForbidden: // the token is good, but this isn't allowed (any more), or not with this token
+		var no struct {
+			Error   string `json:"error"`
+			Why     string `json:"error_description"`
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(raw, &no)
+		return fmt.Errorf("Hardcover refused this request: %s", cmp.Or(no.Why, no.Message, no.Error, resp.Status))
 	case http.StatusTooManyRequests:
 		return ErrTooMany
 	}

@@ -53,4 +53,10 @@ func TestStartReadingWithoutAFileToSend(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(out["delivery_note"].(string), "AZW3") {
 		t.Fatalf("azw3 book: %d %v", res.StatusCode, out)
 	}
+	// Rated over their own limits since: still on the list, but it opens nowhere and no reader gets it, and the list says why.
+	st.DB.MustExec(`UPDATE users SET hide_open_door = 1`)
+	st.DB.MustExec(`UPDATE books SET classification = 'Open Door', status = 'analyzed' WHERE id = ?`, azw)
+	if _, items = admin.doList("GET", "/api/queue"); len(items) != 3 || items[0]["file"] != "limits" && items[1]["file"] != "limits" && items[2]["file"] != "limits" {
+		t.Fatalf("hidden by their limits: %v", items)
+	}
 }

@@ -49,6 +49,9 @@ func (s *Server) handleListQueue(w http.ResponseWriter, r *http.Request) {
 		if items[i].Owned && items[i].Status != "finished" {
 			_, items[i].File = s.fileFor(items[i].BookID, u.DeliveryMethod == "email")
 		}
+		if _, err := s.Store.BookByID(items[i].BookID, u); err != nil { // rated over their limits since: no page of it opens and no reader gets it
+			items[i].File = "limits"
+		}
 	}
 	writeJSON(w, http.StatusOK, items)
 }

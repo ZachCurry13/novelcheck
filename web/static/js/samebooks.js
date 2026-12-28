@@ -8,6 +8,7 @@ import { get, post } from "./api.js";
 import { esc, attempt, toast } from "./ui.js";
 import { coverImg } from "./covers.js";
 import { openBook } from "./bookdialog.js";
+import { isFileNamed, renderFileNamed } from "./filenamed.js";
 
 const BADGES = {
   sure: ["Very likely the same book", "text-emerald-300"],
@@ -51,13 +52,16 @@ export async function renderSameBooks(host, onChange, state) {
     host.innerHTML = `<p class="text-sm text-slate-400">No books are listed twice.</p>`;
     return;
   }
-  const by = (c) => pairs.filter((p) => p.confidence === c);
+  const named = pairs.filter(isFileNamed);
+  const by = (c) => pairs.filter((p) => p.confidence === c && !isFileNamed(p));
   const sure = [...by("sure"), ...by("likely")];
   const check = by("check");
-  host.innerHTML = `<p class="mb-2 text-sm text-slate-400">${pairs.length} possible pair${pairs.length === 1 ? "" : "s"}, the surest first. Read the evidence under each pair, then press <b>Join, keep this one</b> on the book you want to remain: the joined book shows that one's title and details (for example a newer edition), and everything moves onto it, ratings included. <b>Not the same</b> hides the pair for good. NovelCheck only joins pairs by itself when it is very sure.</p>
+  const rest = sure.length + check.length;
+  host.innerHTML = `<div></div>${rest ? `<p class="mb-2 text-sm text-slate-400">${rest} possible pair${rest === 1 ? "" : "s"}, the surest first. Read the evidence under each pair, then press <b>Join, keep this one</b> on the book you want to remain: the joined book shows that one's title and details (for example a newer edition), and everything moves onto it, ratings included. <b>Not the same</b> hides the pair for good. NovelCheck only joins pairs by itself when it is very sure.</p>` : ""}
     <ul class="space-y-3">${sure.map(card).join("")}</ul>
     ${check.length ? `<details class="mt-3 rounded-lg border border-rose-900/50 p-2"><summary class="cursor-pointer text-sm text-rose-300">${check.length} pair${check.length === 1 ? "" : "s"} to check carefully (often a book and its spin-off)</summary>
       <ul class="mt-2 space-y-3">${check.map(card).join("")}</ul></details>` : ""}`;
+  if (named.length) renderFileNamed(host.firstElementChild, named, () => { onChange?.(); renderSameBooks(host, onChange, state); });
   host.onclick = async (e) => {
     const open = e.target.closest("[data-open]");
     if (open) return openBook(Number(open.dataset.open), state);

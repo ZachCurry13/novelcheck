@@ -15,7 +15,7 @@ const row = (left, sub, right, attrs) => `<li><button type="button" ${attrs} cla
   <span class="min-w-0"><span class="block break-words font-medium">${esc(left)}</span>${sub ? `<span class="block text-sm text-slate-400">${esc(sub)}</span>` : ""}</span>
   <span class="shrink-0 text-right text-sm tabular-nums text-slate-300">${right}</span></button></li>`;
 
-// timeAndPages: the pages only where someone counted them (an Xteink doesn't).
+// timeAndPages: the pages only where they are known.
 const timeAndPages = (x) => `${fmtDur(x.sec)}${x.pages ? `<br><span class="text-slate-400">${plural(x.pages, "page")}</span>` : ""}`;
 
 const list = (rows) => `<ul class="card divide-y divide-slate-800 !py-1">${rows.join("")}</ul>`;

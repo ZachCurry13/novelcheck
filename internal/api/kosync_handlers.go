@@ -98,6 +98,7 @@ func (s *Server) handleKosyncPut(w http.ResponseWriter, r *http.Request) {
 		kosyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "could not save"})
 		return
 	}
+	s.notePlace(w, u, p.Document, p)
 	kosyncJSON(w, http.StatusOK, map[string]any{"document": p.Document, "timestamp": p.Timestamp})
 }
 
@@ -106,7 +107,9 @@ func (s *Server) handleKosyncGet(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	if p, ok := s.Store.Kosync(u.ID, strings.ToLower(chi.URLParam(r, "document"))); ok {
+	doc := strings.ToLower(chi.URLParam(r, "document"))
+	if p, ok := s.place(u, doc, asksFromXteink(r)); ok {
+		s.notePlace(w, u, doc, p)
 		kosyncJSON(w, http.StatusOK, p)
 		return
 	}
@@ -116,7 +119,7 @@ func (s *Server) handleKosyncGet(w http.ResponseWriter, r *http.Request) {
 // kosyncBook finds the book a fingerprint belongs to: known already, or one
 // of the files of the reader's Nightstand books (worked out now, at most 40).
 func (s *Server) kosyncBook(userID int64, document string) int64 {
-	if id := s.Store.DocBook(document); id > 0 {
+	if id := s.Store.DocBookFor(userID, document); id > 0 {
 		return id
 	}
 	for _, f := range s.Store.SyncFiles(userID, 40) {

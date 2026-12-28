@@ -95,7 +95,7 @@ func (s *Store) LibraryBookByKey(key string) int64 {
 // author is: titleKey is NormKey(title, "") up to its "|". 0 when there is none.
 func (s *Store) LibraryBookByTitleKey(titleKey string) int64 {
 	var id int64
-	_ = s.DB.Get(&id, `SELECT b.id FROM books b WHERE b.norm_key LIKE ? AND EXISTS (SELECT 1 FROM catalog_books cb WHERE cb.book_id = b.id) ORDER BY b.id LIMIT 1`, titleKey+"|%")
+	_ = s.DB.Get(&id, `SELECT b.id FROM books b WHERE b.norm_key >= ? AND b.norm_key < ? AND EXISTS (SELECT 1 FROM catalog_books cb WHERE cb.book_id = b.id) ORDER BY b.id LIMIT 1`, titleKey+"|", titleKey+"}")
 	return id
 }
 

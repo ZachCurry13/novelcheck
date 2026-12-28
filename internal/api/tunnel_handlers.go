@@ -17,6 +17,7 @@ func (s *Server) handleTunnelStatus(w http.ResponseWriter, r *http.Request) {
 		"enabled":   s.Store.SettingBool(store.KeyTunnelEnabled),
 		"hostname":  s.Store.Setting(store.KeyTunnelHostname),
 		"has_token": s.Store.Setting(store.KeyTunnelToken) != "",
+		"updates":   s.Store.SettingBool(store.KeyTunnelAutoUpdate),
 		"guide":     novelcheck.RemoteAccessGuide,
 	})
 }
@@ -28,6 +29,7 @@ func (s *Server) handleTunnelSave(w http.ResponseWriter, r *http.Request) {
 		Enabled  bool   `json:"enabled"`
 		Token    string `json:"token"`
 		Hostname string `json:"hostname"`
+		Updates  *bool  `json:"updates"` // nil: a page from before this switch, which leaves it as it is
 	}
 	if !readJSON(w, r, &body, 16<<10) {
 		return
@@ -58,6 +60,9 @@ func (s *Server) handleTunnelSave(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Store.SetSetting(store.KeyTunnelHostname, host)
 	_ = s.Store.SetSetting(store.KeyTunnelEnabled, strconv.FormatBool(body.Enabled))
+	if body.Updates != nil {
+		_ = s.Store.SetSetting(store.KeyTunnelAutoUpdate, strconv.FormatBool(*body.Updates))
+	}
 	if err := s.Tunnel.Apply(body.Enabled, s.Store.Setting(store.KeyTunnelToken)); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

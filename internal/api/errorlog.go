@@ -84,9 +84,9 @@ func changesData(method, path string) bool {
 }
 
 // slowExempt is for requests that are slow by nature: file downloads, audio, covers
-// being fetched, AI calls, backups and long jobs.
+// being fetched, AI calls, backups and long jobs. An AI app's calls (/mcp/) are not: NovelCheck waits for no AI there.
 func slowExempt(path string) bool {
-	for _, p := range []string{"/download", "/audio/", "/cover", "/file/", "/kosync/plugin/book", "/opds/", "/backup", "/api/check", "/diagnose", "/analyze", "/deep-scan", "/listen", "/formats/", "/calibre-sync", "/libby", "/mcp/", "/api/agent/deep/"} {
+	for _, p := range []string{"/download", "/audio/", "/cover", "/file/", "/kosync/plugin/book", "/opds/", "/backup", "/api/check", "/diagnose", "/analyze", "/deep-scan", "/listen", "/formats/", "/calibre-sync", "/libby"} {
 		if strings.Contains(path, p) {
 			return true
 		}
@@ -142,7 +142,9 @@ func (s *Server) errorRecorder(next http.Handler) http.Handler {
 		if isReaderSync(r.URL.Path) {
 			s.syncSeen.add(r, rec.status, rec.detail)
 		}
-		if recordable(rec.status) && !(rec.status == http.StatusConflict && strings.Contains(string(rec.body), "already")) { // "already running" is not a fault
+		expected := rec.status == http.StatusConflict && strings.Contains(string(rec.body), "already") || // "already running" is not a fault
+			rec.status == http.StatusMethodNotAllowed && strings.HasPrefix(r.URL.Path, "/mcp/") // how an AI app hears that this connector has no stream
+		if recordable(rec.status) && !expected {
 			s.noteError(rec, r, rec.status)
 		}
 		if took := time.Since(began); took >= slowAfter && !slowExempt(r.URL.Path) {

@@ -57,7 +57,7 @@ export async function renderDuplicates(view, state) {
     <div id="dup-result"></div>
     <div id="dup-body"><p class="text-slate-400">Looking for duplicates…</p></div>`;
   // Open by itself when there are pairs to look at (the guided cleanup sends people here for them).
-  Promise.resolve(renderSameBooks($("#same-books", view), undefined, state)).then(() => ($("#dup-twice", view).open = !!$("#same-books li[data-a]", view)));
+  Promise.resolve(renderSameBooks($("#same-books", view), undefined, state)).then(() => ($("#dup-twice", view).open = !!$("#same-books li", view)));
   const body = $("#dup-body", view);
   const result = $("#dup-result", view);
   let data = null;

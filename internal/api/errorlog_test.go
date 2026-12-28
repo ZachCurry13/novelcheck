@@ -63,6 +63,9 @@ func TestServerErrorsAndResolve(t *testing.T) {
 	if len(st.RecentErrors(10)) != 0 {
 		t.Fatal("errors=1 empties the error list")
 	}
+	if res, err := http.Get(srv.URL + "/mcp/some-key"); err != nil || res.StatusCode != 405 || len(st.RecentErrors(10)) != 0 {
+		t.Fatalf("an AI app asking for a stream gets a plain no, which is no error: %v %v", err, st.RecentErrors(10))
+	}
 	if post("all=1") != 200 {
 		t.Fatal("all")
 	}

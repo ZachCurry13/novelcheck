@@ -50,7 +50,7 @@ func TestReadOnlyKey(t *testing.T) {
 
 // A diagnostics key (an admin's only) also reads the server's errors and health, and nothing else under admin.
 func TestDiagnosticsKey(t *testing.T) {
-	srv, _ := setupWith(t, nil)
+	srv, st := setupWith(t, nil)
 	admin := login(t, srv, "admin", "adminpass1")
 	_, plain := admin.do("POST", "/api/me/keys", map[string]any{"name": "plain"}, true)
 	_, diag := admin.do("POST", "/api/me/keys", map[string]any{"name": "logs", "diagnostics": true}, true)
@@ -99,8 +99,11 @@ func TestDiagnosticsKey(t *testing.T) {
 		b, _ := io.ReadAll(res.Body)
 		return string(b)
 	}
+	feed, _ := st.NewWishFeedToken()
 	if got := text("/api/admin/diagnostics"); strings.Contains(got, "it broke") {
 		t.Error("the report an admin copies holds the e-readers' reports")
+	} else if strings.Contains(got, feed) || !strings.Contains(got, "wish_feed_token = (set)") {
+		t.Error("the report shows the wish feed's secret")
 	}
 	got := text("/api/admin/diagnostics?logs=1")
 	for _, want := range []string{"it broke", `PUT /kosync/api/v1/shelves/{book} -> 404, signed as "admin"`, "{items: 1 x {at: number, shelf: text}}", `GET /users/auth -> 401`} {

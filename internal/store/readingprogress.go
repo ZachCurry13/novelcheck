@@ -1,7 +1,5 @@
 package store
 
-import "strings"
-
 // Reading progress: how far someone is in their books, from KOReader's
 // progress sync (per device, as they read) and from KOReader's reading
 // statistics (every book opened on their devices, synced to NovelCheck).
@@ -45,7 +43,7 @@ func (s *Store) SaveKOReaderBooks(userID int64, books []KOReaderBook) (int, erro
 				id = s.DocBook(books[i].MD5)
 			}
 			if id == 0 {
-				id = s.MatchBook(books[i].Title, books[i].Authors)
+				id = s.MatchNamed(books[i].Title, books[i].Authors)
 			}
 		}
 		if id > 0 {
@@ -103,7 +101,7 @@ func (s *Store) ReadingProgress(userID int64) map[int64]Progress {
 		At      int64   `db:"at"`
 	}
 	_ = s.DB.Select(&rows, `SELECT d.book_id, p.percentage AS percent, p.device, p.updated_at AS at
-		FROM kosync_progress p JOIN kosync_docs d ON d.document = p.document WHERE p.user_id = ?
+		FROM kosync_progress p JOIN `+docsSQL+` d ON d.document = p.document WHERE p.user_id = ?
 		UNION ALL
 		SELECT k.book_id, k.percent, 'KOReader' AS device, k.last_open AS at
 		FROM koreader_books k WHERE k.user_id = ? AND k.book_id IS NOT NULL AND k.ignored = 0
@@ -111,25 +109,16 @@ func (s *Store) ReadingProgress(userID int64) map[int64]Progress {
 		SELECT h.book_id, h.percent, 'Hardcover' AS device, h.updated_at AS at
 		FROM hardcover_books h WHERE h.user_id = ? AND h.book_id IS NOT NULL AND h.percent > 0
 		UNION ALL
-		SELECT d.book_id, d.percent, IIF(i.plugin_version LIKE 'app %', 'Kindle', 'Xteink') AS device, d.opened_at AS at
+		SELECT d.book_id, d.percent, IIF(i.plugin_version LIKE 'app %', 'Kindle', d.device) AS device, d.opened_at AS at
 		FROM device_books d JOIN device_info i ON i.user_id = d.user_id AND i.device = d.device AND (i.plugin_version LIKE 'app %' OR i.plugin_version LIKE 'xteink %')
-		WHERE d.user_id = ? AND d.book_id IS NOT NULL AND d.ignored = 0 AND d.percent > 0 AND d.opened_at > 0`, userID, userID, userID, userID)
+		WHERE d.user_id = ? AND d.book_id IS NOT NULL AND d.ignored = 0 AND d.percent > 0 AND d.opened_at > 0`, userID, userID, userID, userID, userID)
 	out := map[int64]Progress{}
 	for _, r := range rows {
 		if cur, ok := out[r.BookID]; !ok || r.At > cur.At {
-			out[r.BookID] = Progress{Percent: r.Percent, Device: deviceName(r.Device), At: r.At}
+			out[r.BookID] = Progress{Percent: r.Percent, Device: s.DeviceName(userID, r.Device), At: r.At}
 		}
 	}
 	return out
-}
-
-// deviceName tidies KOReader's device names ("Kindle", "KindlePaperWhite5").
-func deviceName(d string) string {
-	d = strings.TrimSpace(d)
-	if d == "" {
-		return "KOReader"
-	}
-	return d
 }
 
 // LastKosync is when (Unix seconds) and from which device someone's KOReader
@@ -140,7 +129,7 @@ func (s *Store) LastKosync(userID int64) (at int64, device string) {
 		Device string `db:"device"`
 	}
 	if s.DB.Get(&row, `SELECT updated_at, device FROM kosync_progress WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1`, userID) == nil {
-		return row.At, deviceName(row.Device)
+		return row.At, s.DeviceName(userID, row.Device)
 	}
 	return 0, ""
 }

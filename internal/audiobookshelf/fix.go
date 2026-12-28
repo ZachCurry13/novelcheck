@@ -31,6 +31,11 @@ func (f Fix) Empty() bool {
 // ErrNoEditRights: the account NovelCheck signs in with may not edit books in Audiobookshelf.
 var ErrNoEditRights = errors.New("the Audiobookshelf account NovelCheck uses can't edit books (give it the Update permission, or use an admin's token)")
 
+// Stops says that the next book would fail in the same way, so the rest waits for another time.
+func Stops(err error) bool {
+	return errors.Is(err, ErrNoEditRights) || errors.Is(err, ErrSignedOut) || errors.Is(err, ErrUnreachable)
+}
+
 // ApplyFix writes the fix into the audiobook's details, then sets the cover when there is one.
 func (c *Client) ApplyFix(ctx context.Context, itemID string, f Fix) error {
 	meta := map[string]any{}

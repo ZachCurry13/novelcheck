@@ -130,7 +130,10 @@ func TestKOReaderStatisticsFolder(t *testing.T) {
 
 	// The page turns become sittings for the reading log, linked to the library book.
 	var sittings, linked int
-	_ = st.DB.Get(&sittings, `SELECT COUNT(*) FROM reading_sessions WHERE source = 'koreader'`)
+	for i := 0; i < 250 && sittings == 0; i++ { // kept a moment after the books
+		time.Sleep(20 * time.Millisecond)
+		_ = st.DB.Get(&sittings, `SELECT COUNT(*) FROM reading_sessions WHERE source = 'koreader'`)
+	}
 	_ = st.DB.Get(&linked, `SELECT COUNT(*) FROM reading_sessions WHERE source = 'koreader' AND title = 'Dune' AND book_id IS NOT NULL`)
 	if sittings != 2 || linked != 1 {
 		t.Fatalf("reading log sittings: %d, Dune linked: %d", sittings, linked)

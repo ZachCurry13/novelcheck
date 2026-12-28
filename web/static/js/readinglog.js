@@ -20,11 +20,11 @@ function summaryHTML(list) {
   const guessed = list.filter((s) => s.estimated).reduce((n, s) => n + s.seconds, 0);
   const pages = list.reduce((n, s) => n + s.pages, 0);
   const books = new Set(list.map((s) => s.book_id || s.title)).size;
-  const measured = list.filter((s) => !s.estimated && s.pages > 0);
+  const measured = list.filter((s) => !s.estimated && !s.about && s.pages > 0);
   const per = measured.length ? Math.round(measured.reduce((n, s) => n + s.seconds, 0) / measured.reduce((n, s) => n + s.pages, 0)) : 0;
   const timed = list.filter((s) => !s.whole_day);
   const when = [timed.length ? `From ${clock(timed[0].started_at)} to ${clock(timed[timed.length - 1].ended_at)}` : "", guessed ? `${mins(guessed)} of it estimated` : "", per ? `${per} s a page when measured` : ""];
-  return `<p>You read <b>${secs ? mins(secs) : "for an unknown time"}</b>${timed.length ? ` over ${timed.length} ${timed.length === 1 ? "sitting" : "sittings"}` : ""}${pages ? `, ${list.some((s) => s.estimated && s.pages) ? "about " : ""}<b>${pages} pages</b>` : ""} in ${books} ${books === 1 ? "book" : "books"}.</p>
+  return `<p>You read <b>${secs ? mins(secs) : "for an unknown time"}</b>${timed.length ? ` over ${timed.length} ${timed.length === 1 ? "sitting" : "sittings"}` : ""}${pages ? `, ${list.some((s) => (s.estimated || s.about) && s.pages) ? "about " : ""}<b>${pages} pages</b>` : ""} in ${books} ${books === 1 ? "book" : "books"}.</p>
     <p class="text-xs text-slate-400">${when.filter(Boolean).join(" · ")}</p>
     <div class="mt-2 grid grid-cols-3 gap-2 text-center">
       <div><b class="text-2xl tabular-nums">${secs ? mins(secs) : "?"}</b><span class="block text-xs text-slate-400">Reading</span></div>
@@ -35,9 +35,9 @@ function summaryHTML(list) {
 
 function sessionHTML(s) {
   const moved = Math.max(0, s.to_pct - s.from_pct);
-  const pace = !s.estimated && s.pages > 0 ? `${Math.round(s.seconds / s.pages)} s a page` : s.estimated && s.seconds ? "at your pace in this book" : s.estimated ? "no pace yet for this book" : "";
+  const pace = !s.estimated && !s.about && s.pages > 0 ? `${Math.round(s.seconds / s.pages)} s a page` : s.estimated && s.seconds ? "at your pace in this book" : s.estimated ? "no pace yet for this book" : "";
   const len = s.seconds ? `${s.estimated ? "~" : ""}${mins(s.seconds)}` : "Time unknown";
-  const pages = s.pages ? ` · ${s.estimated ? "about " : ""}${s.pages} pages` : "";
+  const pages = s.pages ? `${s.authors ? " · " : ""}${s.estimated || s.about ? "about " : ""}${s.pages} pages` : "";
   const cover = s.book_id ? coverImg(s.book_id, "h-16 w-11") : "";
   const card = s.estimated ? "card border border-dashed border-slate-600 p-3" : "card border-l-4 p-3";
   return `<li class="${card}"><${s.book_id ? `a href="#/library?book=${s.book_id}"` : "div"} class="flex gap-3">
@@ -66,7 +66,7 @@ export async function renderReadingLog(view) {
     </div>
     <div id="rl-summary" class="card mb-3 p-3"><p class="text-slate-400">Loading…</p></div>
     <ul id="rl-list" class="space-y-2"></ul>
-    <p class="mt-3 text-xs text-slate-400">Measured: the time came from KOReader, NovelCheck's reader or an Xteink's own statistics. Estimated: the reader only sent where you were (the Kindle app, or an Xteink without the NovelCheck app), so the time is worked out from your pace in that book. Estimated time is never sent to Hardcover.</p>`;
+    <p class="mt-3 text-xs text-slate-400">Measured: the time came from KOReader, NovelCheck's reader or an Xteink's own statistics. An Xteink doesn't count pages, so its "about" pages come from how far your place moved. Estimated: the reader only sent where you were (the Kindle app, or an Xteink without the NovelCheck app), so the time is worked out from your pace in that book. Estimated time is never sent to Hardcover.</p>`;
   const from = Math.floor(day / 1000), to = Math.floor(next / 1000);
   const data = await get(`/api/me/reading-log?from=${from}&to=${to}`).catch(() => null);
   if (!view.isConnected) return;

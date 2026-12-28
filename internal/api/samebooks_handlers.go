@@ -19,7 +19,7 @@ func (s *Server) handleSamePairs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"pairs": pairs})
 }
 
-// handleSameAction: POST /api/admin/same-books/{merge|not} {"a", "b"}.
+// handleSameAction: POST /api/admin/same-books/{merge|not} {"a", "b"}. A merge answers the id of the book that is left.
 func (s *Server) handleSameAction(merge bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -35,8 +35,9 @@ func (s *Server) handleSameAction(merge bool) http.HandlerFunc {
 			return
 		}
 		var err error
+		var left int64
 		if merge {
-			_, err = s.Store.MergeKeeping(body.A, body.B, body.Keep)
+			left, err = s.Store.MergeKeeping(body.A, body.B, body.Keep)
 		} else {
 			err = s.Store.IgnoreSame(body.A, body.B)
 		}
@@ -48,6 +49,6 @@ func (s *Server) handleSameAction(merge bool) http.HandlerFunc {
 			writeStoreErr(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": left})
 	}
 }

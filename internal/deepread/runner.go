@@ -31,6 +31,7 @@ type Runner struct {
 	cut        cutAt                   // where that machine last went off in the middle of a scan
 	agentMu    sync.Mutex              // one AI app's question or answer at a time
 	agentPend  map[int64]*agentPending // answers waiting for a second look, by scan id (lost on restart: the part is asked again)
+	agentText  bookText                // the book it is reading, so that not every call unpacks the whole file again
 	// OnWrongFile is asked when a file's own title does not fit the book it is filed under. It reads the file's first pages and says:
 	// FileIs (it renamed the book to what the file really is, returning the new title and author), FileAgrees (the pages say it is the
 	// right book, only the metadata is odd) or FileUnsure (nothing was settled: the scan stops or warns as before). Nil = FileUnsure.

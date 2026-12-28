@@ -64,7 +64,7 @@ func (s *Store) looseCandidates(title, author string) map[int64]bool {
 			if haveAuthor {
 				_ = s.DB.Select(&ids, `SELECT id FROM books WHERE norm_key = ? LIMIT 3`, key+"|"+last)
 			} else {
-				_ = s.DB.Select(&ids, `SELECT id FROM books WHERE norm_key LIKE ? LIMIT 3`, key+"|%")
+				_ = s.DB.Select(&ids, `SELECT id FROM books WHERE norm_key >= ? AND norm_key < ? LIMIT 3`, key+"|", key+"}")
 			}
 			for _, id := range ids {
 				seen[id] = true
@@ -72,7 +72,7 @@ func (s *Store) looseCandidates(title, author string) map[int64]bool {
 		}
 		if haveAuthor && len(base) >= 6 { // the library's title may carry a prefix the reader's lacks ("The Lost Files: Hunted")
 			var ids []int64
-			_ = s.DB.Select(&ids, `SELECT id FROM books WHERE norm_key LIKE ? LIMIT 3`, "%"+base+"|"+last)
+			_ = s.DB.Select(&ids, `SELECT id FROM books WHERE substr(norm_key, instr(norm_key, '|') + 1) = ? AND norm_key LIKE ? LIMIT 3`, last, "%"+base+"|"+last) // uses idx_books_surname
 			for _, id := range ids {
 				seen[id] = true
 			}

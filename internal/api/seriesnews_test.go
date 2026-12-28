@@ -23,8 +23,11 @@ func TestSeriesNews(t *testing.T) {
 	_ = st.Enqueue(u.ID, book)
 	_, _ = st.DB.Exec(`UPDATE queue_items SET status = 'finished' WHERE book_id = ?`, book)
 	looked := 0
-	lookup := func(_ context.Context, name string) ([]hardcover.SeriesEntry, error) {
+	lookup := func(_ context.Context, name, author string) ([]hardcover.SeriesEntry, error) {
 		looked++
+		if name != "The Empyrean" || author != "Rebecca Yarros" {
+			t.Errorf("looked up %q by %q", name, author)
+		}
 		return []hardcover.SeriesEntry{{Position: 1, Title: "Fourth Wing", Year: 2023}, {Position: 1.5, Title: "A novella", Year: 2024},
 			{Position: 2, Title: "Iron Flame", Author: "Rebecca Yarros", Year: 2023}, {Position: 3, Title: "Onyx Storm", Year: 2025}}, nil
 	}

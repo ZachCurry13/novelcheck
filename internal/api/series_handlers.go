@@ -91,7 +91,8 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	entries, err := (&hardcover.Client{Token: token, URL: hardcoverURL}).SeriesBooks(ctx, books[0].Series)
+	author := s.Store.SeriesAuthor(books[0].Series)
+	entries, err := (&hardcover.Client{Token: token, URL: hardcoverURL}).SeriesBooks(ctx, books[0].Series, author)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
@@ -100,7 +101,7 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 	for _, e := range entries {
 		fills = append(fills, store.SeriesFill{Position: e.Position, Title: e.Title, Author: e.Author, CoverURL: e.CoverURL})
 	}
-	added, err := s.Store.AddSeriesBooks(books[0].Series, s.Store.SeriesAuthor(books[0].Series), fills)
+	added, err := s.Store.AddSeriesBooks(books[0].Series, author, fills)
 	if err != nil {
 		writeStoreErr(w, err)
 		return

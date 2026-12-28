@@ -15,8 +15,11 @@ import (
 type judged struct {
 	a, b    *sameRow
 	conf    string // sure | likely | check
+	kind    string
 	reasons []Reason
 }
+
+func byItsWords(kind string) bool { return kind == "words" || kind == "extra" }
 
 var descStop = map[string]bool{"that": true, "with": true, "this": true, "from": true, "their": true, "have": true, "been": true,
 	"they": true, "will": true, "into": true, "when": true, "which": true, "about": true, "what": true, "after": true, "there": true,
@@ -65,14 +68,17 @@ func cleanISBN(s string) string {
 const minDesc = 40 // a description shorter than this says too little to compare
 
 // judge weighs a pair. kind is "exact" (the same title once tidied, alternate or generic
-// subtitle ignored) or "subtitle" (one title is the other plus a subtitle). It returns nil
-// when the evidence says they are different books.
+// subtitle ignored), "subtitle" (one title is the other plus a subtitle), "prefix" (a series
+// name in front), "words" (an entry named after a file, whose words are all the library book's:
+// wordmatch.go) or "extra" (the same with more words). It returns nil when the evidence says
+// they are different books.
 func (s *Store) judge(a, b *sameRow, kind string) *judged {
 	var rs []Reason
 	good := func(t string) { rs = append(rs, Reason{t, true}) }
 	warn := func(t string) { rs = append(rs, Reason{t, false}) }
 
 	switch {
+	case byItsWords(kind): // its author field may hold the title: the words count, below
 	case a.haveAuthor && b.haveAuthor:
 		good("Same author")
 	case a.haveAuthor || b.haveAuthor:
@@ -109,7 +115,7 @@ func (s *Store) judge(a, b *sameRow, kind string) *judged {
 		warn(fmt.Sprintf("Different series: “%s” and “%s”", a.Series, b.Series))
 	}
 	// A novel and its novella, or a book and a box set, are not one book.
-	if ka, kb := shortForm(a), shortForm(b); ka != kb && !isbn {
+	if ka, kb := shortForm(a), shortForm(b); ka != kb && !isbn && (!byItsWords(kind) || a.Description != "" && b.Description != "") {
 		different = true
 		if ka == "" {
 			ka, kb = kb, ka
@@ -142,8 +148,11 @@ func (s *Store) judge(a, b *sameRow, kind string) *judged {
 		case sim >= 0.5:
 			descSame = true
 			good(fmt.Sprintf("The descriptions say much the same thing (%d%% of the shorter one's words are in the other too)", int(sim*100)))
-		case sim < 0.1 && !isbn:
+		case sim < 0.1 && !isbn && !byItsWords(kind):
 			return nil // two blurbs about different things
+		case sim < 0.1 && !isbn:
+			different = true
+			warn("The descriptions are about different things: one may have been looked up under the wrong title, or these are two books")
 		default:
 			warn(fmt.Sprintf("The descriptions overlap only partly (%d%% of the shorter one's words are in the other too; 50%% or more usually means the same book, under 10%% rules it out, so this tells you little: read both)", int(sim*100)))
 		}
@@ -161,6 +170,17 @@ func (s *Store) judge(a, b *sameRow, kind string) *judged {
 		good("Same title once tidied")
 	case "prefix":
 		warn("One title has a series name in front of the other: “" + longer.Title + "”")
+	case "words", "extra":
+		loose := a
+		if a.Owned {
+			loose = b
+		}
+		name := "“" + strings.TrimSuffix(loose.Title+" · "+loose.Author, " · ") + "”"
+		if kind == "words" {
+			good("Every word of " + name + " is the other's title, author, series or number in the series")
+		} else {
+			warn(name + " has more words than the other's title, author and series, or no author")
+		}
 	default:
 		warn("One title has an extra part: “" + longer.Title + "”")
 	}
@@ -174,10 +194,12 @@ func (s *Store) judge(a, b *sameRow, kind string) *judged {
 		conf = "likely" // the same author, and the whole shorter title sits at the end of the longer
 	case kind == "exact":
 		conf = "sure"
+	case kind == "words":
+		conf = "likely"
 	case descSame || seriesSame:
 		conf = "likely"
 	}
-	return &judged{a: a, b: b, conf: conf, reasons: rs}
+	return &judged{a: a, b: b, conf: conf, kind: kind, reasons: rs}
 }
 
 // day is the date part of a Calibre or SQLite time ("2026-11-03T14:22:11+00:00" → "2026-11-03").

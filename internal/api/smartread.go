@@ -48,7 +48,8 @@ func (s *Server) SmartReadLoop(ctx context.Context) {
 				smartStatus("", 0, 0, "the Deep Scans to finish")
 			default:
 				if do, id := s.smartNext(); do != nil {
-					if at, err := do(ctx, id, ais, bad.leave(id)); err != nil {
+					at, err := do(ctx, id, ais, bad.leave(id))
+					if _, gone := s.Store.BookByID(id, nil); err != nil && gone == nil { // a book deleted or joined with another meanwhile is no error
 						wait = bad.failed(id, at, err)
 						smartStatus("", 0, 0, "the AI to answer")
 					} else {

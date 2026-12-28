@@ -10,9 +10,10 @@ import (
 	"strings"
 )
 
-// bookMoves are the links that follow a merged book. OR IGNORE: where the
-// kept book already has the same link, its own stays (the other's goes with
-// the other book).
+// bookMoves are the links that follow a merged book (?1 is the kept book, ?2
+// the other). OR IGNORE: where the kept book already has the same link, its
+// own stays (the other's goes with the other book). A test keeps this list
+// complete: a table left out loses its rows for the book that goes.
 var bookMoves = []string{
 	`UPDATE OR IGNORE catalog_books SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE queue_items SET book_id = ? WHERE book_id = ?`,
@@ -30,6 +31,40 @@ var bookMoves = []string{
 	`UPDATE kindle_overrides SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE kosync_docs SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE friend_checks SET book_id = ? WHERE book_id = ?`,
+	// what people read, rated, marked and asked for
+	`UPDATE OR IGNORE user_ratings SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE imported_reads SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE rating_feedback SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE field_values SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE reader_positions SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE reader_bookmarks SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE book_highlights SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE readwise_sent SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE kindle_words SET book_id = ? WHERE book_id = ?`,
+	`UPDATE reading_marks SET book_id = ? WHERE book_id = ?`,
+	`UPDATE reading_sessions SET book_id = ? WHERE book_id = ?`,
+	`UPDATE challenge_marks SET book_id = ? WHERE book_id = ?`,
+	`UPDATE book_requests SET book_id = ? WHERE book_id = ?`,
+	`UPDATE gift_ideas SET book_id = ? WHERE book_id = ?`,
+	// its files, and the copies on e-readers and other services
+	`UPDATE file_fingerprints SET book_id = ? WHERE book_id = ?`,
+	`UPDATE format_removals SET book_id = ? WHERE book_id = ?`,
+	`UPDATE device_books SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE device_wrong SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE kindle_left SET book_id = ? WHERE book_id = ?`,
+	`UPDATE koreader_books SET book_id = ? WHERE book_id = ?`,
+	`UPDATE hardcover_books SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE hardcover_pushed SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE hardcover_rated SET book_id = ? WHERE book_id = ?`,
+	`UPDATE hc_suggestions SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE box_sets SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE box_members SET box_id = ? WHERE box_id = ?`,
+	`UPDATE OR IGNORE box_members SET book_id = ? WHERE book_id = ?`,
+	// what the AI read in it: all of it, and only when the kept book has none of its own
+	`UPDATE OR IGNORE book_digests SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE book_facts SET book_id = ? WHERE book_id = ?`,
+	`UPDATE book_themes SET book_id = ?1 WHERE book_id = ?2 AND NOT EXISTS (SELECT 1 FROM book_themes WHERE book_id = ?1)`,
+	`UPDATE book_parts SET book_id = ?1 WHERE book_id = ?2 AND NOT EXISTS (SELECT 1 FROM book_parts WHERE book_id = ?1)`,
 }
 
 // ratingRank puts a parent's rating first, then a Deep Scan, then any AI
@@ -53,6 +88,7 @@ func (s *Store) MergeBooks(a, b int64) (int64, error) { return s.MergeKeeping(a,
 // MergeKeeping is MergeBooks where the title, author and details of prefer (a or b) are what the
 // joined book shows. The rating always stays with the better rated of the two: the book
 // that survives takes prefer's name and details, so nothing rated is lost by choosing the other.
+// Rated equally well, prefer is the one that survives.
 func (s *Store) MergeKeeping(a, b, prefer int64) (int64, error) {
 	if a == b {
 		return 0, errors.New("that's the same book")
@@ -74,7 +110,7 @@ func (s *Store) MergeKeeping(a, b, prefer int64) (int64, error) {
 		_ = s.DB.Get(&n, `SELECT COUNT(*) FROM catalog_books WHERE book_id = ?`, id)
 		return n
 	}
-	if r1, r2 := ratingRank(ba), ratingRank(bb); r2 > r1 || (r2 == r1 && copies(b) > copies(a)) {
+	if r1, r2 := ratingRank(ba), ratingRank(bb); r2 > r1 || (r2 == r1 && (prefer == b || prefer == 0 && copies(b) > copies(a))) {
 		keep, other = bb, ba
 	}
 	var otherKey, keepKey string

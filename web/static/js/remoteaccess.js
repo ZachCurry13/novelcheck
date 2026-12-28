@@ -4,6 +4,7 @@ import { copyBar, bindCopy, setLogText } from "./copy.js";
 import { get, put } from "./api.js";
 import { $, esc, attempt, toast } from "./ui.js";
 import { renderMarkdown } from "./markdown.js";
+import { ago } from "./progress.js";
 
 const STATE_LABELS = {
   off: ["Off", "chip-pending"],
@@ -36,6 +37,10 @@ export async function renderRemoteAccess(host) {
         <label class="block"><span class="label">Public address</span>
           <input name="hostname" class="input" placeholder="books.yourname.com" value="${esc(data.hostname)}"></label>
         <label class="toggle md:col-span-2"><input type="checkbox" name="enabled" ${data.enabled ? "checked" : ""}> Turn on remote access</label>
+        <div class="md:col-span-2">
+          <label class="toggle"><input type="checkbox" name="updates" ${data.updates ? "checked" : ""}> Keep the connector up to date by itself</label>
+          <p class="mt-1 text-xs text-slate-500">The connector is a program from Cloudflare. NovelCheck looks for a newer one once a day, tries it out beside the one in use, and changes over only when it connects. Unticked, the one that came with NovelCheck is used. <span id="ra-version"></span></p>
+        </div>
         <div class="md:col-span-2 flex flex-wrap items-center gap-3">
           <button class="btn-primary">Save &amp; connect</button>
           <a id="ra-link" class="hidden text-sm underline" target="_blank" rel="noopener noreferrer"></a>
@@ -50,6 +55,8 @@ export async function renderRemoteAccess(host) {
     const [label, cls] = STATE_LABELS[st.state] || [st.state, "chip-pending"];
     $("#ra-state", box).innerHTML = `<span class="${cls}">${esc(label)}</span>`;
     setLogText($("#ra-log", box), (st.last_error ? `Last problem: ${st.last_error}\n\n` : "") + (st.log || []).join("\n"));
+    $("#ra-version", box).textContent = [st.version && `Now: version ${st.version}.`,
+      st.checked && `Last look: ${ago(Date.parse(st.checked) / 1000)}.`, st.note].filter(Boolean).join(" ");
     const link = $("#ra-link", box);
     link.classList.toggle("hidden", !(hostname && st.state === "connected"));
     if (hostname) {
@@ -71,7 +78,7 @@ export async function renderRemoteAccess(host) {
   $("#ra-form", box).addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
-    const body = { token: f.token.value, hostname: f.hostname.value, enabled: f.enabled.checked };
+    const body = { token: f.token.value, hostname: f.hostname.value, enabled: f.enabled.checked, updates: f.updates.checked };
     const st = await attempt(() => put("/api/admin/tunnel", body));
     if (!st) return;
     f.token.value = "";

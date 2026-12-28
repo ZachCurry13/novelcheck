@@ -28,7 +28,7 @@ func seriesNext(entries []hardcover.SeriesEntry, idx float64, year int) (hardcov
 }
 
 // seriesNews checks the due series for everyone with a Hardcover token in the family and sends what is new.
-func (s *Server) seriesNews(ctx context.Context, now time.Time, lookup func(ctx context.Context, name string) ([]hardcover.SeriesEntry, error), send func(int64, push.Message)) int {
+func (s *Server) seriesNews(ctx context.Context, now time.Time, lookup func(ctx context.Context, name, author string) ([]hardcover.SeriesEntry, error), send func(int64, push.Message)) int {
 	sent, looked := 0, 0
 	cache := map[string][]hardcover.SeriesEntry{}
 	for _, uid := range s.Store.SeriesReaders() {
@@ -40,7 +40,7 @@ func (s *Server) seriesNews(ctx context.Context, now time.Time, lookup func(ctx 
 				}
 				looked++
 				var err error
-				if entries, err = lookup(ctx, sr.Series); err != nil {
+				if entries, err = lookup(ctx, sr.Series, s.Store.SeriesAuthor(sr.Series)); err != nil {
 					log.Printf("series news: %s: %v", sr.Series, err)
 					continue
 				}

@@ -98,7 +98,7 @@ func TestReadingStatsFromEveryReader(t *testing.T) {
 	if b := books["A Winter Map"]; b["percent"] != 1.0 || b["done_on"] != last || len(rows["A Winter Map"]) != 1 {
 		t.Fatalf("a day's total: %v %v", b, rows["A Winter Map"])
 	}
-	same("the day", rows["A Winter Map"][0], at, place("A Winter Map"), 700, 0, 2)
+	same("the day", rows["A Winter Map"][0], at, place("A Winter Map"), 700, 0, 3)
 	// finished on the Kindle long ago, opened again yesterday
 	if b := books["The Old Mill"]; b["percent"] != 1.0 || b["done_at"] != at-40*86400 {
 		t.Fatalf("read again: %v", b)
@@ -117,5 +117,31 @@ func TestReadingStatsFromEveryReader(t *testing.T) {
 		if now, _ := r["now"].(map[string]any); r["username"] == "admin" && (r["month_sec"] != 7960.0 || r["finished_year"] != 2.0 || now["title"] != "The Old Mill" || now["percent"] != 0.05) {
 			t.Fatalf("the family page: %v", r)
 		}
+	}
+}
+
+// An Xteink counts no pages. How far its place moved says how many there were: in the reading log and in the stats, as "about".
+func TestXteinkPages(t *testing.T) {
+	srv, st := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	id, _ := st.UpsertBook("The Quiet Harbor", "Mara Ellison", "", "")
+	_, _ = st.DB.Exec(`UPDATE books SET hc_pages = 400 WHERE id = ?`, id)
+	day := time.Now().AddDate(0, 0, -3)
+	noon := time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, time.Local).Unix()
+	st.SaveDeviceInfo(1, "Sam's Xteink", "xteink 1.2.0")
+	st.AddReadingMark(1, store.ReadingMark{BookID: id, Device: "KindlePaperWhite5", Pct: 0.1, At: noon - 90000})
+	st.AddReadingMark(1, store.ReadingMark{BookID: id, Device: "GanCao", Pct: 0.12, At: noon + 100})
+	st.AddReadingMark(1, store.ReadingMark{BookID: id, Device: "Sam's Xteink", Pct: 0.15, At: noon + 900})
+	if err := st.SaveReaderDay(1, store.ReaderDay{BookID: id, Title: "The Quiet Harbor", Device: "Sam's Xteink", Day: day.Format("2006-01-02"), Seconds: 1200}); err != nil {
+		t.Fatal(err)
+	}
+	_, out := admin.do("GET", "/api/me/reading-log?from="+itoa(noon-43200)+"&to="+itoa(noon+43200), nil, false)
+	list := out["sessions"].([]any)
+	if one := list[0].(map[string]any); len(list) != 1 || one["pages"] != 20.0 || one["about"] != true || one["seconds"] != 1200.0 {
+		t.Fatalf("the log: %v", list)
+	}
+	_, out = admin.do("GET", "/api/me/reading-stats", nil, false)
+	if row := out["hours"].([]any)[0].([]any); row[2] != 1200.0 || row[3] != 20.0 || row[4] != 2.0 {
+		t.Fatalf("the stats: %v", row)
 	}
 }

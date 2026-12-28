@@ -5,16 +5,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zachcurry13/novelcheck/internal/readlog"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // Reading outside KOReader for the Reading stats page: in NovelCheck's own reader and on an Xteink. KOReader's statistics
 // come by the hour with the pages turned; these are sittings, and from an Xteink often only a day's total.
 
-// What a row of hours lacks: its fifth value. A row with four values has the hour and the pages, as KOReader's do.
+// What a row of hours lacks: its fifth value, both added up when it lacks both. A row with four values has the hour and the pages, as KOReader's do.
 const (
 	rowNoPages = 1 // a sitting on an Xteink, or one in NovelCheck's reader without a page turned
-	rowNoClock = 2 // only a day's total, without pages either: it stands at noon UTC of the reader's own day
+	rowNoClock = 2 // only a day's total: it stands at noon UTC of the reader's own day
 )
 
 // finish is when a book was finished, by the clock or only by the day (YYYY-MM-DD).
@@ -73,6 +74,7 @@ func (s *Server) allReading(userID int64) ([]readBook, [][]int64) {
 		return books, rows
 	}
 
+	s.countPages(userID, sittings)
 	parts := map[int][]store.ReadingSession{}
 	for _, r := range sittings {
 		i, ok := -1, false
@@ -154,12 +156,33 @@ func (s *Server) finishOf(userID int64, bookID *int64, list []store.ReadingSessi
 	return f
 }
 
+// countPages adds the pages to what was read on an Xteink, which counts only the time (see readlog.Pages).
+func (s *Server) countPages(userID int64, list []store.ReadingSession) {
+	if !slices.ContainsFunc(list, func(r store.ReadingSession) bool { return r.Source == store.XteinkSource }) {
+		return
+	}
+	now := time.Now().AddDate(1, 0, 0).Unix()
+	all, _ := s.Store.OtherSittings(userID, 0, now)
+	marks, _ := s.Store.ReadingMarks(userID, 0, now)
+	names := s.Store.XteinkNames(userID)
+	pages := readlog.Pages(all, marks, func(d string) bool { return names[strings.ToLower(d)] }, func(id int64) int { return s.Store.BookPages(userID, id) })
+	for i, r := range list {
+		if n := pages[r.SID]; r.Source == store.XteinkSource && n > 0 {
+			list[i].Pages, list[i].About = n, true
+		}
+	}
+}
+
 func titleKey(t string) string { return strings.ToLower(strings.TrimSpace(t)) }
 
 // hourRows spreads a sitting over the hours it ran through.
 func hourRows(r store.ReadingSession, book int64) [][]int64 {
 	if r.WholeDay {
-		return [][]int64{{finish{on: r.Day()}.unix(), book, r.Seconds, 0, rowNoClock}}
+		lacks := int64(rowNoClock)
+		if r.Pages == 0 {
+			lacks |= rowNoPages
+		}
+		return [][]int64{{finish{on: r.Day()}.unix(), book, r.Seconds, int64(r.Pages), lacks}}
 	}
 	row := func(hour, sec, pages int64) []int64 {
 		if r.Pages == 0 {

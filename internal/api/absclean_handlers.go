@@ -85,7 +85,7 @@ func (s *Server) cleanAudiobooksNow(limit int) {
 }
 
 // handleABSFixAll: POST /api/admin/audiobookshelf/fixes/all applies every waiting fix (the page asks first). It
-// stops at the first refusal for rights, and says how many it applied.
+// stops at the first refusal for rights or when Audiobookshelf is gone, and says how many it applied.
 func (s *Server) handleABSFixAll(w http.ResponseWriter, r *http.Request) {
 	c, ok := audiobookshelf.FromSettings(s.Store)
 	list, err := s.Store.ABSFixes()
@@ -105,6 +105,10 @@ func (s *Server) handleABSFixAll(w http.ResponseWriter, r *http.Request) {
 		if err := c.ApplyFix(ctx, f.ItemID, fix); err != nil {
 			if errors.Is(err, audiobookshelf.ErrNoEditRights) {
 				writeErr(w, http.StatusForbidden, err.Error())
+				return
+			}
+			if audiobookshelf.Stops(err) {
+				writeErr(w, http.StatusBadGateway, err.Error())
 				return
 			}
 			log.Printf("audiobookshelf apply all %q: %v", f.Title, err)

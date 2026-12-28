@@ -81,7 +81,8 @@ async function renderOne(view, state, name) {
       $("#fill-note", view).textContent = "Looking it up…";
       const r = await attempt(() => post(`/api/series/fill?name=${encodeURIComponent(name)}`));
       if (r) {
-        toast(r.added ? `Added ${r.added} book${r.added === 1 ? "" : "s"} to the series` : "Nothing missing: the series is complete as far as Hardcover knows");
+        toast(r.added ? `Added ${r.added} book${r.added === 1 ? "" : "s"} to the series`
+          : r.found ? "Nothing missing: the series is complete as far as Hardcover knows" : "Hardcover has no series by this name and author");
         return renderOne(view, state, name);
       }
       btn.disabled = false;

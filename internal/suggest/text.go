@@ -27,8 +27,6 @@ func init() {
 	}
 }
 
-type vector map[string]float64
-
 // words counts the meaningful words in s (first 400 or so).
 func words(s string) map[string]int {
 	out := map[string]int{}
@@ -51,29 +49,29 @@ func stem(w string) string {
 	return w
 }
 
-// corpus holds how many books use each word, for weighting.
+// corpus holds each book's words and how many books use each word, for weighting.
 type corpus struct {
-	df map[string]int
-	n  int
+	docs []map[string]int
+	df   map[string]int
 }
 
 func newCorpus(docs []string) corpus {
-	c := corpus{df: map[string]int{}, n: len(docs)}
-	for _, d := range docs {
-		for w := range words(d) {
+	c := corpus{docs: make([]map[string]int, len(docs)), df: map[string]int{}}
+	for i, d := range docs {
+		c.docs[i] = words(d)
+		for w := range c.docs[i] {
 			c.df[w]++
 		}
 	}
 	return c
 }
 
-// vector is s as unit-length TF-IDF weights.
-func (c corpus) vector(s string) vector {
-	v := vector{}
+// vector is a book's words as unit-length TF-IDF weights.
+func (c corpus) vector(doc int) map[string]float64 {
+	v := map[string]float64{}
 	var norm float64
-	for w, tf := range words(s) {
-		df := max(c.df[w], 1)
-		x := (1 + math.Log(float64(tf))) * math.Log(1+float64(c.n)/float64(df))
+	for w, tf := range c.docs[doc] {
+		x := (1 + math.Log(float64(tf))) * math.Log(1+float64(len(c.docs))/float64(c.df[w]))
 		v[w] = x
 		norm += x * x
 	}
@@ -85,15 +83,4 @@ func (c corpus) vector(s string) vector {
 		v[w] /= norm
 	}
 	return v
-}
-
-func cosine(a, b vector) float64 {
-	if len(a) > len(b) {
-		a, b = b, a
-	}
-	var dot float64
-	for w, x := range a {
-		dot += x * b[w]
-	}
-	return dot
 }

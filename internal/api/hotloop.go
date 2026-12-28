@@ -54,8 +54,7 @@ func (s *Server) warmHot(max int) {
 		if !s.rcache.refreshing(j.key, true) {
 			continue
 		}
-		r := j.e.req.Clone(context.WithoutCancel(j.e.req.Context()))
-		s.keepAnswer(j.key, httptest.NewRecorder(), r, j.e.next)
+		s.keepAnswer(j.key, httptest.NewRecorder(), later(j.e.req), j.e.next)
 		s.rcache.refreshing(j.key, false)
 	}
 }

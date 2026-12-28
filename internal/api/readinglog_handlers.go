@@ -98,6 +98,7 @@ func (s *Server) handleReadingLog(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
+	s.countPages(u.ID, around)
 	marks, err := s.Store.ReadingMarks(u.ID, from, to)
 	if err != nil {
 		writeStoreErr(w, err)
@@ -119,7 +120,7 @@ func (s *Server) handleReadingLog(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, e := range readlog.Estimate(marks, around, from, to, pace, func(id int64) int { return s.Store.BookPages(u.ID, id) }) {
 		if b, err := s.Store.BookByID(*e.BookID, u); err == nil {
-			e.Title, e.Authors = b.Title, b.Author
+			e.Title, e.Authors, e.Device = b.Title, b.Author, s.Store.DeviceName(u.ID, e.Device)
 			out = append(out, e)
 		}
 	}

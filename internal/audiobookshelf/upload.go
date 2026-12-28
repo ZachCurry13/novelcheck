@@ -53,7 +53,7 @@ func (c *Client) Upload(ctx context.Context, library, folder, title, author, ser
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	resp, err := c.client(true).Do(req)
 	if err != nil {
-		return fmt.Errorf("can't reach Audiobookshelf: %w", err)
+		return fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {

@@ -19,6 +19,7 @@ type ReadingSession struct {
 	ToPct     float64 `db:"to_pct" json:"to_pct"`
 	Estimated bool    `db:"-" json:"estimated"`
 	WholeDay  bool    `db:"whole_day" json:"whole_day,omitempty"` // a day's total with no clock time (stored at noon)
+	About     bool    `db:"-" json:"about,omitempty"`             // the pages are worked out, not counted
 }
 
 // ReplaceKOReaderSessions swaps in the sittings read from someone's latest KOReader statistics file (the file holds
@@ -128,10 +129,13 @@ func (s *Store) ReadingMarks(userID, from, to int64) ([]ReadingMark, error) {
 	return out, err
 }
 
-// BookPages is the page count of a book as someone's KOReader knows it (0 = unknown).
+// BookPages is the page count of a book as someone's KOReader knows it, else the printed one (0 = unknown).
 func (s *Store) BookPages(userID, bookID int64) int {
 	var n int
 	_ = s.DB.Get(&n, `SELECT COALESCE(MAX(pages), 0) FROM koreader_books WHERE user_id = ? AND book_id = ?`, userID, bookID)
+	if n == 0 {
+		n = s.BookPrintPages(bookID)
+	}
 	return n
 }
 

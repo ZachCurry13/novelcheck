@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/zachcurry13/novelcheck/internal/auth"
 )
 
@@ -213,7 +215,7 @@ func (s *Server) cached(next http.Handler) http.Handler {
 				age := time.Since(e.at)
 				if !((printOld && age >= staleOK) || (verOld && !printOld && age > maxStale)) {
 					if (verOld || printOld || age > ttlFor(r.URL.Path)) && s.rcache.refreshing(key, true) {
-						go s.refreshAnswer(key, r.Clone(context.WithoutCancel(r.Context())), next)
+						go s.refreshAnswer(key, later(r), next)
 					}
 					e.hit.Store(time.Now().UnixNano())
 					for k, v := range e.header {
@@ -269,10 +271,20 @@ func (s *Server) keepAnswer(key string, w http.ResponseWriter, r *http.Request, 
 			}
 		}
 		e := &cacheEntry{print: print, at: time.Now(), began: began, ver: ver, hard: hard, status: cap.status, header: h, body: cap.body,
-			req: r.Clone(context.WithoutCancel(r.Context())), next: next}
+			req: later(r), next: next}
 		e.hit.Store(time.Now().UnixNano())
 		s.rcache.put(key, e)
 	}
+}
+
+// later copies a request so it can be answered again once this one is over. Its {id} and the like are copied too: chi gives
+// them back for the next request, and a kept page would be worked out for another book.
+func later(r *http.Request) *http.Request {
+	ctx := context.WithoutCancel(r.Context())
+	if rc := chi.RouteContext(ctx); rc != nil {
+		ctx = context.WithValue(ctx, chi.RouteCtxKey, rc.Clone())
+	}
+	return r.Clone(ctx)
 }
 
 // refreshAnswer works a kept answer out again in the background.

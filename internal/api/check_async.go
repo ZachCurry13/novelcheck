@@ -2,7 +2,6 @@ package api
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -57,7 +56,7 @@ func (s *Server) startCheckJob(w http.ResponseWriter, r *http.Request) {
 	checkJobs[id] = job
 	checkJobsMu.Unlock()
 
-	r2 := r.Clone(context.WithoutCancel(r.Context()))
+	r2 := later(r)
 	r2.URL.RawQuery = ""
 	r2.Body = io.NopCloser(bytes.NewReader(buf))
 	go func() {

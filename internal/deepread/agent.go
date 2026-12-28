@@ -3,6 +3,8 @@ package deepread
 import (
 	"errors"
 	"fmt"
+	"os"
+	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/epub"
 	"github.com/zachcurry13/novelcheck/internal/llm"
@@ -37,17 +39,33 @@ var ErrAgentAnswer = errors.New("answer can't be used")
 
 var errAgentAccess = errors.New("only an admin who may start Deep Scans can have an AI app read a book: ask one to do it, or request a Deep Scan in NovelCheck")
 
-// agentParts splits the book for the app.
+// bookText is a file's parts, as long as the file stays the same.
+type bookText struct {
+	path  string
+	size  int64
+	mod   time.Time
+	parts []Part
+}
+
+// agentParts splits the book for the app. The caller holds agentMu.
 func (r *Runner) agentParts(bookID int64) ([]Part, string, error) {
 	path, ok := r.EPUBFor(bookID)
 	if !ok {
 		return nil, "", ErrNoEPUB
 	}
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if t := r.agentText; t.path == path && t.size == st.Size() && t.mod.Equal(st.ModTime()) {
+		return t.parts, path, nil
+	}
 	sections, err := readBody(path)
 	if err != nil {
 		return nil, "", err
 	}
-	return Split(sections, CloudWordsPerPart), path, nil
+	r.agentText = bookText{path, st.Size(), st.ModTime(), Split(sections, CloudWordsPerPart)}
+	return r.agentText.parts, path, nil
 }
 
 // AgentNext starts a Deep Scan for the app, or goes on with the one it has, and says what to do next.

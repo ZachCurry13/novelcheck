@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // SeriesEntry is one book of a series, as Hardcover lists it.
@@ -16,10 +18,14 @@ type SeriesEntry struct {
 }
 
 // SeriesBooks lists a series' books in order (one per position, the most read edition's book, no box sets
-// or merged duplicates). name must be the series' name as Hardcover has it; the best match by name is used.
-func (c *Client) SeriesBooks(ctx context.Context, name string) ([]SeriesEntry, error) {
-	lit, _ := json.Marshal(name) // a quoted, escaped GraphQL string
-	q := `query { series(where: {name: {_ilike: ` + string(lit) + `}}, limit: 5) { name
+// or merged duplicates). Only a series of that very name counts (ignoring case and punctuation), and only when a book in it
+// is by author, so another writer's series of the same name is never taken for it. author "" = not known.
+func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]SeriesEntry, error) {
+	ids, err := c.searchIDs(ctx, "Series", name, 10)
+	if err != nil || ids == "" {
+		return nil, err
+	}
+	q := `query { series(where: {id: {_in: [` + ids + `]}}) { name
 	  book_series(distinct_on: position, order_by: [{position: asc}, {book: {users_count: desc}}],
 	    where: {position: {_is_null: false}, book: {compilation: {_eq: false}, canonical_id: {_is_null: true}}}) {
 	    position book { title release_year cached_image cached_contributors } } } }`
@@ -40,40 +46,41 @@ func (c *Client) SeriesBooks(ctx context.Context, name string) ([]SeriesEntry, e
 	if err := c.do(ctx, q, &d); err != nil {
 		return nil, err
 	}
-	best := -1
-	for i, s := range d.Series { // the series with this exact name, else the one with the most books
-		if strings.EqualFold(strings.TrimSpace(s.Name), strings.TrimSpace(name)) {
-			best = i
-			break
-		}
-		if best < 0 || len(s.Books) > len(d.Series[best].Books) {
-			best = i
-		}
-	}
-	if best < 0 {
-		return nil, nil
-	}
-	var out []SeriesEntry
-	for _, b := range d.Series[best].Books {
-		if b.Position <= 0 || strings.TrimSpace(b.Book.Title) == "" {
+	var best []SeriesEntry
+	for _, found := range d.Series {
+		if store.NormKey(found.Name, "") != store.NormKey(name, "") {
 			continue
 		}
-		e := SeriesEntry{Position: b.Position, Title: strings.TrimSpace(b.Book.Title), Year: b.Book.Year}
-		var img struct {
-			URL string `json:"url"`
+		var out []SeriesEntry
+		by := author == ""
+		for _, b := range found.Books {
+			if b.Position <= 0 || strings.TrimSpace(b.Book.Title) == "" {
+				continue
+			}
+			e := SeriesEntry{Position: b.Position, Title: strings.TrimSpace(b.Book.Title), Year: b.Book.Year}
+			var img struct {
+				URL string `json:"url"`
+			}
+			if json.Unmarshal(b.Book.Image, &img) == nil {
+				e.CoverURL = img.URL
+			}
+			var people []struct {
+				Author struct {
+					Name string `json:"name"`
+				} `json:"author"`
+			}
+			_ = json.Unmarshal(b.Book.Contributors, &people)
+			for i, p := range people {
+				if i == 0 {
+					e.Author = p.Author.Name
+				}
+				by = by || store.NormKey("", p.Author.Name) == store.NormKey("", author)
+			}
+			out = append(out, e)
 		}
-		if json.Unmarshal(b.Book.Image, &img) == nil {
-			e.CoverURL = img.URL
+		if by && len(out) > len(best) {
+			best = out
 		}
-		var people []struct {
-			Author struct {
-				Name string `json:"name"`
-			} `json:"author"`
-		}
-		if json.Unmarshal(b.Book.Contributors, &people) == nil && len(people) > 0 {
-			e.Author = people[0].Author.Name
-		}
-		out = append(out, e)
 	}
-	return out, nil
+	return best, nil
 }

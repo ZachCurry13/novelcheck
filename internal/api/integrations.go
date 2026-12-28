@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -11,7 +10,9 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/store"
 	"github.com/zachcurry13/novelcheck/internal/version"
+	kindleapp "github.com/zachcurry13/novelcheck/kindle-app"
 	kindleplugin "github.com/zachcurry13/novelcheck/kindle-plugin"
+	xteinkapp "github.com/zachcurry13/novelcheck/xteink-app"
 )
 
 // Admin → Integrations: everything NovelCheck is made of or talks to, in one place. Each row says what it is,
@@ -43,8 +44,6 @@ type integState struct {
 	checks    []CheckResult
 	checkedAt time.Time
 	running   bool
-	cfOnce    sync.Once
-	cfVersion string
 }
 
 func since(t string) string {
@@ -62,27 +61,6 @@ func since(t string) string {
 		return fmt.Sprintf("%d h ago", int(d.Hours()))
 	}
 	return fmt.Sprintf("%d d ago", int(d.Hours()/24))
-}
-
-// connectorVersion asks the bundled Cloudflare connector for its version, once.
-func (s *Server) connectorVersion() string {
-	s.integ.cfOnce.Do(func() {
-		if s.Tunnel == nil || !s.Tunnel.Installed() {
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		out, err := exec.CommandContext(ctx, s.Tunnel.Binary, "--version").Output()
-		if err == nil {
-			for _, w := range strings.Fields(string(out)) {
-				if len(w) > 3 && w[0] >= '0' && w[0] <= '9' && strings.Contains(w, ".") {
-					s.integ.cfVersion = w
-					break
-				}
-			}
-		}
-	})
-	return s.integ.cfVersion
 }
 
 func onOff(on bool, yes, no string) (string, string) {
@@ -126,10 +104,18 @@ func (s *Server) integrations(ctx context.Context) []IntegGroup {
 	if s.Tunnel != nil {
 		st := s.Tunnel.Status()
 		if st.Installed {
-			v := s.connectorVersion()
-			cf.Name = strings.TrimSpace("Cloudflare connector " + v)
+			cf.Name = strings.TrimSpace("Cloudflare connector " + s.Tunnel.Version())
 			cf.Badge, cf.Label = onOff(st.State == "connected", "Connected", "Off")
-			cf.Detail = "Bundled with NovelCheck; it is updated with NovelCheck."
+			cf.Detail = "Comes with NovelCheck. Updating by itself is switched off."
+			if s.Store.SettingBool(store.KeyTunnelAutoUpdate) {
+				cf.Detail = "Updates itself while remote access is on."
+			}
+			if w := since(st.Checked); w != "" {
+				cf.Detail += " Looked for a newer version " + w + "."
+			}
+			if st.Note != "" {
+				cf.Detail += " " + st.Note
+			}
 			if st.Since != "" && cf.Badge == "ok" {
 				cf.Detail += " Connected " + since(st.Since) + "."
 			}
@@ -140,8 +126,8 @@ func (s *Server) integrations(ctx context.Context) []IntegGroup {
 			}
 		}
 	}
-	plugin := row("plugin", "KOReader plugin "+kindleplugin.Version(), "info", "Bundled", s.pluginDevices(), "#/kindle?tab=setup")
-	groups := []IntegGroup{{"NovelCheck", "The parts NovelCheck is made of. They are updated together, when you update the app.", []IntegRow{app, db, cf, plugin}}}
+	plugin := row("plugin", "KOReader plugin "+kindleplugin.Version()+" · Kindle app "+kindleapp.Version+" · Xteink app "+xteinkapp.Version, "info", "Bundled", s.pluginDevices(), "#/kindle?tab=setup")
+	groups := []IntegGroup{{"NovelCheck", "The parts NovelCheck is made of. A new version of NovelCheck brings new ones; e-readers then get theirs from here, and the Cloudflare connector also renews itself in between.", []IntegRow{app, db, cf, plugin}}}
 
 	// The AIs.
 	var ais []IntegRow

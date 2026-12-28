@@ -91,6 +91,8 @@ func main() {
 
 	// Built-in Cloudflare Tunnel for access from outside the home network.
 	tun := tunnel.New()
+	tun.Dir = filepath.Join(cfg.DataDir, "connector")
+	tun.Updates = func() bool { return st.SettingBool(store.KeyTunnelAutoUpdate) }
 	tun.OnChange = func(state, lastErr string) {
 		switch state {
 		case tunnel.StateConnected:
@@ -159,6 +161,7 @@ func main() {
 		worker.Enqueue(false, ids...)
 	}
 	if safeReason == "" {
+		go tun.UpdateLoop(ctx)
 		go srv.IndexFingerprints(ctx) // a book on an e-reader is found by its file
 		go srv.NameLoop(ctx)          // true titles and authors for books not from Calibre, once a day
 		go srv.WarmLoop(ctx)          // the library cleanup lists worked out ahead of time

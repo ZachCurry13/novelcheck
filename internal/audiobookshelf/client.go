@@ -27,6 +27,9 @@ type Client struct {
 // ErrSignedOut means the server no longer accepts the token.
 var ErrSignedOut = errors.New("Audiobookshelf didn't accept the sign-in: link your account again (or check the API token)")
 
+// ErrUnreachable: no answer at all (switched off, restarting, a wrong address).
+var ErrUnreachable = errors.New("can't reach Audiobookshelf")
+
 // CleanBase turns what was typed into the server's address ("" if it isn't one).
 func CleanBase(s string) string {
 	s = strings.TrimRight(strings.TrimSpace(s), "/")
@@ -74,7 +77,7 @@ func (c *Client) Do(ctx context.Context, method, path string, body any, header h
 	}
 	resp, err := c.client(stream).Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("can't reach Audiobookshelf: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		resp.Body.Close()

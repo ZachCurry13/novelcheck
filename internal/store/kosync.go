@@ -101,19 +101,22 @@ func (s *Store) SetDocBook(document string, bookID int64) {
 
 // SyncFile is a file of one of a reader's books, to fingerprint.
 type SyncFile struct {
-	BookID int64  `db:"book_id"`
-	Path   string `db:"path"`
+	BookID   int64  `db:"book_id"`
+	Path     string `db:"path"`
+	Modified string `db:"modified"` // Calibre's last change to it
 }
 
 // SyncFiles are the Calibre files of the books in someone's Nightstand
-// (their box set's, for a split box set's book), newest first.
+// (their box set's, for a split box set's book) that nobody has fingerprinted
+// the way they are now, newest first.
 func (s *Store) SyncFiles(userID int64, limit int) []SyncFile {
 	out := []SyncFile{}
-	_ = s.DB.Select(&out, `SELECT q.book_id, cb.path FROM queue_items q
+	_ = s.DB.Select(&out, `SELECT q.book_id, cb.path, cb.modified FROM queue_items q
 		JOIN catalog_books cb ON cb.book_id = q.book_id OR cb.book_id IN (SELECT m.box_id FROM box_members m WHERE m.book_id = q.book_id)
 		JOIN catalogs c ON c.id = cb.catalog_id AND c.source = 'calibre'
 		WHERE q.user_id = ? AND cb.format NOT IN ('', 'list', 'paper')
-		AND NOT EXISTS (SELECT 1 FROM kosync_docs k WHERE k.book_id = q.book_id)
+		AND (NOT EXISTS (SELECT 1 FROM kosync_docs k WHERE k.book_id = q.book_id)
+			OR NOT EXISTS (SELECT 1 FROM file_fingerprints f WHERE f.path = cb.path AND f.modified = cb.modified))
 		ORDER BY q.updated_at DESC LIMIT ?`, userID, limit)
 	return out
 }

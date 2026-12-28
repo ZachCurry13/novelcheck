@@ -3,15 +3,18 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/zachcurry13/novelcheck/internal/api"
+	"github.com/zachcurry13/novelcheck/internal/audiobookshelf"
 	"github.com/zachcurry13/novelcheck/internal/enrich"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
@@ -48,8 +51,12 @@ func TestAudiobookshelfCleanup(t *testing.T) {
 	defer hc.Close()
 	var mu sync.Mutex
 	writes := map[string]string{}
+	var gone atomic.Int32 // above 0: it goes down at the first write (a restart), and this counts the writes tried
 	abs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case gone.Load() > 0 && r.Method == http.MethodPatch:
+			gone.Add(1)
+			panic(http.ErrAbortHandler) // the connection breaks without an answer
 		case r.URL.Path == "/api/libraries":
 			fmt.Fprint(w, `{"libraries": [{"id": "lib1", "name": "Audiobooks", "mediaType": "book"}]}`)
 		case r.URL.Path == "/api/libraries/lib1/items":
@@ -89,7 +96,12 @@ func TestAudiobookshelfCleanup(t *testing.T) {
 	admin := login(t, srv, "admin", "adminpass1")
 	admin.do("PUT", "/api/me/hardcover", map[string]string{"token": "good-token"}, true)
 
-	msg, err := server.CleanAudiobooks(context.Background(), 50)
+	gone.Store(1)
+	if _, err := server.CleanAudiobooks(context.Background(), 50); !errors.Is(err, audiobookshelf.ErrUnreachable) || gone.Load() != 2 {
+		t.Fatalf("it stops at the first book when Audiobookshelf is gone: %v after %d writes", err, gone.Load()-1)
+	}
+	gone.Store(0)
+	msg, err := server.CleanAudiobooks(context.Background(), 50) // and nothing was missed
 	if err != nil || !strings.Contains(msg, "looked at 5 audiobooks, fixed 3, 1 waiting for you, 1 Hardcover doesn't know") {
 		t.Fatalf("the round: %q %v", msg, err)
 	}

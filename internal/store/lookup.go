@@ -41,8 +41,8 @@ func (s *Store) MatchBook(title, author string) int64 {
 	if t == "" {
 		return 0
 	}
-	var ids []int64 // squash leaves only letters and digits, so no LIKE wildcards
-	_ = s.DB.Select(&ids, `SELECT id FROM books WHERE norm_key LIKE ? LIMIT 2`, t+"|%")
+	var ids []int64 // squash leaves only letters and digits, and "}" comes right after "|": every author's book of this name
+	_ = s.DB.Select(&ids, `SELECT id FROM books WHERE norm_key >= ? AND norm_key < ? LIMIT 2`, t+"|", t+"}")
 	if len(ids) == 1 {
 		return ids[0]
 	}

@@ -52,8 +52,8 @@ func (s *Server) handleReaderPosition(w http.ResponseWriter, r *http.Request) {
 	if p, ok := s.Store.ReaderPositionOf(u.ID, id); ok {
 		out["here"] = p
 	}
-	if k, ok := s.Store.KOReaderPositionOf(u.ID, id); ok {
-		out["koreader"] = map[string]any{"fraction": k.Percentage, "device": k.Device, "at": k.Timestamp}
+	if k := s.Store.NewestPlace(u.ID, id, store.KosyncProgress{}, store.ReaderDeviceID, true); k.Timestamp > 0 {
+		out["koreader"] = map[string]any{"fraction": k.Percentage, "device": s.Store.DeviceName(u.ID, k.Device), "at": k.Timestamp}
 	} else if p, ok := s.Store.ReadingProgress(u.ID)[id]; ok && p.Percent > 0 && !strings.Contains(p.Device, "NovelCheck") { // not this reader's own place
 		// Progress sync knows no file like this one (the e-reader has another copy), but its reading
 		// statistics or Hardcover say how far in you are: that place, by percentage.
@@ -89,7 +89,7 @@ func (s *Server) syncReaderToKOReader(userID, bookID int64, xp string, fraction 
 		return false
 	}
 	if s.Store.FingerprintOf(best.Path) != doc {
-		s.Store.MarkFingerprint(best.Path, doc, bookID)
+		s.Store.MarkFingerprint(store.SyncFile{BookID: bookID, Path: best.Path}, doc)
 	}
 	err = s.Store.SaveKosync(userID, store.KosyncProgress{Document: doc, Progress: xp, Percentage: fraction,
 		Device: "NovelCheck reader", DeviceID: store.ReaderDeviceID, Timestamp: time.Now().Unix()})

@@ -29,7 +29,7 @@ func TestReaderPlaceGoesToKOReader(t *testing.T) {
 	id, _ := st.UpsertBook("Read Here", "Author", "", "")
 	_ = st.AddCopy(cal, id, file, "epub", "1")
 	doc, _ := kosync.PartialMD5(file)
-	st.MarkFingerprint(file, "d41d8cd98f00b204e9800998ecf8427e", id) // kept from before Calibre rewrote the file
+	st.MarkFingerprint(store.SyncFile{BookID: id, Path: file}, "d41d8cd98f00b204e9800998ecf8427e") // kept from before Calibre rewrote the file
 	path := "/api/books/" + itoa(id) + "/position"
 
 	_, out := admin.do("PUT", path, map[string]any{"cfi": "epubcfi(/6/8!/4/2)", "fraction": 0.3, "xpointer": "/body/DocFragment[4]/script; drop"}, true)

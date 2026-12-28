@@ -47,7 +47,11 @@ func authorForms(author string) []string {
 func WithoutAuthor(title, author string) string {
 	t := strings.TrimSpace(title)
 	fileName := !strings.Contains(t, " ") // "The_Hunger_Games": underscores stand for spaces
+	low := strings.ToLower(t)
 	for _, form := range authorForms(author) {
+		if !strings.Contains(low, strings.ToLower(strings.Fields(form)[0])) {
+			continue // the usual case, without building two patterns
+		}
 		f := regexp.QuoteMeta(strings.TrimSpace(form))
 		f = strings.ReplaceAll(f, `\ `, `\s+`)
 		f = strings.ReplaceAll(f, ` `, `\s+`)

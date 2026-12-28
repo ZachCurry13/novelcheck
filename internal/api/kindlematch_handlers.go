@@ -71,7 +71,7 @@ func (s *Server) handleKindleMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Add && body.BookID == 0 && !body.Ignored {
-		id, err := s.Store.AddDeviceBook(body.MatchRef)
+		id, err := s.Store.AddDeviceBook(u.ID, body.MatchRef)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())
 			return

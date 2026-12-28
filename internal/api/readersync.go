@@ -95,9 +95,13 @@ func (s *Server) savePlace(u *store.User, p *store.KosyncProgress) error {
 		// KOReader sends say which library book it is. Remember the fingerprint so the next sync finds it at once.
 		book = s.learnDocument(p.Document, p.Metadata.Title, p.Metadata.Authors)
 	}
+	if book == 0 && store.IsXteinkSync(p.Device) {
+		s.Store.LinkXteinkFiles(u.ID)
+		book = s.Store.DocBook(p.Document)
+	}
 	if book > 0 && p.Percentage > 0 {
 		_, _ = s.Store.SyncReading(u.ID, book, p.Percentage >= store.FinishedAt)
-		s.Store.AddReadingMark(u.ID, store.ReadingMark{BookID: book, Device: p.Device, Pct: min(p.Percentage, 1), At: p.Timestamp}) // the reading log's estimates
+		s.Store.AddReadingMark(u.ID, store.ReadingMark{BookID: book, Device: s.Store.DeviceName(u.ID, p.Device), Pct: min(p.Percentage, 1), At: p.Timestamp}) // the reading log's estimates
 	}
 	return nil
 }
@@ -107,7 +111,7 @@ func (s *Server) learnDocument(document, title, authors string) int64 {
 	if strings.TrimSpace(title) == "" {
 		return 0
 	}
-	id := s.Store.MatchBook(title, authors)
+	id := s.Store.MatchNamed(title, authors)
 	if id == 0 || !s.Store.Owned(id) {
 		return 0
 	}
@@ -186,7 +190,7 @@ func (s *Server) handleSyncPlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices := []map[string]any{}
-	if p, ok := s.Store.Kosync(u.ID, doc); ok {
+	if p, ok := s.place(u, doc, asksFromXteink(r)); ok {
 		devices = append(devices, map[string]any{"device_id": p.DeviceID, "device": p.Device, "percentage": p.Percentage,
 			"progress": p.Progress, "position": nil, "timestamp": p.Timestamp})
 	}

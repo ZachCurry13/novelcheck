@@ -155,6 +155,7 @@ export async function renderQueue(view, state) {
 // only), so ▶ only marks it as reading.
 function noFile(i, user) {
   const method = user.delivery_method;
+  if (i.file === "limits") return `<span class="block text-xs text-amber-300">The limits set for your account hide this book, so it doesn't open or go to an e-reader</span>`;
   if (!i.owned) return user.role === "friend" ? "" : `<span class="block text-xs text-sky-300">Not in your library yet: ▶ marks it as reading</span>`;
   if (i.file === "send" || !["email", "koreader"].includes(method)) return "";
   const why = i.file === "other" ? "AZW3/MOBI only, which Amazon won't take" : `No ${method === "email" ? "EPUB or PDF" : "file"} to send`;

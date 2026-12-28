@@ -16,6 +16,10 @@ func TestOpenManyConnections(t *testing.T) {
 	if st := d.Stats(); st.MaxOpenConnections != 4 {
 		t.Fatalf("a few connections by default: %d", st.MaxOpenConnections)
 	}
+	var wait int
+	if err := d.Get(&wait, `PRAGMA synchronous`); err != nil || wait != 1 {
+		t.Fatalf("a write must not wait for the disk each time: %d %v", wait, err)
+	}
 	var wg sync.WaitGroup
 	errs := make(chan error, 200)
 	for w := 0; w < 3; w++ {

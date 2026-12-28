@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -43,7 +44,7 @@ func (s *Server) diagnosticsText() string {
 	for _, k := range keys {
 		v := all[k]
 		switch {
-		case store.SecretKeys[k]:
+		case store.SecretKeys[k], secretName.MatchString(k):
 			v = map[bool]string{true: "(set)", false: "(not set)"}[v != ""]
 		case strings.Contains(v, "@"):
 			v = maskEmail(v)
@@ -109,12 +110,16 @@ func (s *Server) diagnosticsText() string {
 		st := s.Tunnel.Status()
 		line("\n== Remote access (cloudflared) ==")
 		line("installed %v · state %s · since %s · last problem: %s", st.Installed, st.State, orNone(st.Since), orNone(st.LastError))
+		line("version %s · looked for a newer one: %s · %s", orNone(s.Tunnel.Version()), orNone(st.Checked), orNone(st.Note))
 		for _, l := range st.Log {
 			line("%s", l)
 		}
 	}
 	return b.String()
 }
+
+// secretName fits the settings that hold a secret, also one nobody thought of putting in store.SecretKeys.
+var secretName = regexp.MustCompile(`_(token|key|password|secret)$`)
 
 func orNone(s string) string {
 	if strings.TrimSpace(s) == "" {

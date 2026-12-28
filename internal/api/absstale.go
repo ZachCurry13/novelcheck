@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log"
 	"strings"
 
@@ -30,7 +29,7 @@ func (s *Server) applyOldDoubtful(ctx context.Context, c *audiobookshelf.Client)
 			continue
 		}
 		if err := c.ApplyFix(ctx, f.ItemID, fix); err != nil {
-			if errors.Is(err, audiobookshelf.ErrNoEditRights) {
+			if audiobookshelf.Stops(err) {
 				return n
 			}
 			log.Printf("audiobookshelf old waiting fix %q: %v", f.Title, err)

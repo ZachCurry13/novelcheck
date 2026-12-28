@@ -17,23 +17,9 @@ func (c *Client) FindEditionByTitle(ctx context.Context, title, author string) (
 	if strings.TrimSpace(title) == "" || strings.TrimSpace(author) == "" {
 		return Edition{}, false, nil // a title alone is too weak to write to anyone's shelves
 	}
-	lit, _ := json.Marshal(strings.TrimSpace(title + " " + author)) // a quoted, escaped GraphQL string
-	var s struct {
-		Search struct {
-			IDs []json.RawMessage `json:"ids"`
-		} `json:"search"`
-	}
-	if err := c.do(ctx, `query { search(query: `+string(lit)+`, query_type: "Book", per_page: 5, page: 1) { ids } }`, &s); err != nil {
+	ids, err := c.searchIDs(ctx, "Book", title+" "+author, 5)
+	if err != nil || ids == "" {
 		return Edition{}, false, err
-	}
-	var ids []string
-	for _, raw := range s.Search.IDs {
-		if n, err := strconv.Atoi(strings.Trim(string(raw), `"`)); err == nil {
-			ids = append(ids, strconv.Itoa(n))
-		}
-	}
-	if len(ids) == 0 {
-		return Edition{}, false, nil
 	}
 	var d struct {
 		Books []struct {
@@ -50,7 +36,7 @@ func (c *Client) FindEditionByTitle(ctx context.Context, title, author string) (
 			} `json:"editions"`
 		} `json:"books"`
 	}
-	q := fmt.Sprintf(`query { books(where: {id: {_in: [%s]}}) { id title contributions(limit: 3) { author { name } } editions(order_by: {users_count: desc_nulls_last}, limit: 1) { id pages } } }`, strings.Join(ids, ", "))
+	q := fmt.Sprintf(`query { books(where: {id: {_in: [%s]}}) { id title contributions(limit: 3) { author { name } } editions(order_by: {users_count: desc_nulls_last}, limit: 1) { id pages } } }`, ids)
 	if err := c.do(ctx, q, &d); err != nil {
 		return Edition{}, false, err
 	}
@@ -63,6 +49,27 @@ func (c *Client) FindEditionByTitle(ctx context.Context, title, author string) (
 		}
 	}
 	return Edition{}, false, nil
+}
+
+// searchIDs asks Hardcover's own search for a "Book" or a "Series" and gives the ids it found, best match first, ready for
+// an _in filter ("" when there are none). A name can't be looked for in any other way: _ilike and its kind are switched off.
+func (c *Client) searchIDs(ctx context.Context, kind, words string, max int) (string, error) {
+	lit, _ := json.Marshal(strings.TrimSpace(words)) // a quoted, escaped GraphQL string
+	var s struct {
+		Search struct {
+			IDs []json.RawMessage `json:"ids"`
+		} `json:"search"`
+	}
+	if err := c.do(ctx, fmt.Sprintf(`query { search(query: %s, query_type: "%s", per_page: %d, page: 1) { ids } }`, lit, kind, max), &s); err != nil {
+		return "", err
+	}
+	var ids []string
+	for _, raw := range s.Search.IDs {
+		if n, err := strconv.Atoi(strings.Trim(string(raw), `"`)); err == nil {
+			ids = append(ids, strconv.Itoa(n))
+		}
+	}
+	return strings.Join(ids, ", "), nil
 }
 
 // Goal is one of the person's reading goals (Hardcover's reading challenge).

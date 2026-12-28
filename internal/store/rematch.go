@@ -26,7 +26,7 @@ func (s *Store) RematchUnmatched(userID int64) int {
 			id = s.DocBook(b.MD5)
 		}
 		if id == 0 {
-			id = s.MatchBook(b.Title, b.Authors)
+			id = s.MatchNamed(b.Title, b.Authors)
 		}
 		if id > 0 {
 			if _, err := s.DB.Exec(`UPDATE koreader_books SET book_id = ? WHERE user_id = ? AND title = ? AND authors = ? AND md5 = ?`,

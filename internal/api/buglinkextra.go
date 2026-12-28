@@ -100,7 +100,7 @@ func (s *Server) writeUnmatched(b *strings.Builder) {
 	}
 	_ = s.Store.DB.Select(&guessed, `SELECT u.username AS user, d.device, d.title, COALESCE(k.title, '') AS lib, d.matched_by AS how, d.book_id AS id
 		FROM device_books d JOIN users u ON u.id = d.user_id LEFT JOIN books k ON k.id = d.book_id
-		WHERE d.book_id IS NOT NULL AND d.matched_by IN ('', 'fingerprint', 'file name', 'title only') AND lower(d.title) != lower(COALESCE(k.title, ''))
+		WHERE d.book_id IS NOT NULL AND d.matched_by IN ('', 'fingerprint', 'file name', 'title only', 'words') AND lower(d.title) != lower(COALESCE(k.title, ''))
 		ORDER BY d.reported_at DESC LIMIT 40`)
 	b.WriteString("\n== E-reader books matched to a library book with another title (person / device: on the device → library #id, how) ==\n")
 	for _, g := range guessed {

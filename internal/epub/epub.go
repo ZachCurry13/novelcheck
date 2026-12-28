@@ -49,8 +49,30 @@ func Read(file string) ([]Section, error) {
 		return nil, fmt.Errorf("not a readable EPUB: %w", err)
 	}
 	defer zr.Close()
+	parts, err := spine(zr.File)
+	if err != nil {
+		return nil, err
+	}
+	var out []Section
+	for _, f := range parts {
+		raw, err := readAll(f)
+		if err != nil {
+			continue // a missing chapter shouldn't sink the whole book
+		}
+		if s := parseSection(string(raw)); s.Text != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no readable text in this EPUB (it may be protected by DRM)")
+	}
+	return out, nil
+}
+
+// spine is the book's files in reading order. One that is missing, or that isn't text, is nil: it still counts as a part.
+func spine(list []*zip.File) ([]*zip.File, error) {
 	files := map[string]*zip.File{}
-	for _, f := range zr.File {
+	for _, f := range list {
 		files[f.Name] = f
 	}
 	var c container
@@ -66,26 +88,21 @@ func Read(file string) ([]Section, error) {
 	for i, it := range p.Manifest {
 		items[it.ID] = i
 	}
-	var out []Section
+	var out []*zip.File
 	for _, ref := range p.Spine {
 		i, ok := items[ref.IDRef]
-		if !ok || !strings.Contains(p.Manifest[i].Type, "html") {
+		if !ok {
+			continue
+		}
+		if !strings.Contains(p.Manifest[i].Type, "html") {
+			out = append(out, nil)
 			continue
 		}
 		href, err := url.PathUnescape(p.Manifest[i].Href)
 		if err != nil {
 			href = p.Manifest[i].Href
 		}
-		raw, err := readAll(files[path.Join(path.Dir(opfPath), href)])
-		if err != nil {
-			continue // a missing chapter shouldn't sink the whole book
-		}
-		if s := parseSection(string(raw)); s.Text != "" {
-			out = append(out, s)
-		}
-	}
-	if len(out) == 0 {
-		return nil, errors.New("no readable text in this EPUB (it may be protected by DRM)")
+		out = append(out, files[path.Join(path.Dir(opfPath), href)])
 	}
 	return out, nil
 }

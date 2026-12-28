@@ -5,6 +5,7 @@ package store
 
 import (
 	"sync"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -25,6 +26,11 @@ type Store struct {
 
 	seasonMu sync.Mutex
 	seasonAt map[string]seasonStamp // when each shelf's season_books was made
+
+	wordMu    sync.Mutex // the library's books as words (wordmatch.go)
+	wordBooks wordIndex
+	wordPrint string
+	wordAt    time.Time
 }
 
 func New(db *sqlx.DB) *Store { return &Store{DB: db} }
@@ -218,7 +224,8 @@ type QueueItem struct {
 	Owned          bool    `db:"owned" json:"owned"`             // false = only looked up: still to get
 	// File is what Start Reading can deliver (set by the API): "send" (a file
 	// for the reader's delivery method), "other" (only formats Amazon no longer
-	// takes by email, like AZW3 or MOBI) or "none" (paper, an imported list).
+	// takes by email, like AZW3 or MOBI), "none" (paper, an imported list) or
+	// "limits" (this person's own limits hide the book).
 	File string `db:"-" json:"file"`
 	// Progress is how far the reader is, from their e-reader (set by the API).
 	Progress *Progress `db:"-" json:"progress,omitempty"`

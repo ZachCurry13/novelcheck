@@ -11,7 +11,7 @@ import (
 // Every file in the Calibre library is fingerprinted the way KOReader does it,
 // slowly in the background, so a book copied to an e-reader is recognized by
 // its file, whatever the file is called there. Books are matched by title as
-// well, but a fingerprint is exact.
+// well, but a fingerprint is exact. A file Calibre changed gets a new one.
 
 // IndexFingerprintsOnce fingerprints up to limit files not done yet and says
 // how many it hashed.
@@ -19,7 +19,7 @@ func (s *Server) IndexFingerprintsOnce(limit int) int {
 	n := 0
 	for _, f := range s.Store.UnhashedFiles(limit) {
 		if !s.insideCalibre(f.Path) {
-			s.Store.MarkFingerprint(f.Path, "", f.BookID)
+			s.Store.MarkFingerprint(f, "")
 			continue
 		}
 		sum, err := kosync.PartialMD5(f.Path)
@@ -28,7 +28,7 @@ func (s *Server) IndexFingerprintsOnce(limit int) int {
 		} else {
 			n++
 		}
-		s.Store.MarkFingerprint(f.Path, sum, f.BookID)
+		s.Store.MarkFingerprint(f, sum)
 	}
 	return n
 }

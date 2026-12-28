@@ -41,14 +41,14 @@ func koKey(md5, title, authors string) string {
 // findForDevice is the library book for a file on a device (0 if none) and
 // whether the person marked it "not a book". Order: their own choice, the
 // file's fingerprint, the book's own title and author (read by the plugin),
-// then guesses from the file name.
+// then guesses from the file name and the words in it.
 func (s *Store) findForDevice(userID int64, b DeviceBook) (int64, bool) {
 	id, ignored, _ := s.matchDevice(userID, b)
 	return id, ignored
 }
 
 // matchDevice is findForDevice with how the book was found (for the bug link: a wrong match can then be traced):
-// "tool", "choice", "fingerprint" (or the Amazon ID), "title and author", "file name", "title only" or "".
+// "tool", "choice", "fingerprint" (or the Amazon ID), "title and author", "file name", "title only", "words" or "".
 func (s *Store) matchDevice(userID int64, b DeviceBook) (int64, bool, string) {
 	id, ignored, how := s.matchDeviceRaw(userID, b)
 	if id > 0 && how != "choice" && s.wrongFor(userID, deviceKey(b.MD5, b.Filename), id) {
@@ -99,6 +99,9 @@ func (s *Store) matchDeviceRaw(userID int64, b DeviceBook) (int64, bool, string)
 				return id, false, "title only"
 			}
 		}
+	}
+	if id := s.matchWords([2]string{b.Title, b.Author}, [2]string{wholeName(b.Filename)}); id > 0 {
+		return id, false, "words"
 	}
 	return 0, false, ""
 }

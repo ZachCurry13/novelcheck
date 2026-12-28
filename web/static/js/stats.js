@@ -96,7 +96,7 @@ export async function renderStats(view, state, source = {}) {
       ${s.page ? `<button type="button" data-back class="btn-ghost mb-3 px-3 py-1">‹ Back</button>` : tabStrip({ id: "stats-tabs", label: "Reading stats", active: s.tab, tabs: other || friend ? tabs : [...tabs, ...statsPageTabs()] })}
       ${listOnly && !s.page ? `<p class="card-outlined mb-4 text-sm text-slate-300">Based on finish dates from your imported list or Hardcover. Hours, streaks and the calendar need reading time from an e-reader or from books read here.</p>` : ""}
       ${body()}
-      <p class="mt-6 text-xs text-slate-500">Days and hours use this device's time zone. Time is time with a page open (long pauses are cut short); pages are different pages seen.${m.rows.some((r) => !r.paged) ? " An Xteink counts the time, not the pages, and some days without the hours." : ""} Books and details come from your library where NovelCheck knows the book.</p>`;
+      <p class="mt-6 text-xs text-slate-500">Days and hours use this device's time zone. Time is time with a page open (long pauses are cut short); pages are different pages seen.${m.rows.some((r) => !r.paged) ? " An Xteink counts only the time: its pages come from how far your place moved, when that is known, and some days have no hours." : ""} Books and details come from your library where NovelCheck knows the book.</p>`;
     setBars(view);
     if (friend) bindFriendImport(view, () => renderStats(view, state, source));
     if (top) window.scrollTo(0, 0);

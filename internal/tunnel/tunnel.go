@@ -5,11 +5,8 @@
 package tunnel
 
 import (
-	"bufio"
 	"context"
 	"errors"
-	"io"
-	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -31,13 +28,23 @@ type Status struct {
 	LastError string   `json:"last_error,omitempty"`
 	Since     string   `json:"since,omitempty"`
 	Log       []string `json:"log"`
+	Version   string   `json:"version,omitempty"`
+	Checked   string   `json:"checked,omitempty"` // when a newer connector was last looked for (update.go)
+	Note      string   `json:"note,omitempty"`    // what came of it, unless there was nothing newer
 }
 
 // Manager supervises one cloudflared process.
 type Manager struct {
-	Binary string // path or name of cloudflared (default "cloudflared")
+	Binary string // path or name of the bundled cloudflared (default "cloudflared")
+	Dir    string // where a newer one is kept (update.go); "" = only the bundled one is ever used
+	// Updates says whether a newer one is wanted (nil = no). Without it the bundled one is used.
+	Updates func() bool
 	// OnChange, if set, is called when the state changes (for notifications).
 	OnChange func(state, lastErr string)
+
+	turn  sync.Mutex // one start or stop at a time
+	asked int        // how often a person or a start of NovelCheck changed what should run
+	try   time.Duration
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -46,6 +53,11 @@ type Manager struct {
 	lastErr string
 	since   time.Time
 	log     []string
+	token   string
+	using   string // the connector that runs, and its version
+	version string
+	checked time.Time
+	note    string
 }
 
 func New() *Manager { return &Manager{Binary: "cloudflared", state: StateOff} }
@@ -59,14 +71,30 @@ func (m *Manager) Installed() bool {
 func (m *Manager) Status() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	st := Status{Installed: m.Installed(), State: m.state, LastError: m.lastErr, Log: append([]string{}, m.log...)}
+	st := Status{Installed: m.Installed(), State: m.state, LastError: m.lastErr, Log: append([]string{}, m.log...), Version: m.version, Note: m.note}
 	if !st.Installed {
 		st.State = StateNotInstall
 	}
 	if !m.since.IsZero() {
 		st.Since = m.since.UTC().Format(time.RFC3339)
 	}
+	if !m.checked.IsZero() {
+		st.Checked = m.checked.UTC().Format(time.RFC3339)
+	}
 	return st
+}
+
+// Version is the connector's version ("" when there is none), also while the tunnel is off.
+func (m *Manager) Version() string {
+	m.mu.Lock()
+	unknown := m.using == ""
+	m.mu.Unlock()
+	if unknown {
+		m.choose()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.version
 }
 
 func (m *Manager) set(state, errMsg string) {
@@ -94,7 +122,17 @@ func (m *Manager) addLog(line string) {
 
 // Apply starts, restarts, or stops the connector to match the settings.
 func (m *Manager) Apply(enabled bool, token string) error {
-	m.Stop()
+	m.turn.Lock()
+	defer m.turn.Unlock()
+	m.mu.Lock()
+	m.asked++
+	m.mu.Unlock()
+	return m.apply(enabled, token)
+}
+
+func (m *Manager) apply(enabled bool, token string) error {
+	m.stop()
+	m.choose()
 	if !enabled {
 		return nil
 	}
@@ -108,7 +146,7 @@ func (m *Manager) Apply(enabled bool, token string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	m.mu.Lock()
-	m.cancel, m.done, m.lastErr, m.log = cancel, done, "", nil
+	m.cancel, m.done, m.lastErr, m.log, m.token = cancel, done, "", nil, token
 	m.mu.Unlock()
 	m.set(StateStarting, "")
 	go m.supervise(ctx, token, done)
@@ -117,6 +155,15 @@ func (m *Manager) Apply(enabled bool, token string) error {
 
 // Stop shuts the connector down and waits for it to exit.
 func (m *Manager) Stop() {
+	m.turn.Lock()
+	defer m.turn.Unlock()
+	m.mu.Lock()
+	m.asked++
+	m.mu.Unlock()
+	m.stop()
+}
+
+func (m *Manager) stop() {
 	m.mu.Lock()
 	cancel, done := m.cancel, m.done
 	m.cancel, m.done = nil, nil
@@ -126,66 +173,4 @@ func (m *Manager) Stop() {
 		<-done
 	}
 	m.set(StateOff, "")
-}
-
-// supervise runs cloudflared and restarts it with backoff if it exits.
-func (m *Manager) supervise(ctx context.Context, token string, done chan struct{}) {
-	defer close(done)
-	backoff := 5 * time.Second
-	for ctx.Err() == nil {
-		started := time.Now()
-		err := m.runOnce(ctx, token)
-		if ctx.Err() != nil {
-			return
-		}
-		msg := "connector stopped"
-		if err != nil {
-			msg = err.Error()
-		}
-		m.set(StateRetrying, msg)
-		if time.Since(started) > 2*time.Minute {
-			backoff = 5 * time.Second // it was healthy for a while; retry quickly
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(backoff):
-		}
-		backoff = min(backoff*2, 5*time.Minute)
-	}
-}
-
-func (m *Manager) runOnce(ctx context.Context, token string) error {
-	// The token goes in the environment, not argv, so it never shows up in
-	// process listings or logs.
-	cmd := exec.CommandContext(ctx, m.Binary, "tunnel", "--no-autoupdate", "run")
-	cmd.Env = append(os.Environ(), "TUNNEL_TOKEN="+token)
-	cmd.WaitDelay = 5 * time.Second
-	out, err := cmd.StderrPipe()
-	if err != nil {
-		return err
-	}
-	cmd.Stdout = cmd.Stderr
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	m.watch(out)
-	return cmd.Wait()
-}
-
-// watch reads cloudflared's log, keeps a tail for the admin panel, and
-// detects when a connection to Cloudflare is established.
-func (m *Manager) watch(r io.Reader) {
-	sc := bufio.NewScanner(r)
-	for sc.Scan() {
-		line := sc.Text()
-		m.addLog(line)
-		switch {
-		case strings.Contains(line, "Registered tunnel connection"):
-			m.set(StateConnected, "")
-		case strings.Contains(line, "Unauthorized") || strings.Contains(line, "invalid token") ||
-			strings.Contains(line, "Provided Tunnel token is not valid"):
-			m.set(StateRetrying, "Cloudflare rejected the tunnel token; copy it again from the dashboard")
-		}
-	}
 }

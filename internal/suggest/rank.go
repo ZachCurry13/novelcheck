@@ -40,24 +40,35 @@ func Rank(pool []store.SuggestBook, signals []store.SuggestSignal, family map[in
 		docs = append(docs, text(s.SuggestBook))
 	}
 	c := newCorpus(docs)
-	sigVecs := make([]vector, len(signals))
+	sigs := make([]keyed, len(signals))
+	uses := map[string][]use{}
 	liked := false
 	for i, s := range signals {
-		sigVecs[i] = c.vector(text(s.SuggestBook))
+		sigs[i] = withKeys(s.SuggestBook)
+		for w, x := range c.vector(len(pool) + i) {
+			uses[w] = append(uses[w], use{i, x})
+		}
 		liked = liked || s.Weight > 0
 	}
 
 	usual := usualSpice(signals)
+	alike := make([]float64, len(signals)) // how much each signal's words are like the book's: the cosine of their vectors
 	var picks []Pick
-	for i, b := range pool {
-		v := c.vector(docs[i])
+	for i, book := range pool {
+		b := withKeys(book)
+		clear(alike)
+		for w, x := range c.vector(i) {
+			for _, u := range uses[w] {
+				alike[u.signal] += x * u.weight
+			}
+		}
 		total, best, reason := 0.0, 0.0, ""
 		for j, s := range signals {
 			if s.Weight < 0 {
-				total -= dislike(b, v, s, sigVecs[j])
+				total -= dislike(b, sigs[j], s, alike[j])
 				continue
 			}
-			m, why := match(b, v, s.SuggestBook, sigVecs[j])
+			m, why := match(b, sigs[j], alike[j])
 			if m == 0 {
 				continue
 			}
@@ -86,7 +97,7 @@ func Rank(pool []store.SuggestBook, signals []store.SuggestSignal, family map[in
 		if reason == "" {
 			reason = "Matches what you read"
 		}
-		picks = append(picks, Pick{b, total, reason})
+		picks = append(picks, Pick{book, total, reason})
 	}
 	slices.SortFunc(picks, func(a, b Pick) int {
 		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.Book.SeriesIndex, b.Book.SeriesIndex), strings.Compare(a.Book.Title, b.Book.Title))
@@ -94,10 +105,25 @@ func Rank(pool []store.SuggestBook, signals []store.SuggestSignal, family map[in
 	return diverse(picks, n)
 }
 
-// match is how strongly book b (words v) resembles signal s (words sv).
-func match(b store.SuggestBook, v vector, s store.SuggestBook, sv vector) (float64, string) {
+// keyed is a book with its series and author as they are compared: a library times a reading history is a million pairs, so
+// these are worked out once per book.
+type keyed struct {
+	store.SuggestBook
+	series, author string
+}
+
+func withKeys(b store.SuggestBook) keyed { return keyed{b, seriesKey(b.Series), authorKey(b.Author)} }
+
+// use says that a signal uses a word, and what it weighs there.
+type use struct {
+	signal int
+	weight float64
+}
+
+// match is how strongly book b resembles signal s, whose words are sim alike.
+func match(b, s keyed, sim float64) (float64, string) {
 	m, why := 0.0, ""
-	if sk := seriesKey(b.Series); sk != "" && sk == seriesKey(s.Series) {
+	if b.series != "" && b.series == s.series {
 		switch d := b.SeriesIndex - s.SeriesIndex; {
 		case d > 0 && d <= 1:
 			m, why = 10, "Next in "+b.Series+" after "+s.Title
@@ -107,13 +133,13 @@ func match(b store.SuggestBook, v vector, s store.SuggestBook, sv vector) (float
 			m, why = 2, "Also in "+b.Series
 		}
 	}
-	if a := authorKey(b.Author); a != "" && a == authorKey(s.Author) {
+	if b.author != "" && b.author == s.author {
 		m += 3
 		if why == "" {
 			why = "More by " + firstAuthor(b.Author)
 		}
 	}
-	if sim := cosine(v, sv); sim > 0.06 {
+	if sim > 0.06 {
 		m += 8 * sim
 		if why == "" {
 			why = "Like " + s.Title
@@ -129,24 +155,24 @@ func match(b store.SuggestBook, v vector, s store.SuggestBook, sv vector) (float
 // in "Why not?": the author, series or pepper level rule those books out;
 // "not my kind of story" drops books described alike. Without a reason it's
 // a light nudge, so one 👎 doesn't outweigh a series someone is reading.
-func dislike(b store.SuggestBook, v vector, s store.SuggestSignal, sv vector) float64 {
+func dislike(b, book keyed, s store.SuggestSignal, sim float64) float64 {
 	switch s.Reason {
 	case "author":
-		if a := authorKey(b.Author); a != "" && a == authorKey(s.Author) {
+		if b.author != "" && b.author == book.author {
 			return ruledOut
 		}
 	case "series":
-		if k := seriesKey(b.Series); k != "" && k == seriesKey(s.Series) {
+		if b.series != "" && b.series == book.series {
 			return ruledOut
 		}
 	case "story": // the themes: books described alike
-		return 15 * cosine(v, sv)
+		return 15 * sim
 	case "spicy":
 		if b.Spice >= 0 && s.Spice >= 0 && b.Spice >= s.Spice {
 			return ruledOut
 		}
 	case "", "notwant", "disliked": // weights -1 and -2
-		m, _ := match(b, v, s.SuggestBook, sv)
+		m, _ := match(b, book, sim)
 		return m * -s.Weight / 3
 	}
 	return 0

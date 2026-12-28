@@ -48,6 +48,7 @@ type SamePair struct {
 	A          SameBook `json:"a"`
 	B          SameBook `json:"b"`
 	Confidence string   `json:"confidence"`
+	Kind       string   `json:"kind"` // how the titles were found alike: see judge
 	Reasons    []Reason `json:"reasons"`
 	Suggest    string   `json:"suggest"`     // "a" or "b": the one to keep, when one stands out
 	SuggestWhy string   `json:"suggest_why"` // why
@@ -149,8 +150,9 @@ func sameVariants(clean string) []string {
 	return out
 }
 
-// likelyPairs finds the pairs worth a look, judged, not counting ones a person said are different.
-func (s *Store) likelyPairs() ([]*judged, error) {
+// likelyPairs finds the pairs worth a look, judged, not counting ones a person said are different. withWords adds the entries
+// in no library whose words name a library book (wordmatch.go): those are never "sure".
+func (s *Store) likelyPairs(withWords bool) ([]*judged, error) {
 	rows, err := s.sameRows()
 	if err != nil {
 		return nil, err
@@ -178,7 +180,7 @@ func (s *Store) likelyPairs() ([]*judged, error) {
 			x, y = y, x
 		}
 		k := [2]int64{x.ID, y.ID}
-		if x.ID == y.ID || seen[k] || ignored[k] || (x.haveAuthor && y.haveAuthor && x.last != y.last) {
+		if x.ID == y.ID || seen[k] || ignored[k] || (!byItsWords(kind) && x.haveAuthor && y.haveAuthor && x.last != y.last) {
 			return
 		}
 		seen[k] = true
@@ -207,6 +209,27 @@ func (s *Store) likelyPairs() ([]*judged, error) {
 			}
 		}
 	}
+	if withWords {
+		var library []wordBook
+		byID := map[int64]*sameRow{}
+		for _, r := range rows {
+			if r.Owned {
+				byID[r.ID] = r
+				library = append(library, newWordBook(r.ID, r.Title, r.Author, r.Series, r.SeriesIndex))
+			}
+		}
+		index := newWordIndex(library)
+		for _, r := range rows {
+			if r.Owned {
+				continue
+			}
+			if id, perhaps := byWords(index, r.Title, r.Author); id > 0 {
+				add(r, byID[id], "words")
+			} else if perhaps > 0 {
+				add(r, byID[perhaps], "extra")
+			}
+		}
+	}
 	rank := map[string]int{"sure": 0, "likely": 1, "check": 2}
 	sort.SliceStable(out, func(i, j int) bool {
 		if rank[out[i].conf] != rank[out[j].conf] {
@@ -219,14 +242,14 @@ func (s *Store) likelyPairs() ([]*judged, error) {
 
 // SamePairs lists the pairs for a person to look at, the surest first, each with its evidence.
 func (s *Store) SamePairs() ([]SamePair, error) {
-	ps, err := s.likelyPairs()
+	ps, err := s.likelyPairs(true)
 	if err != nil {
 		return nil, err
 	}
 	out := []SamePair{}
 	for _, p := range ps {
 		who, why := suggestKeep(p.a, p.b)
-		out = append(out, SamePair{A: p.a.SameBook, B: p.b.SameBook, Confidence: p.conf, Reasons: p.reasons, Suggest: who, SuggestWhy: why})
+		out = append(out, SamePair{A: p.a.SameBook, B: p.b.SameBook, Confidence: p.conf, Kind: p.kind, Reasons: p.reasons, Suggest: who, SuggestWhy: why})
 	}
 	return out, nil
 }
@@ -245,7 +268,7 @@ func (s *Store) IgnoreSame(a, b int64) error {
 // or on a list) with the one library book it matches, when that match is the only one. It
 // returns what it joined, as "title → title".
 func (s *Store) AutoMergeSame() []string {
-	ps, err := s.likelyPairs()
+	ps, err := s.likelyPairs(false)
 	if err != nil {
 		return nil
 	}
@@ -266,7 +289,7 @@ func (s *Store) AutoMergeSame() []string {
 		if len(matches) != 1 {
 			continue
 		}
-		if _, err := s.MergeBooks(matches[0].ID, id); err == nil {
+		if _, err := s.MergeKeeping(matches[0].ID, id, matches[0].ID); err == nil { // under the library's title
 			merged = append(merged, "“"+loose[id].Title+"” → “"+matches[0].Title+"”")
 		}
 	}

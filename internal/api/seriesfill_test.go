@@ -2,8 +2,10 @@ package api_test
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/zachcurry13/novelcheck/internal/api"
@@ -13,8 +15,31 @@ import (
 // "Find the missing books": the numbers of a series the family lacks are filled in from Hardcover as looked-up
 // books in their place, so they show on the Series page and can be requested or found at a library.
 func TestSeriesFill(t *testing.T) {
+	token := "tok"
 	hc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"data":{"series":[{"name":"The Lunar Chronicles","book_series":[
+		q, _ := io.ReadAll(r.Body)
+		switch {
+		case r.Header.Get("Authorization") != "Bearer tok":
+			w.WriteHeader(401)
+			return
+		case token != "tok" || strings.Contains(string(q), "_ilike"): // switched off at Hardcover
+			w.WriteHeader(403)
+			fmt.Fprint(w, `{"error":"insufficient_scope","error_description":"this token may not read series"}`)
+			return
+		case strings.Contains(string(q), "search("):
+			fmt.Fprint(w, `{"data":{"search":{"ids":["9","8","7"]}}}`)
+			return
+		case !strings.Contains(string(q), "id: {_in: [9, 8, 7]}"):
+			t.Errorf("asked: %s", q)
+		}
+		// a companion series, and another writer's series of the same name with more books, are not it
+		fmt.Fprint(w, `{"data":{"series":[{"name":"The Lunar Chronicles Companions","book_series":[
+		 {"position":7,"book":{"title":"Coloring Book","cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}}]},
+		 {"name":"Lunar Chronicles","book_series":[{"position":8,"book":{"title":"Wrong","cached_contributors":[]}}]},
+		 {"name":"The Lunar Chronicles","book_series":[
+		 {"position":1,"book":{"title":"A"}},{"position":2,"book":{"title":"B"}},{"position":3,"book":{"title":"C"}},{"position":4,"book":{"title":"D"}},
+		 {"position":5,"book":{"title":"E"}},{"position":6,"book":{"title":"F","cached_contributors":[{"author":{"name":"Somebody Else"}}]}}]},
+		 {"name":"The Lunar Chronicles","book_series":[
 		 {"position":1,"book":{"title":"Cinder","release_year":2012,"cached_image":{"url":"https://img.example/cinder.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
 		 {"position":2,"book":{"title":"Scarlet","release_year":2013,"cached_image":{"url":"https://img.example/scarlet.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
 		 {"position":3,"book":{"title":"Cress","release_year":2014,"cached_image":{},"cached_contributors":[]}},
@@ -40,6 +65,11 @@ func TestSeriesFill(t *testing.T) {
 		t.Fatalf("no Hardcover token yet: %d", res.StatusCode)
 	}
 	_ = st.SetHardcoverToken(u.ID, "tok")
+	token = "a token that may not"
+	if res, out := admin.do("POST", "/api/series/fill?name=The%20Lunar%20Chronicles", map[string]string{}, true); res.StatusCode != 502 || out["error"] != "Hardcover refused this request: this token may not read series" {
+		t.Fatalf("refused, with Hardcover's own reason: %d %v", res.StatusCode, out)
+	}
+	token = "tok"
 	res, out := admin.do("POST", "/api/series/fill?name=The%20Lunar%20Chronicles", map[string]string{}, true)
 	if res.StatusCode != 200 || out["found"] != float64(5) || out["added"] != float64(3) {
 		t.Fatalf("fill: %d %v", res.StatusCode, out)

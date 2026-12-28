@@ -6,6 +6,7 @@ import { get, post } from "./api.js";
 import { esc, attempt } from "./ui.js";
 import { openBook } from "./bookdialog.js";
 import { badge, reasons, confirmJoin, suggestion } from "./samebooks.js";
+import { isFileNamed, renderFileNamed } from "./filenamed.js";
 
 const line = (b) => `<button type="button" data-open="${b.id}" class="text-left font-semibold underline decoration-dotted" title="Open this book to look at it">${esc(b.title)}</button>${b.author ? ` <span class="text-slate-400">· ${esc(b.author)}</span>` : ""}${b.series ? ` <span class="text-sky-300">· ${esc(b.series)}${b.series_index ? ` #${b.series_index}` : ""}</span>` : ""}`;
 
@@ -14,10 +15,14 @@ export async function renderTwins(box, items, state, reload) {
   box.innerHTML = "";
   if (!["admin", "editor"].includes(user.role)) return;
   const ids = new Set(items.map((i) => i.book_id));
-  if (ids.size < 2) return;
+  if (!ids.size) return;
   const r = await get("/api/admin/same-books").catch(() => null);
-  const pairs = (r?.pairs || []).filter((p) => ids.has(p.a.id) && ids.has(p.b.id));
+  const named = (r?.pairs || []).filter((p) => isFileNamed(p) && (ids.has(p.a.id) || ids.has(p.b.id)));
+  const pairs = (r?.pairs || []).filter((p) => !isFileNamed(p) && ids.has(p.a.id) && ids.has(p.b.id));
+  box.innerHTML = `<div></div><div></div>`;
+  if (named.length) renderFileNamed(box.firstElementChild, named, reload);
   if (!pairs.length) return;
+  box = box.lastElementChild;
   box.innerHTML = `<div class="mb-4 space-y-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3">
     <p class="text-sm text-amber-200">${pairs.length === 1 ? "Two books here may be" : `${pairs.length} pairs here may be`} the same book. Check the evidence, then choose which one to keep: the joined book shows that one's title and details, and everything from both (your place, rating and shelves) moves onto it.</p>
     ${pairs.map((p, i) => `<div data-i="${i}" class="space-y-2 rounded-lg bg-slate-800/60 p-2 text-sm">

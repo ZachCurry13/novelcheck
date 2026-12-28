@@ -120,6 +120,7 @@ func migrate(d *sqlx.DB) error {
 		{"books", "duration_sec", "INTEGER NOT NULL DEFAULT 0"},
 		{"wishlist", "format", "TEXT NOT NULL DEFAULT ''"},
 		{"collections", "only_read", "INTEGER NOT NULL DEFAULT 0"},
+		{"file_fingerprints", "modified", "TEXT NOT NULL DEFAULT ''"},
 		{"device_books", "matched_by", "TEXT NOT NULL DEFAULT ''"}, // how the report found the library book (store.matchDevice) // 1: the AI fills it only with books NovelCheck read in full
 		{"users", "abs_token", "TEXT NOT NULL DEFAULT ''"},
 		{"users", "abs_user", "TEXT NOT NULL DEFAULT ''"},

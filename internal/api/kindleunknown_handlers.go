@@ -27,7 +27,7 @@ func (s *Server) handleKindleUnknown(w http.ResponseWriter, r *http.Request) {
 	}
 	added, onShelf := 0, 0
 	for _, k := range s.Store.TakeKindleUnknowns(u.ID, body.Add) {
-		id, err := s.Store.AddDeviceBook(store.MatchRef{Filename: k.Filename, Title: k.Title, Authors: k.Author})
+		id, err := s.Store.AddDeviceBook(u.ID, store.MatchRef{Filename: k.Filename, Title: k.Title, Authors: k.Author})
 		if err != nil || id <= 0 {
 			continue
 		}

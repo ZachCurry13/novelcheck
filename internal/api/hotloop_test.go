@@ -6,6 +6,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/zachcurry13/novelcheck/internal/auth"
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // A page that was asked for lately and is out of date (something changed) is worked out again by the warm-up; one nobody
@@ -41,5 +46,30 @@ func TestWarmHotWorksOutUsedPagesOnly(t *testing.T) {
 	}
 	if old, _ := s.rcache.peek("2|/api/home"); string(old.body) != "old" {
 		t.Fatal("the unused page was left alone")
+	}
+}
+
+// A kept page stays with its book: it is worked out again for the same address, whatever was asked for since (chi gives a
+// finished request's {id} to the next one).
+func TestKeptPagesStayWithTheirBook(t *testing.T) {
+	s := &Server{}
+	router := chi.NewRouter()
+	router.With(s.cached).Get("/api/books/{id}", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(chi.URLParam(r, "id")))
+	})
+	ask := func(id string) string {
+		r := httptest.NewRequest(http.MethodGet, "/api/books/"+id, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, r.WithContext(auth.WithUser(r.Context(), &store.User{ID: 1})))
+		return rec.Body.String()
+	}
+	ask("1")
+	ask("2")
+	s.rcache.bump() // someone changed something
+	s.warmHot(8)
+	for _, id := range []string{"1", "2"} {
+		if got := ask(id); got != id {
+			t.Errorf("asked for book %s, got the page of %q", id, got)
+		}
 	}
 }

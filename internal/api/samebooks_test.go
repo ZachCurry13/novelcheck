@@ -241,3 +241,64 @@ func TestSameBooksSeriesNameInFront(t *testing.T) {
 		t.Fatalf("the whole shorter title at the end of the longer, same author: %v", c)
 	}
 }
+
+// Entries named after files on an e-reader ("Glass Harbor, The" by "Mara Ellison (4006)") are the library's book: they wait for
+// a person's yes, and joining them loses nothing: the Nightstand, a star rating, the reading log and the e-reader's own list
+// follow, and the next entry with such a name is the library's book from the start.
+func TestSameBooksNamedAfterFiles(t *testing.T) {
+	srv, st := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	u, _ := st.UserByName("admin")
+	look, _ := st.EnsureCatalog(store.LookedUpCatalog, "custom")
+	cal, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	real, _ := st.UpsertBook("The Glass Harbor", "Mara Ellison", "", "")
+	_ = st.AddCopy(cal, real, "/c/harbor.epub", "epub", "7")
+	st.DB.MustExec(`UPDATE books SET series = 'Tidewater Chronicles', series_index = 1 WHERE id = ?`, real)
+	var loose []int64
+	for _, b := range [][2]string{{"Glass Harbor, The", "Mara Ellison (4006)"}, {"Mara Ellison", "The Glass Harbor"}} { // as older versions made them
+		id, _ := st.UpsertBook(b[0], b[1], "", "")
+		_ = st.AddCopy(look, id, "lookup:"+b[0], "list", "")
+		loose = append(loose, id)
+	}
+	_ = st.Enqueue(u.ID, loose[0])
+	st.DB.MustExec(`INSERT INTO user_ratings (user_id, book_id, stars) VALUES (?, ?, 4)`, u.ID, loose[0])
+	st.AddReadingMark(u.ID, store.ReadingMark{BookID: loose[1], Device: "Reader", Pct: 0.4, At: 1700000000})
+	if _, err := st.SaveDeviceBooks(u.ID, "Reader", []store.DeviceBook{{Filename: "Glass Harbor, The - Mara Ellison (4006).epub", Title: "Glass Harbor, The", Author: "Mara Ellison (4006)"}}); err != nil {
+		t.Fatal(err)
+	}
+	st.TidySame()
+	_, out := admin.do("GET", "/api/admin/same-books", nil, false)
+	pairs, _ := out["pairs"].([]any)
+	if len(pairs) != 2 {
+		t.Fatalf("both wait for a person: %v", out)
+	}
+	for _, id := range loose {
+		if res, out := admin.do("POST", "/api/admin/same-books/merge", map[string]int64{"a": id, "b": real, "keep": real}, true); res.StatusCode != 200 || out["id"] != float64(real) {
+			t.Fatalf("joined: %d %v", res.StatusCode, out)
+		}
+	}
+	for what, q := range map[string]string{
+		"on the Nightstand":  `SELECT COUNT(*) FROM queue_items WHERE book_id = ?`,
+		"rated":              `SELECT COUNT(*) FROM user_ratings WHERE book_id = ?`,
+		"in the reading log": `SELECT COUNT(*) FROM reading_marks WHERE book_id = ?`,
+		"on the e-reader":    `SELECT COUNT(*) FROM device_books WHERE book_id = ?`,
+		"under its own name": `SELECT COUNT(*) FROM books WHERE title = 'The Glass Harbor' AND id = ?`,
+	} {
+		var n int
+		if err := st.DB.Get(&n, q, real); err != nil || n != 1 {
+			t.Errorf("%s: %d (%v)", what, n, err)
+		}
+	}
+	for _, ref := range []store.MatchRef{{Filename: "Tidewater-Chronicles-1---The-Glass-Harbor.epub"}, {Title: "Tidewater Chronicles 1", Authors: "Ellison, Mara (9)"}} {
+		if id, err := st.AddDeviceBook(u.ID, ref); id != real || err != nil {
+			t.Errorf("%+v is the library's book: %d (%v)", ref, id, err)
+		}
+	}
+	if id, _ := st.AddDeviceBook(u.ID, store.MatchRef{Filename: "Mara Ellison - Winter Light (12).epub", Title: "Mara Ellison", Authors: "Winter Light"}); id != real {
+		if b, _ := st.BookByID(id, nil); b == nil || b.Title != "Winter Light" || b.Author != "Mara Ellison" {
+			t.Errorf("a new book gets its title and author the right way round: %+v", b)
+		}
+	} else {
+		t.Error("another book by the same author is not the library's book")
+	}
+}

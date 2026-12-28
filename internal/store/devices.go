@@ -144,6 +144,9 @@ func (s *Store) saveDeviceBooks(userID int64, device string, books []DeviceBook,
 			s.KeepFinishDay(userID, ids[i], books[i].FinishedOn)
 		}
 	}
+	if len(moved) > 0 {
+		s.LinkXteinkFiles(userID)
+	}
 	for _, i := range moved { // being read on the Xteink now
 		if ids[i] > 0 && !ignored[i] && books[i].Percent > 0 && !books[i].Finished {
 			_, _ = s.SyncReading(userID, ids[i], false)

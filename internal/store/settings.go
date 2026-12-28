@@ -44,6 +44,7 @@ const (
 	KeyTunnelEnabled      = "tunnel_enabled"
 	KeyTunnelToken        = "tunnel_token"
 	KeyTunnelHostname     = "tunnel_hostname"    // public address, for display and links
+	KeyTunnelAutoUpdate   = "tunnel_autoupdate"  // the connector looks for a newer version of itself once a day
 	KeyFreeCatalogs       = "free_catalogs"      // JSON list of OPDS catalogs an admin added (with their passwords: a secret)
 	KeyCalibreSrvURL      = "calibre_server_url" // Content server for one-click removal
 	KeyCalibreSrvUser     = "calibre_server_user"
@@ -81,6 +82,7 @@ var Defaults = map[string]string{
 	KeyCalibreLibraryPath: "",
 	KeyCalibreWebURL:      "",
 	KeyCheckUpdates:       "true",
+	KeyTunnelAutoUpdate:   "true",
 	KeySessionDays:        "30", // main overrides with NOVELCHECK_SESSION_DAYS
 	KeyCalibreLastSync:    "",
 	KeyCalibreLastResult:  "",

@@ -16,13 +16,13 @@ export const startOfDay = (ms) => {
 };
 
 // prepare turns the server's [hour, book, seconds, pages, lacks] rows into objects. lacks (internal/api/otherreading.go):
-// 1 = nobody counted the pages, 2 = there is no clock time either, only the day (sent as noon UTC; here its own noon).
+// 1 = nobody knows the pages, 2 = there is no clock time, only the day (sent as noon UTC; here its own noon), 3 = both.
 // paged is the time the pages were counted in.
 export function prepare(data) {
   const rows = data.hours.map(([h, b, s, p, lacks]) => {
     const d = new Date(h * 1000);
-    const allDay = lacks === 2;
-    return { ms: allDay ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime() : h * 1000, book: b, sec: s, pages: p, paged: lacks ? 0 : s, allDay };
+    const allDay = Boolean(lacks & 2);
+    return { ms: allDay ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime() : h * 1000, book: b, sec: s, pages: p, paged: lacks & 1 ? 0 : s, allDay };
   });
   return { books: data.books, rows };
 }
@@ -105,7 +105,7 @@ export function within(m, from, to = Infinity) {
   // months counts as finished only in the month it ended.
   const finishedList = finishes(m).filter((d) => d.ms >= from && d.ms < to);
   const elsewhere = finishedList.filter((d) => m.books[d.book]?.elsewhere);
-  // Finished books whose pages nobody counted (Hardcover, an imported list, the Kindle's own reader, an Xteink): the
+  // Finished books whose pages nobody knows (Hardcover, an imported list, the Kindle's own reader, some on an Xteink): the
   // book's length counts instead, so a month read on a plain Kindle doesn't say 0 pages.
   m.counted ??= new Set(m.rows.filter((r) => r.pages).map((r) => r.book));
   const pagesElsewhere = finishedList.reduce((a, d) => a + (m.counted.has(d.book) ? 0 : m.books[d.book]?.pages || 0), 0);
