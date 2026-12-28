@@ -18,7 +18,7 @@ function L.slim(books)
   local out = {}
   for i, b in ipairs(books or {}) do
     out[i] = { id = b.id, title = b.title, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars,
-      place = b.place, mine = b.mine }
+      place = b.place, mine = b.mine, there = b.there }
   end
   return out
 end

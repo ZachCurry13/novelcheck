@@ -46,10 +46,8 @@ local function open(b)
   return listed(), 'Open it from your library: this app could not.'
 end
 
--- b is a book with its title and author: id is NovelCheck's number, reader the reader's own, when they are known
 local busy = false
-return function(b)
-  if busy or D.now then return A.say(D.now and 'One moment: a book is coming in.') end
+local function go(b)
   busy = true
   J.go(function()
     local ok, said, why = open(b)
@@ -57,4 +55,22 @@ return function(b)
     A.problem('“' .. b.title .. '” did not open' .. (why and ': ' .. why or ''))
     A.say(said)
   end, function() busy = false end)
+end
+
+-- b is a book with its title and author: id is NovelCheck's number, reader the reader's own, when they are known. An app can't
+-- turn to a page, so someone who is further on another reader is told where that is, once for each place.
+return function(b)
+  if busy or D.now then return A.say(D.now and 'One moment: a book is coming in.') end
+  local S, r = require('sync'), R.of(b)
+  local here = math.floor(tonumber(b.percent or r and r.percent) or 0)
+  local far = R.further(b.there, here)
+  local place = far and R.key(b.title) .. ' ' .. far.percent
+  if not far or S.v.told == place then return go(b) end
+  require('menu').ask('Your place', 'On ' .. far.device .. ' you are at ' .. far.percent .. '%, here at ' .. here ..
+    "%.\n\nThis app can't turn to a page. With Wi-Fi on, the reader may go there by itself. If it doesn't: in the book, open Progress, then Jump to, and pick " .. far.percent .. '%.', {
+    { 'Open the book', function()
+      S.v.told = place
+      S.save()
+      go(b)
+    end }, { 'Not now' } })
 end

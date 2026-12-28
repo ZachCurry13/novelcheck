@@ -16,6 +16,7 @@ end
 local function about(i) -- the text under the heads-up, a paragraph each
   local t = {}
   local function add(s) if (s or '') ~= '' then t[#t + 1] = s end end
+  if i.there then add('You are at ' .. i.there.percent .. '% on ' .. i.there.device .. '.') end
   add(i.message)
   add(i.summary)
   if (i.reason or '') ~= '' then add('Why this level: ' .. i.reason) end
@@ -155,7 +156,7 @@ function B.open(b)
       self.busy, self.err = false, err
       if i then
         self.i = i
-        for _, k in ipairs({ 'title', 'author', 'format', 'size', 'url', 'level' }) do b[k] = i[k] or b[k] end
+        for _, k in ipairs({ 'title', 'author', 'format', 'size', 'url', 'level', 'there' }) do b[k] = i[k] or b[k] end
         -- a book being rated now: ask again every few seconds, for a few minutes, while this page is open
         if (i.pending or i.status == 'pending' or i.status == 'processing') and self.tries < 45 then
           self.tries = self.tries + 1

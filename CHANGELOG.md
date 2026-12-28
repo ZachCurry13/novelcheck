@@ -17,6 +17,7 @@ becomes the release notes for that version and is shown in the app under
 ### 🔄 Your place in a book
 - **Your place is found in more kinds of books.** Some EPUBs have their text in unusual forms, without real paragraphs for example, and another reader then got no place at all. This was checked with KOReader's own book engine, on made-up books in 22 styles. It was not tried on an Xteink.
 - **A reader that only opened a book no longer hides where you are.** Opening a book for the first time counted as the newest place, at 0 percent.
+- **The Xteink app says how far you are on another reader**, when that is further: on its first screen, on the book's page, and once when you open the book from the app. It can't turn to that page itself, so it says how to get there.
 - **The server report says why a place didn't come.** It has the last places each reader sent or asked for, with the answer. {admin}
 
 ### 📚 Series with novellas

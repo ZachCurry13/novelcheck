@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,24 @@ type pluginBook struct {
 	Series string   `json:"series,omitempty"` // "The Lost Files #1"
 	Stars  float64  `json:"stars,omitempty"`  // Hardcover readers' average
 	Genres []string `json:"genres,omitempty"`
+	// For the Xteink app, which can't turn to a page and says it instead.
+	There *placeThere `json:"there,omitempty"`
+}
+
+// placeThere is how far someone is in a book on another reader than their Xteink.
+type placeThere struct {
+	Percent int    `json:"percent"`
+	Device  string `json:"device"`
+}
+
+// placeThere is nil when that isn't known, or when the book is over there.
+func (s *Server) placeThere(places map[int64]store.Progress, id int64) *placeThere {
+	p := places[id]
+	percent := int(math.Round(p.Percent * 100))
+	if percent < 1 || s.Store.AtEnd(id, p.Percent) {
+		return nil
+	}
+	return &placeThere{percent, p.Device}
 }
 
 // handlePluginUpNext: GET /kosync/plugin/up-next.
@@ -42,6 +61,7 @@ func (s *Server) handlePluginUpNext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, _ := s.Store.ListQueue(u.ID, false)
+	places := s.Store.ProgressElsewhere(u.ID)
 	books := []pluginBook{}
 	for _, it := range items {
 		b, err := s.Store.BookByID(it.BookID, u)
@@ -52,7 +72,7 @@ func (s *Server) handlePluginUpNext(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue // nothing to download
 		}
-		pb.Status = it.Status
+		pb.Status, pb.There = it.Status, s.placeThere(places, b.ID)
 		books = append(books, pb)
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"user": u.Username, "books": books})

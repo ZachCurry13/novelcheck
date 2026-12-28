@@ -31,8 +31,9 @@ function H.added(id) off[id] = nil end
 
 function H.screen()
   local S = require('sync')
-  local now, is -- the book being read, unless it is finished; whether this is the reader's home screen
+  local now, is, there -- the book being read, unless it is finished; whether this is the reader's home screen; the book's place on another reader
   local function look()
+    there = nil
     is = A.try(function() return A.ctx.system:is_home() end) == true
     now = R.current()
     if now and (require('finish').over(now) or (tonumber(now.percent) or 0) >= 100) then now = nil end
@@ -53,8 +54,9 @@ function H.screen()
     end
     U.bar(160, 190, 236, 14, percent / 100)
     U.right(452, 185, percent .. '%', 'medium', true)
-    U.text(160, 222, U.fit(S.sent(now), 'small', 292), 'small')
-    U.hit(16, 70, 448, 196, function() require('open')({ title = now.title, author = now.author, reader = now.id }) end)
+    local far = R.further(there, percent)
+    U.text(160, 222, U.fit(far and far.device .. ': ' .. far.percent .. '%' or S.sent(now), 'small', 292), 'small')
+    U.hit(16, 70, 448, 196, function() require('open')({ title = now.title, author = now.author, reader = now.id, percent = percent, there = there }) end)
     return 286
   end
   local function card()
@@ -78,7 +80,11 @@ function H.screen()
       for _, b in ipairs(list) do b.queue = 'queued' end -- its page then has the way off the Nightstand at once
       return list
     end,
-    skip = function(b) return off[b.id] or now ~= nil and R.same(b.title, now.title) end,
+    skip = function(b)
+      local same = now ~= nil and R.same(b.title, now.title)
+      if same then there = b.there end
+      return off[b.id] or same
+    end,
     remove = function(b)
       H.remove(b.id, function()
         o:see()

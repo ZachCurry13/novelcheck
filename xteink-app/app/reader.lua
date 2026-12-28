@@ -138,6 +138,9 @@ function R.of(b)
   return R.find(o.title, o.author)
 end
 
+-- further is there (how far someone is in a book on another reader), when that is past where this one is
+function R.further(there, percent) return there and there.percent > (tonumber(percent) or 0) + 2 and there or nil end
+
 -- leave opens a page of the reader's own, which closes this app; it answers only when it refuses
 function R.leave(what, o)
   A.at(nil)

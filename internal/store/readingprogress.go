@@ -1,5 +1,7 @@
 package store
 
+import "strings"
+
 // Reading progress: how far someone is in their books, from KOReader's
 // progress sync (per device, as they read) and from KOReader's reading
 // statistics (every book opened on their devices, synced to NovelCheck).
@@ -95,7 +97,17 @@ func (s *Store) KOReaderBooks(userID int64, limit int) ([]KOReaderBook, error) {
 
 // ReadingProgress is how far someone is in each book they've opened on a
 // synced device, by book.
-func (s *Store) ReadingProgress(userID int64) map[int64]Progress {
+func (s *Store) ReadingProgress(userID int64) map[int64]Progress { return s.progress(userID, nil) }
+
+// ProgressElsewhere is ReadingProgress on other readers than a person's Xteink, whose app asks. Hardcover may only repeat what
+// NovelCheck sent there.
+func (s *Store) ProgressElsewhere(userID int64) map[int64]Progress {
+	but := s.XteinkNames(userID)
+	but["hardcover"] = true
+	return s.progress(userID, but)
+}
+
+func (s *Store) progress(userID int64, but map[string]bool) map[int64]Progress {
 	var rows []struct {
 		BookID  int64   `db:"book_id"`
 		Percent float64 `db:"percent"`
@@ -116,6 +128,9 @@ func (s *Store) ReadingProgress(userID int64) map[int64]Progress {
 		WHERE d.user_id = ? AND d.book_id IS NOT NULL AND d.ignored = 0 AND d.percent > 0 AND d.opened_at > 0`, userID, userID, userID, userID, userID)
 	out := map[int64]Progress{}
 	for _, r := range rows {
+		if but[strings.ToLower(strings.TrimSpace(r.Device))] {
+			continue
+		}
 		if cur, ok := out[r.BookID]; !ok || takesOver(r.Percent, r.At, cur.Percent, cur.At) {
 			out[r.BookID] = Progress{Percent: r.Percent, Device: s.DeviceName(userID, r.Device), At: r.At}
 		}

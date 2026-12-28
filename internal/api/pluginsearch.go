@@ -159,6 +159,9 @@ func (s *Server) handlePluginInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	s.moreInfo(u, b, out)
 	out["status"], out["can_look_up"] = b.Status, mayLookUp(u)
+	if t := s.placeThere(s.Store.ProgressElsewhere(u.ID), b.ID); t != nil {
+		out["there"] = t
+	}
 	s.requestInfo(u, b, out)
 	if _, has := out["url"]; !has && !s.Store.Owned(b.ID) && mayAddFree(u) {
 		if s.freeKnown(b.Title, b.Author) {
