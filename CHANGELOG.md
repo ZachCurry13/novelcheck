@@ -4,6 +4,11 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.110]
+
+### 🔧 Smaller
+- **Tidying titles no longer claims that Calibre's Content server and NovelCheck look at two different libraries** when a title was changed in Calibre a moment ago. NovelCheck now looks into the library folder first, and says it only when the folder really has another title. {admin}
+
 ## [2.1.109]
 
 ### 🔄 Your place in a book
