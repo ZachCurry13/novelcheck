@@ -54,11 +54,15 @@ func harborSeries(t *testing.T) {
 			fmt.Fprint(w, `{"data":{"search":{"ids":`+ids+`}}}`)
 			return
 		}
+		if strings.Contains(string(q), "editions(") {
+			fmt.Fprint(w, `{"data":{"editions":[{"book_id":6,"title":"Winterlicht","language":{"code3":"ger"}}]}}`)
+			return
+		}
 		var books []string
 		for n, title := range map[string]string{"0.5": "A Tide Before", "1": "Tidewater", "2": "The Far Shore", "3": "Low Water", "4": "The Iron Quay", "5": "Harbor Lights"} {
 			books = append(books, `{"position":`+n+`,"book":{"title":"`+title+`","cached_contributors":[{"author":{"name":"Mara Ellison"}}]}}`)
 		}
-		books = append(books, `{"position":6,"book":{"title":"Winterlicht","english":[],"foreign":[{"title":"Winterlicht"}]}}`) // not in English
+		books = append(books, `{"position":6,"book":{"id":6,"title":"Winterlicht"}}`) // not in English
 		slices.Sort(books)
 		fmt.Fprint(w, `{"data":{"series":[{"name":"Tidewater","book_series":[`+strings.Join(books, ",")+`]}]}}`)
 	}))

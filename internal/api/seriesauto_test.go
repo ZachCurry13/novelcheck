@@ -98,14 +98,19 @@ func TestSeriesCompletedByItself(t *testing.T) {
 	const own = "1 The Glass Harbor, 2 The Iron Quay, 3 Salt Letters, 5 Low Water"
 	want("nobody connected Hardcover yet", "", own)
 	_ = st.SetHardcoverToken(u.ID, "tok")
-	st.SeriesDue("fill: tidewater", time.Now()) // looked up before 2.1.114, with titles in any language: not good for a week
+	st.SeriesDue("list: tidewater", time.Now()) // looked up by 2.1.114, with titles in any language: not good for a week
 	want("Hardcover is down: one request is enough to see it", "Tidewater", own)
-	down = false
-	_, _ = st.DB.Exec(`DELETE FROM series_checked`)
+	if said := st.Setting("hardcover_series_error"); !strings.Contains(said, "unexpected answer from Hardcover") {
+		t.Errorf("the bug log says %q", said)
+	}
+	down = false // the next round asks again: one that failed doesn't count for the week
 	const both = "Tidewater, Tidewater, Tidewater: The Lost Logs"
 	want("completed", both, "1 The Glass Harbor, 1.1 Salt Letters, 1.2 Night Ferry (Not in your library), 1.3 Low Water, 2 The Iron Quay, "+
 		"3 The Far Shore (Not in your library), 5 Spring Tide (Comes out in 2099)")
 	want("not again this week", both, list())
+	if said := st.Setting("hardcover_series_error"); said != "" {
+		t.Errorf("the bug log still says %q", said)
+	}
 
 	// Nobody checked these books, so they are not among the last ones checked.
 	var lookedUp, added int64

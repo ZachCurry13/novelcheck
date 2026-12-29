@@ -4,7 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"log"
+	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,20 +30,23 @@ type SeriesEntry struct {
 type seriesRow struct {
 	Position float64 `json:"position"`
 	Book     struct {
+		ID           int             `json:"id"`
 		Title        string          `json:"title"`
 		Year         int             `json:"release_year"`
 		Released     string          `json:"release_date"`
 		Image        json.RawMessage `json:"cached_image"`
 		Contributors json.RawMessage `json:"cached_contributors"`
-		English      []edition       `json:"english"` // the most read first
-		Foreign      []edition       `json:"foreign"`
-		Unmarked     []edition       `json:"unmarked"` // nobody said in which language
 	} `json:"book"`
+	english, foreign, unmarked []edition // the most read first; unmarked: nobody said in which language
 }
 
 type edition struct {
-	Title string          `json:"title"`
-	Image json.RawMessage `json:"cached_image"`
+	Book     int             `json:"book_id"`
+	Title    string          `json:"title"`
+	Image    json.RawMessage `json:"cached_image"`
+	Language *struct {
+		Code string `json:"code3"`
+	} `json:"language"`
 }
 
 // authors are the people on the book, the first one the author.
@@ -69,7 +73,8 @@ func imageURL(raw json.RawMessage) string {
 
 // SeriesBooks lists a series' books in order (one per position, the most read book, no box sets or merged duplicates), under
 // their English titles. Only a series of that very name counts (ignoring case and punctuation), and only when a book in it is by
-// author, so another writer's series of the same name is never taken for it. author "" = not known.
+// author, so another writer's series of the same name is never taken for it. author "" = not known. With ErrLanguages the list is
+// there, under the titles Hardcover has, in any language.
 func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]SeriesEntry, error) {
 	ids, err := c.searchIDs(ctx, "Series", name, 10)
 	if err != nil || ids == "" {
@@ -80,17 +85,17 @@ func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]Series
 		Name  string      `json:"name"`
 		Books []seriesRow `json:"book_series"`
 	}
-	ask := func(ids, one, editions string) (found []series, err error) {
+	ask := func(ids, one string) (found []series, err error) {
 		var d struct {
 			Series []series `json:"series"`
 		}
 		err = c.do(ctx, `query { series(where: {id: {_in: [`+ids+`]}}) { id name
 	  book_series(`+one+`order_by: [{position: asc}, {book: {users_count: desc}}],
 	    where: {position: {_is_null: false}, book: {compilation: {_eq: false}, canonical_id: {_is_null: true}}}) {
-	    position book { title release_year release_date cached_image cached_contributors `+editions+` } } } }`, &d)
+	    position book { id title release_year release_date cached_image cached_contributors } } } }`, &d)
 		return d.Series, err
 	}
-	list, err := ask(ids, "distinct_on: position, ", "")
+	list, err := ask(ids, "distinct_on: position, ")
 	if err != nil {
 		return nil, err
 	}
@@ -111,17 +116,54 @@ func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]Series
 	if len(best.Books) == 0 {
 		return nil, nil
 	}
-	// The title is that of one edition, in any language, and some translations are books of their own.
-	more, err := ask(strconv.Itoa(best.ID), "limit: 400, ", `english: editions(where: {language: {code3: {_eq: "eng"}}}, order_by: {users_count: desc}, limit: 10) { title cached_image }
-	      foreign: editions(where: {language: {code3: {_neq: "eng"}}}, order_by: {users_count: desc}, limit: 20) { title }
-	      unmarked: editions(where: {language_id: {_is_null: true}}, order_by: {users_count: desc}, limit: 10) { title }`)
+	// Some translations are books of their own.
+	more, err := ask(strconv.Itoa(best.ID), "limit: 400, ")
 	last := best.Books[len(best.Books)-1].Position
-	if err != nil {
-		log.Printf("hardcover: the languages of a series' books: %v", err)
-	} else if len(more) == 1 && slices.ContainsFunc(more[0].Books, func(b seriesRow) bool { return b.Position == last }) { // not cut short
+	if err == nil && len(more) == 1 && slices.ContainsFunc(more[0].Books, func(b seriesRow) bool { return b.Position == last }) { // not cut short
 		best = more[0]
 	}
-	return inEnglish(best.Books), nil
+	if err == nil {
+		err = c.languages(ctx, best.Books)
+	}
+	if err != nil {
+		err = fmt.Errorf("%w: %w", ErrLanguages, err)
+	}
+	return inEnglish(best.Books), err
+}
+
+// ErrLanguages: Hardcover gave the books of a series, but not which titles are English.
+var ErrLanguages = errors.New("Hardcover didn't say which titles are English")
+
+// languages adds the editions to the books, 20 books at a time. A book's own title is that of one edition, in any language. They
+// are asked for by themselves: under the books of a series they would be deeper in the question than Hardcover allows.
+func (c *Client) languages(ctx context.Context, rows []seriesRow) error {
+	for part := range slices.Chunk(rows, 20) {
+		ids := make([]string, len(part))
+		for i := range part {
+			ids[i] = strconv.Itoa(part[i].Book.ID)
+		}
+		var d struct {
+			Editions []edition `json:"editions"`
+		}
+		if err := c.do(ctx, `query { editions(where: {book_id: {_in: [`+strings.Join(ids, ", ")+`]}}, order_by: {users_count: desc_nulls_last}, limit: 1000) {
+	  book_id title cached_image language { code3 } } }`, &d); err != nil {
+			return err
+		}
+		for i := range part {
+			for _, e := range d.Editions {
+				switch r := &part[i]; {
+				case e.Book != r.Book.ID || strings.TrimSpace(e.Title) == "":
+				case e.Language == nil:
+					r.unmarked = append(r.unmarked, e)
+				case e.Language.Code == "eng":
+					r.english = append(r.english, e)
+				default:
+					r.foreign = append(r.foreign, e)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // inEnglish makes one entry for each position: the most read book there is in English.
@@ -135,15 +177,15 @@ func inEnglish(rows []seriesRow) (out []SeriesEntry) {
 			out = append(out, SeriesEntry{Position: r.Position})
 		}
 		e, title, cover := &out[len(out)-1], strings.TrimSpace(r.Book.Title), imageURL(r.Book.Image)
-		for _, f := range r.Book.Foreign {
+		for _, f := range r.foreign {
 			e.Foreign = append(e.Foreign, strings.TrimSpace(f.Title))
 		}
 		same := func(x edition) bool { return store.NormKey(x.Title, "") == store.NormKey(title, "") }
-		switch en := r.Book.English; {
+		switch en := r.english; {
 		case len(en) > 0 && !slices.ContainsFunc(en, func(x edition) bool { return alike(x.Title, title) }):
 			e.Foreign = append(e.Foreign, title)
 			title, cover = strings.TrimSpace(en[0].Title), cmp.Or(imageURL(en[0].Image), cover)
-		case len(en) == 0 && slices.ContainsFunc(r.Book.Foreign, same) && !slices.ContainsFunc(r.Book.Unmarked, same):
+		case len(en) == 0 && slices.ContainsFunc(r.foreign, same) && !slices.ContainsFunc(r.unmarked, same):
 			title = ""
 		}
 		if e.Title != "" || title == "" {

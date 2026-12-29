@@ -118,8 +118,12 @@ func TestSeriesFillInEnglish(t *testing.T) {
 			fmt.Fprint(w, `{"data":{"search":{"ids":["7"]}}}`)
 			return
 		}
-		fmt.Fprint(w, `{"data":{"series":[{"id":7,"name":"Tidewater","book_series":[{"position":1,"book":{"title":"Salt Letters"}},
-			{"position":2,"book":{"title":"A Balsa da Noite","english":[{"title":"Night Ferry"}]}}]}]}}`)
+		if strings.Contains(string(q), "editions(") {
+			fmt.Fprint(w, `{"data":{"editions":[{"book_id":2,"title":"Night Ferry","language":{"code3":"eng"}}]}}`)
+			return
+		}
+		fmt.Fprint(w, `{"data":{"series":[{"id":7,"name":"Tidewater","book_series":[{"position":1,"book":{"id":1,"title":"Salt Letters"}},
+			{"position":2,"book":{"id":2,"title":"A Balsa da Noite"}}]}]}}`)
 	}))
 	defer hc.Close()
 	api.SetHardcoverURL(hc.URL)

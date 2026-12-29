@@ -27,6 +27,11 @@ func (s *Store) SeriesDue(name string, now time.Time) bool {
 	return true
 }
 
+// SeriesAgain takes that note back: the look-up failed.
+func (s *Store) SeriesAgain(name string) {
+	_, _ = s.DB.Exec(`DELETE FROM series_checked WHERE name = ?`, name)
+}
+
 // SeriesAlerted reports whether someone was already told about a series' book, and notes it if not.
 func (s *Store) SeriesAlerted(userID int64, series, title string) bool {
 	res, err := s.DB.Exec(`INSERT OR IGNORE INTO series_alerts (user_id, series, title, at) VALUES (?, ?, ?, ?)`, userID, series, title, time.Now().Unix())

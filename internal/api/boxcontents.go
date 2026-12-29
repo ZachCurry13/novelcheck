@@ -69,7 +69,7 @@ func (s *Server) setFromSeries(ctx context.Context, box store.BoxSet) []store.Bo
 	hc := &hardcover.Client{Token: token, URL: hardcoverURL}
 	for _, name := range setNames(title, box.Series) {
 		list, err := hc.SeriesBooks(ctx, name, box.Author)
-		if err != nil {
+		if err != nil && !errors.Is(err, hardcover.ErrLanguages) {
 			return nil
 		}
 		var found []store.BoxEntry

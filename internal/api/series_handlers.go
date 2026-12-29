@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"slices"
@@ -109,7 +110,8 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 	for _, n := range seriesNames(books) {
 		author := s.Store.SeriesAuthor(n)
 		entries, err := c.SeriesBooks(ctx, n, author)
-		if err != nil {
+		s.noteSeries(err)
+		if err != nil && !errors.Is(err, hardcover.ErrLanguages) {
 			writeErr(w, http.StatusBadGateway, err.Error())
 			return
 		}
@@ -155,14 +157,18 @@ func (s *Server) FillSeries(ctx context.Context) {
 			continue
 		}
 		for _, n := range seriesNames(books) {
-			if !s.Store.SeriesDue("list: "+strings.ToLower(n), time.Now()) {
+			due := "titles: " + strings.ToLower(n)
+			if !s.Store.SeriesDue(due, time.Now()) {
 				continue
 			}
 			author := s.Store.SeriesAuthor(n)
 			entries, err := c.SeriesBooks(ctx, n, author)
+			s.noteSeries(err)
 			if err != nil {
-				log.Printf("hardcover: the books of a series: %v", err)
-				return
+				s.Store.SeriesAgain(due) // with the next round, not in a week
+				if !errors.Is(err, hardcover.ErrLanguages) {
+					return
+				}
 			}
 			fills := seriesFills(entries)
 			s.Store.SettleSeries(n, author, fills)
@@ -172,6 +178,16 @@ func (s *Server) FillSeries(ctx context.Context) {
 			added += more
 		}
 	}
+}
+
+// noteSeries keeps what Hardcover last said when it didn't give a series' books, for the bug log ("" once it does).
+func (s *Server) noteSeries(err error) {
+	said := ""
+	if err != nil {
+		log.Printf("hardcover: the books of a series: %v", err)
+		said = time.Now().UTC().Format(time.RFC3339) + " " + err.Error()
+	}
+	_ = s.Store.SetSetting("hardcover_series_error", said)
 }
 
 // seriesFills is Hardcover's list of a series in the store's form.
