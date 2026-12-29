@@ -59,16 +59,22 @@ return function(NovelCheck)
 
     -- addSide puts on the right of a row what can be done with the book, or where it is
     function NovelCheck:addSide(it, b)
-        if b.small or given(b.missing) then
+        if b.small then
             return it
+        elseif given(b.missing) then
+            if b.asked then
+                it.side = _("Requested")
+            elseif b.id then
+                it.button, it.on_button = _("Request"), function() self:requestBook(b) end
+            end
         elseif b.mine == "finished" then
             it.side = _("Finished")
         elseif self.getting[b.id] then
-            it.side = _("Getting…")
+            it.side = _("Downloading…")
         elseif b.on_device or self:pathOf(b) then
             it.side = self:hereText()
         elseif given(b.url) then
-            it.button, it.on_button = _("Get"), function() self:getBook(b) end
+            it.button, it.on_button = _("Download"), function() self:getBook(b) end
         else
             it.side = _("No file") -- its page says why, and offers to ask for it
         end

@@ -161,6 +161,9 @@ func TestPlaceAcrossCopies(t *testing.T) {
 	if n := srvIndex(st, lib); n != 0 {
 		t.Fatalf("%d files once more", n)
 	}
+	// The plugin on the Kindle has said what its KOReader signs with. A place keeps that name for KOReader, not the Kindle's own.
+	st.SaveDeviceInfo(u.ID, "Paperwhite", "1.83.0")
+	st.SaveDeviceSign(u.ID, "Paperwhite", "KindlePaperWhite5")
 	put(again, "/body/DocFragment[8]/body/p[1]/text().0", 0.7, "KindlePaperWhite5")
 	get(sent, kobo, "/body/DocFragment[8]/body/p[1]/text().0", 0.7, "KindlePaperWhite5")
 
@@ -204,7 +207,7 @@ func TestPlaceAcrossCopies(t *testing.T) {
 	report, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	_, tried, _ := strings.Cut(string(report), "files that would not open at the newest place ")
-	if want := fmt.Sprintf("(1 of 7 tried) ==\nadmin · #%d The Quiet Harbor · KindlePaperWhite5: its own place: it may be another edition; elsewhere 80.0%% on Sam's Xteink\n", id); !strings.HasPrefix(tried, want) {
+	if want := fmt.Sprintf("(1 of 7 tried) ==\nadmin · #%d The Quiet Harbor · Paperwhite: its own place: it may be another edition; elsewhere 80.0%% on Sam's Xteink\n", id); !strings.HasPrefix(tried, want) {
 		t.Errorf("in the report: %.300s\nwant %s", tried, want)
 	}
 	put(before, "/body/DocFragment[1]/body/p[4]/text()[1].0", 0.03, "GanCao") // read again from the start

@@ -40,7 +40,7 @@ local function open(b)
       D.now = nil
       if name and can({ name = name }) and R.leave('file', { name = name }) then return true end
     end
-    return false, 'The reader did not open it from here. It is in ' .. g.folder .. ', in All Files.', why
+    return false, 'The device did not open it from here. It is in ' .. g.folder .. ', in All Files.', why
   end
   R.load()
   return listed(), 'Open it from your library: this app could not.'
@@ -67,7 +67,7 @@ return function(b)
   local place = far and R.key(b.title) .. ' ' .. far.percent
   if not far or S.v.told == place then return go(b) end
   require('menu').ask('Your place', 'On ' .. far.device .. ' you are at ' .. far.percent .. '%, here at ' .. here ..
-    "%.\n\nThis app can't turn to a page. With Wi-Fi on, the reader may go there by itself. If it doesn't: in the book, open Progress, then Jump to, and pick " .. far.percent .. '%.', {
+    "%.\n\nThis app can't turn to a page. With Wi-Fi on, the device may go there by itself. If it doesn't: in the book, open Progress, then Jump to, and pick " .. far.percent .. '%.', {
     { 'Open the book', function()
       S.v.told = place
       S.save()

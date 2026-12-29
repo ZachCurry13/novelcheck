@@ -23,6 +23,8 @@ return function(J)
     K.now = till
   end
 
+  function K.stop() for i = #waiting, 1, -1 do waiting[i] = nil end end -- KOReader ends: nothing that waits is done any more
+
   -- ----- files
   local folders = { ['/books'] = true, ['/books/NovelCheck'] = true, ['/ko'] = true }
   local open = io.open
@@ -93,7 +95,7 @@ return function(J)
   local function store(name)
     local kept = settings[name] or {}
     settings[name] = kept
-    return { readSetting = function(_, k) return kept[k] end, saveSetting = function(_, k, v) kept[k] = v end, delSetting = function(_, k) kept[k] = nil end, flush = function() end }
+    return { readSetting = function(_, k) return kept[k] end, saveSetting = function(self, k, v) kept[k] = v return self end, delSetting = function(_, k) kept[k] = nil end, flush = function() end }
   end
   K.settings = store('/ko/settings/novelcheck.lua')
   local function plain(v, null) -- KOReader's reader gives null as a function, or leaves it out when it is asked to be simple

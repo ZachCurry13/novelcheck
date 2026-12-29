@@ -60,7 +60,7 @@ export async function renderStats(view, state, source = {}) {
       ? `<p>NovelCheck has your statistics file (${m.books.length} book${m.books.length === 1 ? "" : "s"}, synced ${esc(ago(data.synced_at))}) but it holds no page-by-page reading yet. Read a few pages in KOReader, then press <b>Reading statistics → Synchronize now</b> again.</p>` : "";
     view.innerHTML = `${heading()}
       <div class="card space-y-2 text-sm text-slate-300"><p>No reading recorded yet.</p>${have}
-      <p>Your reading time comes from KOReader on a Kindle, from the NovelCheck app on an Xteink, and from books you read here in NovelCheck. On a Kindle, run <b>NovelCheck → Settings → Set up</b> in KOReader, then <b>NovelCheck → Sync now</b>. (Kindle → Setup has the steps.)</p>
+      <p>Your reading time comes from KOReader on a Kindle, from the NovelCheck app on an Xteink, and from books you read here in NovelCheck. On a Kindle, tap NovelCheck's icon in KOReader, then <b>More → Settings → Set up</b>, and after that <b>More → Sync now</b>. (Kindle → Setup has the steps.)</p>
       <a href="#/kindle?tab=setup" class="btn-secondary inline-flex">Open Kindle settings</a></div>`;
     return;
   }

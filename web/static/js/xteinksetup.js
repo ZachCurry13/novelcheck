@@ -24,7 +24,7 @@ const ownSync = (sync) => `<details class="rounded bg-slate-800/60 p-2"><summary
 // xteinkHTML: url is the app for that person, sync their name and sync code ({username, code, path}).
 export const xteinkHTML = (url, sync) => `<div data-app class="space-y-2 text-sm">
     <p class="text-slate-400">For an Xteink whose own firmware has <b>Ink App</b> in its menu, like the X4 Pro. Nothing on the reader is replaced. Browse, check the spice level, download, give stars, keep your place, reading time and passages in NovelCheck, and back up.</p>
-    <label class="block text-xs text-slate-400">Name of this reader
+    <label class="block text-xs text-slate-400">Name of this device
       <input data-app-name class="input mt-1" maxlength="40" placeholder="Sam's Xteink"></label>
     <a href="${esc(url)}" data-app-zip download class="btn-primary inline-flex">⬇ Download the Xteink app</a>
     <p class="text-xs text-slate-500">Already connected to this account; nothing to type on the reader. Keep the file private: it holds the sign-in.</p>

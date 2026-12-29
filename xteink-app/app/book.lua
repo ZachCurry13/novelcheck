@@ -32,7 +32,8 @@ end
 
 local function ask(s, format)
   post('wish', { book_id = s.b.id, format = format }, function()
-    A.say('Asked for. You will see it when it is there.')
+    s.b.asked = s.b.asked or format == 'ebook'
+    A.say('Asked for. It is on the wishlist now.')
     s:load()
   end)
 end
@@ -66,8 +67,8 @@ local function first(s)
   if D.now == b.id then return 'Downloading… ' .. (D.part > 0 and math.floor(D.part * 100) .. '%' or '') end
   if D.waits(b) then return 'Waiting to download' end
   if D.have(b) then return 'Read it', function() require('open')(b) end end
-  if b.url and D.opens(b.format) then return 'Download to this reader', function() D.get(b) end end
-  if b.url then return "This reader can't open a " .. b.format:upper() end
+  if b.url and D.opens(b.format) then return 'Download to this device', function() D.get(b, function(got) if got > 0 and A.top() == s then s:load() end end) end end -- NovelCheck puts it on the Nightstand
+  if b.url then return "This device can't open a " .. b.format:upper() end
   if i.pending then return 'Being rated now…' end
   if i.ask then return 'Ask a parent for this book', function()
     post('access-request', { book_id = b.id }, function() A.say('Asked. You will see it here when a parent says yes.') end)
@@ -109,23 +110,23 @@ local function more(s)
       end)
     end
     if b.own and not D.there(b.id) then -- NovelCheck knows which book a file of its own is
-      add('Wrong book?', 'The reader has it as “' .. b.own.title .. '”', function()
+      add('Wrong book?', 'The device has it as “' .. b.own.title .. '”', function()
         A.back()
         require('match').wrong(b)
       end)
     end
     if D.there(b.id) then
-      add('Delete it from this reader', 'It stays in NovelCheck', function()
+      add('Delete it from this device', 'It stays in NovelCheck', function()
         A.back()
         local gone = D.remove(b.id)
-        A.say(gone and 'Deleted from this reader.' or 'The file could not be deleted.')
+        A.say(gone and 'Deleted from this device.' or 'The file could not be deleted.')
         if gone then D.done() end
       end)
     end
     if not i.rating_only and not i.blocked then
-      add("Don't show this book", 'Settings brings it back', function()
+      add("Don't show this book", 'Only for you', function()
         A.back()
-        M.ask('Hide this book?', 'It goes away from your lists in NovelCheck and on this reader. Books I hid, under More and Settings, brings it back.', { { 'Hide it', function()
+        M.ask('Hide this book?', 'It goes away from your lists in NovelCheck and on this device. Books I hid, under More and Books, brings it back.', { { 'Hide it', function()
           post('left', { book_id = b.id, choice = 'hide' }, function()
             A.back()
             A.say('Hidden.')

@@ -54,7 +54,7 @@ func nudgeText(kind, target string) (title, body string) {
 	case "xteink":
 		return "📲 A new NovelCheck app for your Xteink is ready", "Version " + target + ". Open NovelCheck on the reader and let it sync, then tap the button to install it. Your settings stay."
 	}
-	return "📲 A new NovelCheck KOReader plugin is ready", "Version " + target + ". Open KOReader with Wi-Fi on; NovelCheck updates itself (NovelCheck, Settings, Update if it asks)."
+	return "📲 A new NovelCheck KOReader plugin is ready", "Version " + target + ". Open KOReader with Wi-Fi on and tap NovelCheck's icon, then More > Settings > Update."
 }
 
 func nudgeKey(userID int64, device, kind string) string {

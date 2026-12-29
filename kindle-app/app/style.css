@@ -60,7 +60,7 @@ header button { float: right; margin: 0.65rem 0 0 1.05rem; min-height: 3.3rem; f
 .row { overflow: hidden; height: 6rem; border-bottom: 0.11rem solid #999; }
 .row .num { float: left; width: 4.65rem; font-size: 1.65rem; font-weight: bold; line-height: 1.25; }
 .row .side { float: right; margin-left: 1rem; line-height: 6rem; }
-.row button { float: right; margin: 1.25rem 0 0 1rem; padding: 0 1.6rem; }
+.row button { float: right; margin: 1.25rem 0 0 1rem; padding: 0 0.9rem; }
 .row button[disabled] { padding: 0; border: 0; font-size: 1.35rem; }
 .row .what { overflow: hidden; }
 .rt { font-size: 1.65rem; font-weight: bold; line-height: 1.25; }
@@ -77,6 +77,11 @@ header button { float: right; margin: 0.65rem 0 0 1.05rem; min-height: 3.3rem; f
 .menu.small1 .what { padding-top: 0.55rem; }
 .row .tick { float: right; width: 1.5rem; height: 1.5rem; margin-top: 1.45rem; padding: 0.3rem; border: 0.15rem solid #000; border-radius: 0.3rem; }
 .tick.on i { display: block; height: 100%; background: #000; }
+
+/* the tabs at the top of More */
+.parts { overflow: hidden; border-bottom: 0.15rem solid #000; }
+.parts button { float: left; width: 33.3%; min-height: 4.2rem; padding: 0; border: 0; border-bottom: 0.45rem solid transparent; border-radius: 0; }
+.parts .on { border-bottom-color: #000; font-weight: bold; }
 
 /* a book's page */
 .book { overflow: hidden; padding-top: 0.9rem; }

@@ -8,7 +8,7 @@ import { esc, attempt } from "./ui.js";
 const KIND = { backup: "Back up", tidy: "Tidy the books", crashlogs: "Delete crash logs", delete_books: "Delete books", download_books: "Send books", move_books: "Move books",
   report: "Report its books", highlights: "Send highlights", stats: "Sync reading statistics", download_nightstand: "Download the Nightstand", tidy_names: "Tidy book names",
   selftest: "Self-test and send the log", update_plugin: "Update the plugin", stop: "Stop what it's doing", resume_auto: "Resume the automatic jobs", set_auto: "Automatic switch", set_home: "Home address", remove_store: "Remove store books" };
-// the plugin's automatic switches (NovelCheck > Automatic on the Kindle)
+// the plugin's automatic switches (More > Settings > Automatic jobs on the Kindle)
 const SWITCH = { auto_report: "Report books", auto_download: "Download Nightstand", auto_stats: "Reading stats",
   auto_highlights: "Highlights", auto_finish: "Ask for stars at the end", auto_backup: "Daily backup (on the charger)",
   auto_crashlogs: "Delete crash logs" };
@@ -26,7 +26,7 @@ export async function renderKindleTasks(host, device = "", user = "", people = [
     ${people.map((p) => `<option value="${p.id}" ${String(p.id) === String(user) ? "selected" : ""}>${esc(p.username)}</option>`).join("")}</select></label>` : "";
   const bindUser = () => { const s = host.querySelector("#kt-user"); if (s) s.onchange = () => renderKindleTasks(host, "", s.value, people); };
   if (!r) { host.innerHTML = `${pick}<p>Couldn't load that just now.</p>`; bindUser(); return; }
-  if (!r.devices.length) { host.innerHTML = `${pick}<p>No e-reader yet. On it, run NovelCheck > Sync now (or Sync now in the Kindle or Xteink app).</p>`; bindUser(); return; }
+  if (!r.devices.length) { host.innerHTML = `${pick}<p>No e-reader yet. Open NovelCheck on it and tap Sync now (in KOReader and on an Xteink it is under More).</p>`; bindUser(); return; }
   const dev = r.device;
   const task = (t) => `<li class="flex items-center justify-between gap-2 py-1"><span class="min-w-0"><b>${esc(KIND[t.kind] || t.kind)}</b> <span class="text-slate-400">${esc(t.device || "any Kindle")}</span>
     ${t.note ? `<span class="block text-xs text-slate-400">${esc(t.note)}</span>` : ""}</span>

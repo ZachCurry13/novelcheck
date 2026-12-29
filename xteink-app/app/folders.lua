@@ -39,12 +39,12 @@ function F.screen()
     end
   end
   local function pick(path)
-    if not K.takes(path) then return A.say('The reader does not let an app save there.') end
+    if not K.takes(path) then return A.say('The device does not let an app save there.') end
     add(path)
     C.set('folder', path)
     A.say('New books go to ' .. path .. '.')
   end
-  return M.screen({ title = 'Books go to', tab = 'More', intro = 'New downloads go here; the books already here stay where they are. The reader lets an app save only in these folders and in folders inside them.', rows = function()
+  return M.screen({ title = 'Books go to', tab = 'More', intro = 'New downloads go here; the books already here stay where they are. The device lets an app save only in these folders and in folders inside them.', rows = function()
     local rows = {}
     for i, path in ipairs(list) do
       local where, inner = path:match('^([^/]+)/(.+)$')

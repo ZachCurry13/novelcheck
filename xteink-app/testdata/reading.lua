@@ -16,7 +16,7 @@ for _, t in ipairs(canvas.texts) do order[#order + 1] = t.s end
 order = table.concat(order, '\n')
 local at = 0
 for _, s in ipairs({ 'The Quiet Harbor', 'Harbor Lights #1 >', '30 min today', '40%', 'Salt Letters', 'Tidewater #1 >', 'Last read yesterday', '35%',
-  'Low Water', 'Ebb and Flow #3 >', "58% on Sam's Kindle", '58%', '2 of 3', 'Next after Salt Letters', 'The Iron Quay', 'Get', '1 of 2' }) do
+  'Low Water', 'Ebb and Flow #3 >', "58% on Sam's Kindle", '58%', '2 of 3', 'Next after Salt Letters', 'The Iron Quay', 'Download', '1 of 2' }) do
   local next = order:find(s, at + 1, true)
   assert(next, s .. ' is not where it should be:\n' .. order)
   at = next
@@ -57,10 +57,10 @@ hides('Low Water')
 shows('The Long Way Round') -- it moved up
 
 -- a download whose file has a title of its own: the reader's library names the file, which says that the two are one book
-tap('Get')
+tap('Download')
 assert(file('card/Downloads/The Iron Quay - Mara Ellison.epub'))
 tap('Tidewater #1 >')
-tap('Get')
+tap('Download')
 assert(file('card/Downloads/The Far Shore - Mara Ellison.epub'))
 key('back')
 local quay = { id = 'r9', title = 'TQ2 retail', author = 'Unknown', format = 'epub', percent = 12, finished = false, file = '/card/Downloads/The Iron Quay - Mara Ellison.epub' }
@@ -71,7 +71,7 @@ table.insert(books.days, { date = day(0), id = 'r9', title = quay.title, sec = 6
 reader.later = reader.later + 61 -- the app reads the reader's lists once a minute at most
 tap('More')
 find('Sync now')
-find('On this reader')
+find('On this device')
 shows('TQ2 retail')
 shows('In NovelCheck: The Iron Quay')
 shows('12%')

@@ -27,8 +27,11 @@ func (s *Server) handleCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	width := covers.Small
-	if r.URL.Query().Get("size") == "l" {
+	switch r.URL.Query().Get("size") {
+	case "l":
 		width = covers.Large
+	case "still":
+		width = covers.Still
 	}
 	// Five minutes, then the browser checks again (cheap: unchanged covers answer 304): a cover fixed in Calibre or
 	// changed with Change cover shows up soon.

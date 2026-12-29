@@ -71,7 +71,7 @@ async function renderOne(view, state, name) {
             <button type="button" data-open class="text-left font-semibold leading-snug line-clamp-2">${esc(b.short || b.title)}</button>
             <p class="truncate text-xs text-slate-400">${esc(b.author || "")}</p>
             <div class="flex flex-wrap gap-1">${classChip(b)} ${novellaChip(b)} ${contentIcons(b)} ${status(b)} ${b.missing ? `<span class="chip-pending">${esc(b.missing)}</span>` : ""}</div>
-            ${b.missing ? `<div class="flex flex-wrap items-center gap-2"><button type="button" data-wish class="btn-secondary py-1 text-sm">Request it</button>${queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}<span data-libby="${b.id}" class="flex flex-wrap gap-1"></span></div>`
+            ${b.missing ? `<div class="flex flex-wrap items-center gap-2"><button type="button" data-wish class="btn-secondary py-1 text-sm" ${b.asked ? "disabled" : ""}>${b.asked ? "On the wishlist" : "Request it"}</button>${queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}<span data-libby="${b.id}" class="flex flex-wrap gap-1"></span></div>`
               : queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}
           </div></li>`).join("")}</ol>`;
   markLibby(view); // 📚 🎧 is it at your library? (the books you don't have)

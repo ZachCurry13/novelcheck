@@ -24,18 +24,19 @@ type SeriesSummary struct {
 // SeriesBook is a book of a series with where the viewer is with it.
 type SeriesBook struct {
 	Book
-	MyStatus  string `db:"my_status" json:"my_status"` // "", queued, reading or finished
-	Published string `db:"published" json:"published"` // the day it came out ("" = unknown): Calibre's, and from SeriesBooks on the best one known
-	Released  string `db:"released" json:"-"`          // … by Hardcover
-	Side      string `db:"-" json:"-"`                 // the series that has it when it isn't the main one of the list ("The Lost Logs")
-	Named     string `db:"-" json:"-"`                 // what its number is of, in a list of more than one series
-	Place     string `db:"-" json:"place"`             // "Book 4" or "#4.5", and "Tidewater #4" or "The Lost Logs #2" in a list of more than one series
-	Order     string `db:"-" json:"order"`             // its number in the list: "4", and "4.1" for a novella after that (see counter)
-	Also      string `db:"-" json:"also,omitempty"`    // its place, when that number doesn't say it
-	Nth       int    `db:"-" json:"-"`                 // the how manieth to read it is, those the family doesn't have counted
-	Short     string `db:"-" json:"short,omitempty"`   // see ShortTitle
-	Owned     bool   `db:"owned" json:"owned"`         // in one of the family's libraries; false: only looked up
-	Missing   string `db:"-" json:"missing,omitempty"` // then what is said of it: it isn't here, or when it comes out
+	MyStatus  string `db:"my_status" json:"my_status"`   // "", queued, reading or finished
+	Published string `db:"published" json:"published"`   // the day it came out ("" = unknown): Calibre's, and from SeriesBooks on the best one known
+	Released  string `db:"released" json:"-"`            // … by Hardcover
+	Side      string `db:"-" json:"-"`                   // the series that has it when it isn't the main one of the list ("The Lost Logs")
+	Named     string `db:"-" json:"-"`                   // what its number is of, in a list of more than one series
+	Place     string `db:"-" json:"place"`               // "Book 4" or "#4.5", and "Tidewater #4" or "The Lost Logs #2" in a list of more than one series
+	Order     string `db:"-" json:"order"`               // its number in the list: "4", and "4.1" for a novella after that (see counter)
+	Also      string `db:"-" json:"also,omitempty"`      // its place, when that number doesn't say it
+	Nth       int    `db:"-" json:"-"`                   // the how manieth to read it is, those the family doesn't have counted
+	Short     string `db:"-" json:"short,omitempty"`     // see ShortTitle
+	Owned     bool   `db:"owned" json:"owned"`           // in one of the family's libraries; false: only looked up
+	Missing   string `db:"-" json:"missing,omitempty"`   // then what is said of it: it isn't here, or when it comes out
+	Asked     bool   `db:"asked" json:"asked,omitempty"` // the viewer has asked for it
 }
 
 // seriesWhere is the series' books the family has that the viewer may see.
@@ -110,10 +111,11 @@ func (s *Store) SeriesBooks(name string, u *User) ([]SeriesBook, error) {
 	where = strings.Replace(where, " AND "+ownedCond, " AND ("+ownedCond+" OR EXISTS (SELECT 1 FROM catalog_books lk JOIN catalogs lc ON lc.id = lk.catalog_id WHERE lk.book_id = b.id AND lc.name = '"+LookedUpCatalog+"'))", 1)
 	out := []SeriesBook{}
 	err := s.DB.Select(&out, `SELECT `+bookCols+derivedCols+`, '' AS catalogs, b.hc_released AS released, b.published, `+ownedCond+` AS owned,
+		EXISTS (SELECT 1 FROM wishlist w WHERE w.book_id = b.id AND w.user_id = ? AND w.format != 'audio' AND w.status IN ('wanted', 'approved')) AS asked,
 		COALESCE((SELECT IIF(q.status != 'reading' AND `+haveRead+`, 'finished', q.status) FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?),
 			IIF(`+haveRead+`, 'finished', '')) AS my_status
 		FROM books b WHERE LOWER(b.series) = LOWER(?)`+where+` ORDER BY b.series_index = 0, b.series_index, sort_title(b.title)`,
-		append([]any{viewerID(u), viewerID(u), viewerID(u), strings.TrimSpace(name)}, args...)...)
+		append([]any{viewerID(u), viewerID(u), viewerID(u), viewerID(u), strings.TrimSpace(name)}, args...)...)
 	for i := range out {
 		out[i].Published = dayOut(out[i].Released, out[i].Published)
 	}
@@ -132,9 +134,9 @@ func NextInSeries(books []SeriesBook) int64 {
 	return NextAfter(books, after)
 }
 
-// NextAfter is the first unread book after one of the list (its index, -1 for the start); 0 when there's none. Someone who has
-// passed over the novellas so far (a series of their own, or "#2.5") isn't sent to the next of them, and nobody who hasn't begun
-// with them is sent to one that isn't here.
+// NextAfter is the first unread book after one of the list (its index, -1 for the start); 0 when there's none. One the family
+// doesn't have counts like any other, as it can be asked for. Only someone who has passed over the novellas so far (a series of
+// their own, or "#2.5") isn't sent to the next of them.
 func NextAfter(books []SeriesBook, after int) int64 {
 	type kind struct {
 		series string
@@ -150,8 +152,7 @@ func NextAfter(books []SeriesBook, after int) int64 {
 		}
 	}
 	for _, b := range books[after+1:] {
-		k := of(b)
-		if b.MyStatus != "finished" && (begun[k] || !passed[k] && (b.Owned || b.Side == "" && !k.half)) {
+		if k := of(b); b.MyStatus != "finished" && (begun[k] || !passed[k]) {
 			return b.ID
 		}
 	}

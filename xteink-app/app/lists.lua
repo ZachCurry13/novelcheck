@@ -11,14 +11,14 @@ L.ROW = 83
 L.SPICE = { [0] = 'No Romance', 'Sweet Romance', 'Romantic', 'Steamy Closed-Door', 'Explicit / Open Door', 'Very Explicit / Erotica-Level' }
 local SORTS = { { 'recent', "NovelCheck's order" }, { 'title', 'Title, A to Z' }, { 'author', 'Author, by last name' },
   { 'low', 'Spice level, low to high' }, { 'high', 'Spice level, high to low' }, { 'stars', 'Hardcover rating' } }
-local SHOW = { { 'all', 'Show every book' }, { 'off', 'Only books not on this reader' }, { 'on', 'Only books on this reader' } }
+local SHOW = { { 'all', 'Show every book' }, { 'off', 'Only books not on this device' }, { 'on', 'Only books on this device' } }
 
 -- slim keeps of each book only what the lists need, as memory is scarce
 function L.slim(books)
   local out = {}
   for i, b in ipairs(books or {}) do
     out[i] = { id = b.id, title = b.title, short = b.short, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars,
-      place = b.place, order = b.order, also = b.also, missing = b.missing, mine = b.mine, there = b.there, own = b.own, series = b.series, queue = b.queue or b.status, after = b.after and L.slim({ b.after })[1], n = b.n, of = b.of }
+      place = b.place, order = b.order, also = b.also, missing = b.missing, asked = b.asked, mine = b.mine, there = b.there, own = b.own, series = b.series, queue = b.queue or b.status, after = b.after and L.slim({ b.after })[1], n = b.n, of = b.of }
   end
   return out
 end
@@ -61,7 +61,7 @@ local function options(list)
       if b.url and D.opens(b.format) and not D.have(b) and not D.waits(b) then missing[#missing + 1] = b end
     end
     if #missing > 0 then
-      rows[1] = { 'Get all ' .. #missing .. ' that are not here', 'They download one after another', function()
+      rows[1] = { 'Download all ' .. #missing .. ' not here yet', 'They download one after another', function()
         A.back()
         D.add(missing)
         D.run()
@@ -96,30 +96,44 @@ local function under(b)
   return table.concat(t, ' · ')
 end
 
--- row draws a book: what can be done with it is on the right, and in the list of a series its number is on the left. One without
--- an id is a number of the series that nobody knows a book for.
+-- request asks for the ebook of a book that the library doesn't have
+function L.request(b)
+  N.post('/kosync/plugin/wish', { book_id = b.id, format = 'ebook' }, function(_, err, status)
+    if err and status ~= 409 then return A.say(err) end -- 409: asked for before
+    b.asked = true
+    A.say('Asked for. It is on the wishlist now.')
+  end, true)
+end
+
+-- row draws a book: its title over the whole width, under it on the right what can be done with it, and in the list of a series its
+-- number on the left. One without an id is a number of the series that nobody knows a book for.
 function L.row(b, y, o)
   local side, get = not o.editing and o.side and o.side(b) or nil, nil
-  if o.editing then get = { 'Remove', 104, function() o.remove(b) end, 'small' }
+  if o.editing then get = { 'Remove', 104, function() o.remove(b) end }
   elseif side or not b.id then get = nil
-  elseif D.now == b.id then side = D.part > 0 and math.floor(D.part * 100) .. '%' or 'Getting…'
-  elseif D.have(b) then side = 'On reader'
+  elseif D.now == b.id then side = D.part > 0 and math.floor(D.part * 100) .. '%' or 'Downloading…'
+  elseif D.have(b) then side = 'On device'
   elseif D.waits(b) then side = 'Waiting'
-  elseif not b.url then side = not b.missing and 'No file' or nil
+  elseif not b.url and b.missing then
+    if b.asked then side = 'Requested' else get = { 'Request', 104, function() L.request(b) end } end
+  elseif not b.url then side = 'No file'
   elseif not D.opens(b.format) then side = b.format:upper()
-  else get = { 'Get', 84, function() D.get(b) end } end
+  else get = { 'Download', 122, function() D.get(b) end } end
   local place, x = not b.taken and (b.place or b.series) or '', U.M
   if b.order then place, x = b.also or '', U.M + 56 end
-  local w = U.W - U.M - x - (get and get[2] + 14 or U.width(side or '', 'small') + 14)
-  local three = place ~= ''
-  if b.order then U.text(U.M, y + (three and 5 or 14), b.order, 'medium', true) end
-  U.text(x, y + (three and 5 or 14), U.fit(b.short or b.title, 'medium', w, not b.missing), 'medium', not b.missing)
-  U.text(x, y + (three and 32 or 44), U.fit(under(b), 'small', w), 'small')
-  if three then U.text(x, y + 54, L.series(place, w), 'small') end
-  if side then U.right(U.W - U.M, y + 30, side, 'small') end
+  local w, high = U.W - U.M - x, place ~= '' or get ~= nil
+  if b.order then U.text(U.M, y + (high and 5 or 14), b.order, 'medium', true) end
+  U.text(x, y + (high and 5 or 14), U.fit(b.short or b.title, 'medium', w, not b.missing), 'medium', not b.missing)
+  w = w - 14 - (get and get[2] or U.width(side or '', 'small'))
+  U.text(x, y + (high and 32 or 44), U.fit(under(b), 'small', w), 'small')
+  if place ~= '' then U.text(x, y + 54, L.series(place, w), 'small') end
+  if side then U.right(U.W - U.M, y + 44, side, 'small') end
   U.line(y + 79)
   U.hit(0, y, U.W, L.ROW, function() o.tap(b) end)
-  if get then U.button(U.W - U.M - get[2], y + 16, get[2], 48, get[1], get[3], true, get[4]) end
+  if get then
+    U.button(U.W - U.M - get[2], y + 33, get[2], 42, get[1], nil, true, 'small')
+    U.hit(U.W - U.M - get[2] - 8, y + 28, get[2] + 8 + U.M, L.ROW - 28, get[3]) -- larger than its frame: it is low
+  end
 end
 
 -- screen takes {title, heading (true: how many books), tab, path, cache, pick(data), top(), skip(b), side(b), tap(b), remove(b), empty, plain, start,

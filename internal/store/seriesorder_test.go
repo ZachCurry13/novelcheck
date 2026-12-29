@@ -143,8 +143,7 @@ func TestSeriesInOrder(t *testing.T) {
 	order(before) // a year alone doesn't take the day away
 }
 
-// What comes next is the next main book, whether the family has it or not. A novella that isn't here is only for someone who has
-// begun with those.
+// What comes next is the next book to read, whether the family has it or not; the novellas only until someone has passed over them.
 func TestNextAfter(t *testing.T) {
 	const novel, logs = "Tidewater", "Tidewater: The Lost Logs"
 	list := func(read ...int) []store.SeriesBook {
@@ -165,12 +164,12 @@ func TestNextAfter(t *testing.T) {
 	for _, c := range []struct {
 		read []int
 		next int64
-	}{{nil, 1}, {[]int{1}, 4}, {[]int{1, 4}, 5}, {[]int{1, 5}, 8}, {[]int{1, 4, 5}, 6}, {[]int{1, 2, 5}, 7}, {[]int{1, 8}, 0}} {
+	}{{nil, 1}, {[]int{1}, 2}, {[]int{1, 2}, 3}, {[]int{1, 4}, 5}, {[]int{1, 5}, 8}, {[]int{1, 4, 5}, 6}, {[]int{1, 2, 5}, 7}, {[]int{1, 8}, 0}} {
 		if got := store.NextInSeries(list(c.read...)); got != c.next {
 			t.Errorf("read %v: next is %d, want %d", c.read, got, c.next)
 		}
 	}
-	if got := store.NextAfter(list(1, 8), 0); got != 4 {
+	if got := store.NextAfter(list(1, 8), 0); got != 2 {
 		t.Errorf("after the first one again: %d", got)
 	}
 	missing := list()

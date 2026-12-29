@@ -15,6 +15,8 @@ SERVER=$(sed -n 's/.*"server":"\([^"]*\)".*/\1/p' "$APP/config.js")
 NCUSER=$(sed -n 's/.*"user":"\([^"]*\)".*/\1/p' "$APP/config.js")
 NCKEY=$(sed -n 's/.*"key":"\([^"]*\)".*/\1/p' "$APP/config.js")
 DEVICE=$(sed -n 's/.*"device":"\([^"]*\)".*/\1/p' "$APP/config.js")
+DEVICE="${DEVICE% (Amazon reader)} (Amazon reader)" # the name the app itself goes by (app.js), so that both fill one backup
+VERSION=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$APP/config.js")
 [ -n "$SERVER" ] && [ -n "$NCUSER" ] && [ -n "$NCKEY" ] || exit 1
 H1="x-auth-user: $NCUSER"
 H2="x-auth-key: $NCKEY"
@@ -44,14 +46,18 @@ pass() {
 }
 
 case "$1" in
-start) # from the app: one copy only
-    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then exit 0; fi
+start) # from the app: one copy only, of the version installed now (an update leaves the older one running)
+    read -r PID RUNS 2>/dev/null < "$PIDFILE"
+    if grep -q nc-bg.sh "/proc/$PID/cmdline" 2>/dev/null; then
+        [ "$RUNS" = "$VERSION" ] && exit 0
+        kill "$PID"
+    fi
     nohup sh "$0" loop > /dev/null 2>&1 &
     ;;
 once) pass ;;
 loop)
-    echo $$ > "$PIDFILE"
-    sleep 900
+    echo "$$ $VERSION" > "$PIDFILE"
+    sleep "${NC_FIRST:-900}"
     while [ ! -e "$APP/bg-off" ]; do
         pass
         sleep "$EVERY"

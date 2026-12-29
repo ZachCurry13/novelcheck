@@ -84,6 +84,13 @@ files['/books/Tides/low.epub'] = true -- in a folder of its own, where the last 
 P:finishBook({ md5 = '', filename = 'x', title = 'x', author = '' }, 0)
 take('question', 'Low Water\n\nOpen it now?').ok_callback()
 assert(opened == '/books/Tides/low.epub')
+-- one that the library doesn't have is offered to be asked for, once
+local wished
+function P:requestBook(b) wished = b.id end
 answer.next = { id = 4, title = 'High Water', place = 'Tidewater #4', missing = 'Comes out in 2099' }
 P:finishBook({ md5 = '', filename = 'x', title = 'x', author = '' }, 0)
-take('message', 'Read next: Tidewater #4\nHigh Water\nComes out in 2099')
+take('question', 'Read next: Tidewater #4\nHigh Water\n\nComes out in 2099. Ask for it?').ok_callback()
+assert(wished == 4)
+answer.next.asked = true
+P:finishBook({ md5 = '', filename = 'x', title = 'x', author = '' }, 0)
+take('message', 'High Water\nComes out in 2099. You asked for it.')

@@ -216,6 +216,10 @@ return function(NovelCheck)
             table.remove(waiting, 1)
             self.getting[b.id] = nil
             self:redraw()
+            local s = self:topScreen()
+            if s and s.book and s.book.id == b.id then
+                self:load(s) -- NovelCheck has put it on the Nightstand
+            end
             nextBook(self)
         end)
     end

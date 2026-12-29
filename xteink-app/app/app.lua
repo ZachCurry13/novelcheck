@@ -172,7 +172,7 @@ function A.typed(title, text, fn, secret)
   end)
   if err then
     A.problem('the keyboard did not open: ' .. tostring(err))
-    A.say("The reader's keyboard did not open (" .. tostring(err) .. ').')
+    A.say("The device's keyboard did not open (" .. tostring(err) .. ').')
   end
 end
 

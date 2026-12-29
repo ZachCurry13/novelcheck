@@ -26,7 +26,7 @@ return function(NovelCheck)
                 if #away < 2 then
                     return many(#s.books)
                 end
-                return many(#s.books), string.format(_("Get all %d that are not here"), #away) .. " ›", function()
+                return many(#s.books), string.format(_("Download all %d that are not here"), #away) .. " ›", function()
                     for _i, b in ipairs(away) do
                         self:getBook(b)
                     end

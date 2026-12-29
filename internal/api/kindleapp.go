@@ -80,6 +80,7 @@ func (s *Server) handlePluginKindleBook(w http.ResponseWriter, r *http.Request) 
 		w.Header().Set("Content-Type", bookTypes[f])
 		w.Header().Set("Content-Disposition", `attachment; filename="`+fileName(b.Title, f)+`"`)
 		http.ServeContent(w, r, filepath.Base(p), st.ModTime(), file)
+		s.downloaded(u, id, r)
 		return
 	}
 	kindleJobsMu.Lock()

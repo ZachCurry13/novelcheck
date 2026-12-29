@@ -57,8 +57,12 @@ func TestKOReaderPluginDownload(t *testing.T) {
 	if !strings.Contains(cfg, `user = "admin"`) || !strings.Contains(cfg, `code = "`+code+`"`) || !strings.Contains(cfg, "server = ") {
 		t.Fatalf("config.lua: %q", cfg)
 	}
-	for _, name := range []string{"_meta.lua", "main.lua", "devicebooks.lua", "updater.lua", "devicereport.lua", "setup.lua", "tidynames.lua", "search.lua", "highlights.lua", "finishbook.lua", "kindlecopy.lua", "crashlogs.lua", "kindletasks.lua", "steps.lua", "locked.lua", "homeaddr.lua", "freebooks.lua"} {
-		if files["novelcheck.koplugin/"+name] == "" {
+	parts, _ := filepath.Glob("../../kindle-plugin/novelcheck.koplugin/*.lua")
+	if len(parts) < 10 {
+		t.Fatalf("the plugin's files: %v", parts)
+	}
+	for _, p := range parts {
+		if name := filepath.Base(p); files["novelcheck.koplugin/"+name] == "" {
 			t.Fatalf("%s missing from the zip", name)
 		}
 	}

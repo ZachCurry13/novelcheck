@@ -24,7 +24,7 @@ export function pluginStepsHTML(zipUrl, latest) {
     <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-300">
       <li>Unzip it, and connect the e-reader to the computer by USB.</li>
       <li>Copy the <b>novelcheck.koplugin</b> folder into <b>koreader/plugins/</b> on the e-reader (replace the old one when updating).</li>
-      <li>Restart KOReader. It offers <b>Set up NovelCheck sync?</b>: tap <b>Set up</b>. That connects progress sync and reading statistics for you (no WebDAV or catalog to add by hand) and asks to restart once more. The same button is always in the top menu under <b>Tools → NovelCheck → Settings → Set up</b>.</li>
+      <li>Restart KOReader. It offers <b>Set up NovelCheck sync?</b>: tap <b>Set up</b>. That connects progress sync and reading statistics for you (no WebDAV or catalog to add by hand) and asks to restart once more. You find the same button later under <b>NovelCheck's icon → More → Settings → Set up</b>.</li>
     </ol>`;
 }
 
@@ -32,7 +32,7 @@ export function pluginStepsHTML(zipUrl, latest) {
 export const whichHTML = `<div class="space-y-1 rounded bg-slate-800/60 p-2 text-sm text-slate-300"><p class="font-medium">Plugin or app?</p>
     <ul class="list-disc space-y-1 pl-5">
       <li><b>KOReader plugin:</b> the Kindle reads in KOReader. Does the most: Nightstand downloads, reading progress and stats, highlights, stars at the end of a book, backups and tidying.</li>
-      <li><b>Kindle app:</b> a jailbroken Kindle with KindleForge and no KOReader, reading in Amazon's own reader. Browse, check the spice level, download (as AZW3) and report the Kindle's books, Amazon store books too. No progress or highlights yet.</li>
+      <li><b>Kindle app:</b> a jailbroken Kindle with KindleForge and no KOReader, reading in Amazon's own reader. Browse, check the spice level, download (as AZW3), and send NovelCheck the Kindle's books (Amazon store books too), how far you are, and your highlights.</li>
       <li><b>Both:</b> KOReader is installed but some books are read in Amazon's reader (store or Kindle Unlimited books). The plugin covers KOReader; the app reports the store books and puts books in Amazon's library.</li>
       <li><b>Xteink:</b> it has its own app; see <b>Xteink app</b>.</li>
     </ul></div>`;
@@ -46,9 +46,9 @@ export const kindleAppHTML = (zipUrl) => `<div data-app class="space-y-2 border-
     <p class="text-xs text-slate-500">Already connected to this account; nothing to type on the Kindle. Keep the file private.</p>
     <ol class="list-decimal space-y-1 pl-5 text-slate-300">
       <li>Connect the Kindle to the computer by USB and unzip the file onto it, merging the <b>documents</b> and <b>extensions</b> folders.</li>
-      <li>Eject the Kindle. <b>NovelCheck</b> shows in its library: tap it. It offers updates by itself (an <b>Update</b> button at the top).</li>
+      <li>Eject the Kindle. <b>NovelCheck</b> shows in its library: tap it. It updates itself from then on.</li>
       <li>If downloads say they need KindleForge's helper, open KindleForge once, then NovelCheck again.</li>
-      <li>Something not working? In the app, tap <b>Send a check</b> at the bottom. It tests the Kindle and sends the result to NovelCheck's bug log.</li>
+      <li>Something not working? In the app, <b>More → Settings → Something not working?</b> tests the Kindle and sends the result to NovelCheck's bug log.</li>
     </ol></div>`;
 
 export async function renderPluginCard(host) {

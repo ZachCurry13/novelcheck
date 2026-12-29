@@ -14,14 +14,33 @@ local function tick(x, y, on)
   end
 end
 
--- screen takes {title, tab, intro, rows}; rows() gives { {text, second line, fn, mark = true or false for a tick box}, … }
+-- tabs draws those of a screen that has parts, each as wide as its word needs, with a thick line under the chosen one
+local function tabs(o)
+  local x, pad = U.M, U.W - 2 * U.M
+  for _, p in ipairs(o.parts) do pad = pad - U.width(p[1], 'medium', true) end
+  for i, p in ipairs(o.parts) do
+    local w = i == #o.parts and U.W - U.M - x or math.floor(U.width(p[1], 'medium', true) + pad / #o.parts)
+    U.center(x, U.TOP + 13, w, p[1], 'medium', p == o.part)
+    for k = 0, p == o.part and 5 or -1 do U.g:line(x, U.TOP + 47 + k, x + w, U.TOP + 47 + k) end
+    U.hit(x, U.TOP, w, 54, function()
+      o.part, o.at = p, 1
+      A.redraw()
+    end)
+    x = x + w
+  end
+  U.line(U.TOP + 53)
+  return U.TOP + 54
+end
+
+-- screen takes {title, tab, intro, rows}; rows() gives { {text, second line, fn, mark = true or false for a tick box}, … }; parts,
+-- { {name, rows}, … }, instead of rows gives the screen a tab for each at the top
 function M.screen(o)
-  o.at = 1
+  o.at, o.part = 1, o.parts and o.parts[1]
   function o:draw()
     U.header(o.title, #A.stack > 1)
-    local y = U.TOP + 4
+    local y = o.parts and tabs(o) or U.TOP + 4
     if o.intro then y = y + U.para(U.M, y + 10, U.W - 2 * U.M, o.intro, 'small', 9) + 14 end
-    local rows, per = o.rows(), (U.BOTTOM - y) // ROW
+    local rows, per = (o.part and o.part[2] or o.rows)(), (U.BOTTOM - y) // ROW
     o.pages = math.max(1, (#rows + per - 1) // per)
     o.at = math.min(o.at, o.pages)
     for i = 1, per do

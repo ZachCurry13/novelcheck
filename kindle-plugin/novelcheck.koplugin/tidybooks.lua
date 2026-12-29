@@ -125,7 +125,7 @@ return function(NovelCheck)
             text = _("Move") .. " " .. #plan .. " " .. _("books into Books/NovelCheck, where the other NovelCheck books are?") .. "\n\n"
                 .. _("Example:") .. "\n" .. plan[1].from:gsub("^.*/", "") .. "\n> " .. plan[1].to:gsub("^/mnt/us/", "") .. "\n\n"
                 .. (skipped > 0 and (tostring(skipped) .. " " .. _("are left where they are (not backed up yet, or the name is taken).") .. "\n") or "")
-                .. _("Nothing is deleted. Undo the last move any time from NovelCheck > Organize."),
+                .. _("Nothing is deleted. NovelCheck icon > More > Organize > Undo the last move puts them back."),
             ok_text = _("Move them"),
             ok_callback = function() self:doTidy(plan) end,
         })
@@ -162,7 +162,7 @@ return function(NovelCheck)
         self.settings:flush()
         self:tellMoved(moves)
         if not quiet then
-            UIManager:show(InfoMessage:new{ text = _("Moved") .. " " .. done .. " " .. _("books.") .. " " .. _("NovelCheck > Kindle care > Undo tidy puts them back.") })
+            UIManager:show(InfoMessage:new{ text = _("Moved") .. " " .. done .. " " .. _("books.") .. " " .. _("NovelCheck icon > More > Organize > Undo the last move puts them back.") })
         end
         return done
     end

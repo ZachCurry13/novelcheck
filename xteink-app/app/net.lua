@@ -59,15 +59,9 @@ end
 -- whole reads a long answer back from the file it was saved in (an answer kept in memory may have 128 KB at most)
 local BIG = 'answer.tmp'
 local function whole()
-  local parts, off = {}, 0
-  while true do
-    local s = A.try(function() return A.ctx.files:read(BIG, off, 65536) end) or ''
-    parts[#parts + 1] = s
-    off = off + #s
-    if #s < 65536 then break end
-  end
+  local s = C.file(BIG)
   A.try(function() A.ctx.files:remove(BIG) end)
-  return table.concat(parts)
+  return s
 end
 
 -- these answers are normal: not signed in, not allowed, nothing there, something in the way, asked too often
@@ -115,7 +109,7 @@ local function finish(o, r)
   elseif status >= 400 then
     err = data and data.message or 'NovelCheck answered ' .. status .. '.'
     if not NORMAL[status] then A.problem(name .. ' -> ' .. status .. ' ' .. err) elseif status ~= 404 then A.log(name .. ' -> ' .. status .. ' ' .. err) end
-  elseif o.save and not r.saved then err = 'The reader could not save the file (' .. tostring(r.err) .. ').'
+  elseif o.save and not r.saved then err = 'The device could not save the file (' .. tostring(r.err) .. ').'
   elseif not o.save and not o.raw and not data then
     err = cut and 'The connection is too slow just now.' or 'NovelCheck sent something unexpected.'
     (cut and A.log or A.problem)(name .. ': an answer that is not a list (' .. tostring(r.err or #tostring(r.body or '')) .. ')')

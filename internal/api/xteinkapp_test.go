@@ -373,6 +373,15 @@ func TestXteinkSleepScreen(t *testing.T) {
 	code, _ := x.st.KosyncCode(u.ID, false)
 	x.source(xteinkapp.NewSignIn(x.srv.URL, "admin", code, "Sam's Xteink"))
 	x.run("sleep.lua")
+	stills, _ := filepath.Glob(filepath.Join(x.dir, "reader", "files", "still-*.jpg"))
+	if len(stills) != 1 {
+		t.Fatalf("the covers kept for the sleep screen: %v", stills)
+	}
+	f, _ := os.Open(stills[0])
+	defer f.Close()
+	if c, _, err := image.DecodeConfig(f); err != nil || c.Width != 180 || c.Height != 300 {
+		t.Errorf("a cover of 200 by 300 for the sleep screen: %d by %d, %v", c.Width, c.Height, err)
+	}
 
 	harbor := x.ids["The Quiet Harbor"]
 	list := x.st.Highlights(u.ID, harbor)

@@ -63,11 +63,11 @@ return function(NovelCheck)
         if path then
             add(_("Open"), function() plugin:openPath(path) end)
         elseif plugin.getting[b.id] then
-            add(_("Getting…"))
+            add(_("Downloading…"))
         elseif b.on_device then
             add(plugin:hereText())
         elseif given(b.url) then
-            add(_("Get"), function() plugin:getBook(b) end)
+            add(_("Download"), function() plugin:getBook(b) end)
         end
         if inLibrary(b) then
             local on = given(b.queue)

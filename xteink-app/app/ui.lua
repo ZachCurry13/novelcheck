@@ -120,7 +120,7 @@ function U.header(title, back)
     edge = 412
     U.box(424, 11, 40, 36, 2)
     for i = 0, 8 do U.g:line(433, 20 + i % 3 * 8 + i // 3, 455, 20 + i % 3 * 8 + i // 3) end
-    U.hit(412, 0, 68, 62, function() if not require('reader').leave('menu') then A.say('The reader did not open it.') end end)
+    U.hit(412, 0, 68, 62, function() if not require('reader').leave('menu') then A.say('The device did not open it.') end end)
   end
   local b = A.try(function() return A.ctx.device:battery().percent end)
   local time = A.clock(A.now().here)

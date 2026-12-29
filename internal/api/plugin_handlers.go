@@ -104,7 +104,9 @@ func (s *Server) handlePluginBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = chi.URLParam(r, "name") // only for a readable file name in the address
-	s.serveBook(w, r, u, id)
+	if s.serveBook(w, r, u, id) {
+		s.downloaded(u, id, r)
+	}
 }
 
 // handlePluginDevice: POST /kosync/plugin/device {"device", "books": [...]}.

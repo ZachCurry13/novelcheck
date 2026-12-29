@@ -30,12 +30,12 @@ function T.find(b)
 end
 
 function T.wrong(b)
-  M.ask('Wrong book?', 'The reader has “' .. b.own.title .. '”' .. (b.own.author ~= '' and ' by ' .. b.own.author or '') .. '. NovelCheck takes it for “' .. b.title .. '”' .. ((b.author or '') ~= '' and ' by ' .. b.author or '') .. '.', {
+  M.ask('Wrong book?', 'The device has “' .. b.own.title .. '”' .. (b.own.author ~= '' and ' by ' .. b.own.author or '') .. '. NovelCheck takes it for “' .. b.title .. '”' .. ((b.author or '') ~= '' and ' by ' .. b.author or '') .. '.', {
     { 'Find the right one', function() T.find(b) end }, { 'It is not in my library', function() tell(b) end }, { 'It is this book' } })
 end
 
 function T.unknown(b)
-  M.ask(b.title, 'NovelCheck does not know this book on your reader, so it has no spice level here.', {
+  M.ask(b.title, 'NovelCheck does not know this book on your device, so it has no spice level here.', {
     { 'Read it', function() require('open')(b) end },
     { 'Find it in NovelCheck', function() T.find(b) end }, { 'Look it up online', function() require('find').lookup(b.title) end } })
 end

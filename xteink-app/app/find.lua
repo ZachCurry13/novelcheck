@@ -62,7 +62,7 @@ function F.want()
       for _, b in ipairs(d.books or {}) do if b.id == 0 then b.id = nil end end
       return d.books or {}
     end,
-    side = function(b) return D.have(b) and 'On reader' or b.downloadable and 'In library' or b.in_library and 'No file' or b.free and 'Free copy' or 'Check it' end,
+    side = function(b) return D.have(b) and 'On device' or b.downloadable and 'In library' or b.in_library and 'No file' or b.free and 'Free copy' or 'Check it' end,
     tap = function(b) if b.id then book(b) else check(b) end end })
   local draw = o.draw
   function o:draw()
@@ -82,7 +82,7 @@ function F.free(q)
       for _, b in ipairs(d.books or {}) do b.id = nil end -- the free library's own number, not a book of NovelCheck's
       return d.books or {}
     end,
-    side = function(b) return D.have(b) and 'On reader' or 'Free' end,
+    side = function(b) return D.have(b) and 'On device' or 'Free' end,
     tap = function(b)
       if not can then return A.say('Adding free books is off for your account. Ask a parent.') end
       M.ask('Add this book?', '“' .. b.title .. '” is out of copyright and free. NovelCheck adds it to the library; then you can download it here.', { { 'Add it', function()
@@ -177,7 +177,7 @@ function F.mine()
     end
     return out
   end
-  return L.screen({ title = 'On this reader', tab = 'More', heading = 'Your books here', path = '/kosync/plugin/kindle-mine?' .. N.dev(), saved = A.now().here, all = pick({}), pick = pick,
+  return L.screen({ title = 'On this device', tab = 'More', heading = 'Your books here', path = '/kosync/plugin/kindle-mine?' .. N.dev(), saved = A.now().here, all = pick({}), pick = pick,
     side = function(b) return b.finished and 'Finished' or (b.percent or 0) > 0 and math.floor(b.percent) .. '%' or 'Not started' end,
     tap = function(b)
       if b.id then book(b) elseif b.own then require('match').unknown(b) else require('open')(b) end

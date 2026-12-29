@@ -101,8 +101,9 @@ function K.save(path, size, folder, name, moved)
     return nil, err, status
   end
   -- fetch asks for the next part. The reader gives a request a minute at most and refuses to wait longer, so over a slow connection
-  -- it asks for less, and does so for the next books too.
-  local function fetch()
+  -- it asks for less, and does so for the next books too. After such a part a real reader once could not save the next one: then it
+  -- is asked for again, to be saved under another name.
+  local function fetch(again)
     local headers = size > part and { Range = 'bytes=' .. at .. '-' .. (math.min(at + part, size) - 1) } or nil
     local _, err, status, r = J.wait(function(done)
       N.call({ path = path, headers = headers, save = { to = 'files', name = TMP }, timeout = 60000, done = done })
@@ -111,6 +112,12 @@ function K.save(path, size, folder, name, moved)
       part = part // 4
       A.log('a slow connection: from now on parts of ' .. part // 1024 .. ' KB')
       return fetch()
+    end
+    if err and status > 0 and r.err == 'io_error' and not again then
+      A.log('a part could not be saved; once more')
+      A.try(function() A.ctx.files:remove(TMP) end)
+      TMP = TMP == 'part.tmp' and 'part2.tmp' or 'part.tmp'
+      return fetch(true)
     end
     return headers, err, status, r
   end

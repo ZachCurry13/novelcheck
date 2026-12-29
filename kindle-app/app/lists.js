@@ -124,8 +124,9 @@ function row(b, s) {
     side.onclick = function () { side.disabled = true; takeOff(b, side); };
   } else if (s.side) side = s.side(b);
   else if (b.mine === "finished") side = "Finished";
-  else if (b.no_file || b.have === false) side = b.missing ? "" : "No file"; // its page says why, and offers to ask for it
-  else if (b.id && !b.missing) side = downloadButton(b);
+  else if (b.missing) side = b.id ? requestButton(b) : "";
+  else if (b.no_file || b.have === false) side = "No file"; // its page says why, and offers to ask for it
+  else if (b.id) side = downloadButton(b);
   return line({ num: b.order, title: b.short || b.title, small: [under, seriesText(b.order ? b.also : b.place || b.series)], side: side, gray: !!b.missing,
     tap: b.id ? function () { details(b.id); } : null });
 }

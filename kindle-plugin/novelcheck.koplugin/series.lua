@@ -1,6 +1,6 @@
 --[[
 NovelCheck plugin: a series in the order to read it, with the novellas and sequel series that belong to it, and the next book
-when one is finished: opened when it is on this device, downloaded when NovelCheck has it.
+when one is finished: opened when it is on this device, downloaded when NovelCheck has it, asked for when it does not.
 It adds its functions to the NovelCheck plugin class (see main.lua).
 ]]
 
@@ -48,8 +48,11 @@ return function(NovelCheck)
                     self:offerNext(book, _("Downloaded."))
                 end)
             end)
+        elseif given(book.missing) and book.id and not book.asked then
+            offer(book.missing .. ". " .. _("Ask for it?"), _("Request"), function() self:requestBook(book) end)
         else
-            UIManager:show(InfoMessage:new{ text = text .. "\n" .. (book.missing or _("(NovelCheck has no file of it yet.)")) })
+            UIManager:show(InfoMessage:new{ text = text .. "\n" .. (given(book.missing) and book.missing .. (book.asked and ". " .. _("You asked for it.") or "")
+                or _("(NovelCheck has no file of it yet.)")) })
         end
     end
 

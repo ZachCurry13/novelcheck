@@ -11,7 +11,8 @@ reader.later = 36000 - os.time() % 86400 -- it is ten in the morning: just befor
 
 -- the app was never opened: the sign-in inside the file is enough. The lock only draws; some minutes later NovelCheck gets the news.
 mark(1, 'The Quiet Harbor', 'The light had been out for years.')
-asleep('35-asleep')
+local ms = asleep('35-asleep')
+assert(ms > 800 and ms < 1100, ms) -- the cover inside the book, and none of the reader's own lists
 shows('The Quiet Harbor')
 shows('Mara Ellison')
 shows('40%')
@@ -68,7 +69,7 @@ shows('“Field Notes” is not in NovelCheck yet. What you sent from it waits h
 tap('Not now')
 shows('Sent to NovelCheck ')
 tap('More')
-find('Settings')
+find('Books')
 shows('1 passage waiting here')
 tap('Passages from a book')
 shows('“Field Notes”: 1 passage')
@@ -78,6 +79,61 @@ tap('More')
 find('Sync now')
 shows('In step with NovelCheck.')
 close()
+
+-- the app has kept the cover of the book being read, so the lock takes next to no time. One that ends the session, or is no
+-- picture for this firmware, is left alone until the app brings another a day later.
+local function kept() return file('storage/lock.json'):match('"still%-%d+%.jpg"') and file('storage/lock.json'):match('"ok":(%l+)') end
+local noted
+local function broken(ctx)
+  function ctx.image:decode()
+    noted = kept()
+    error('no memory')
+  end
+end
+assert(kept() == nil and file('storage/lock.json'):find('still-', 1, true))
+asleep(nil, broken)
+assert(noted == 'false', 'nothing says that it is being tried')
+assert(asleep() > 800 and kept() == 'false')
+assert(file('storage/lock.json'):find('s with the cover from the book, drawn in 0%.%d%d s, counter'))
+reader.offline, reader.later = true, reader.later + 86400
+local before = #reader.asked
+open()
+close()
+local tried = table.concat(reader.asked, '\n', before + 1)
+assert(select(2, tried:gsub('/cover/', '')) < 2, 'goes on asking for it without a connection:\n' .. tried)
+reader.offline = false
+open()
+close()
+ms = asleep('35-asleep-kept')
+assert(ms < 300 and kept() == 'true', ms)
+assert(file('storage/lock.json'):find('ready in 0%.%d%d s with the cover kept here, drawn in'))
+assert(asleep() < 200)
+-- it is asked for once a day; a book without a cover brings a drawing, which the reader is never given
+local at = file('storage/lock.json'):match('still%-%d+%.jpg')
+local function put(s)
+  local f = assert(io.open(dir .. '/reader/files/' .. at, 'wb'))
+  f:write(s)
+  f:close()
+end
+put('<svg xmlns="http://www.w3.org/2000/svg"/>')
+open()
+close()
+assert(file('files/' .. at):sub(1, 4) == '<svg', 'asked for twice in a day')
+assert(asleep() > 800 and kept() == 'false' and not file('storage/lock.json'):find('only JPEG'))
+-- another book is not shown with this one's cover, and when the app opens, its own takes the place
+books.current = { id = 'r7', title = 'The Lantern Keeper', author = 'Theo Marsh', format = 'epub', percent = 3, finished = false, read_sec = 600 }
+assert(asleep() > 800)
+open()
+close()
+assert(asleep() < 300 and not file('files/' .. at), 'the cover of the book before is still here')
+local other = books.current
+books.current, reader.later = harbor, reader.later + 86400
+open()
+close()
+assert(asleep() < 300)
+books.current = other
+assert(asleep() > 800, 'another book has the cover kept for this one')
+books.current = harbor
 
 -- a finished book, and none at all
 harbor.percent, harbor.finished = 100, true
@@ -101,6 +157,6 @@ asleep()
 Canvas.image = image
 books.cover, harbor.title = nil, 'A Book with a Title That Is Much Too Long for the Card at the Bottom of the Screen'
 asleep('39-asleep-no-cover')
-asleep(nil, function(ctx) ctx.reader.book_days = nil end)
+asleep()
+later(nil, function(ctx) ctx.reader.book_days = nil end)
 assert(file('storage/lock.json'):find('book_days'), file('storage/lock.json'))
-later()

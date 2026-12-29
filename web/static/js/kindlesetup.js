@@ -47,7 +47,7 @@ export function renderKindleSetup(view, state) {
       <div id="xteink-card" class="card space-y-2${off}"></div>
       <div id="sync-card" class="card space-y-2${off}"></div>
       <div class="card space-y-2${off}"><details><summary class="cursor-pointer text-lg font-semibold">Without the plugin: manual KOReader setup</summary>
-        <p class="mt-1 text-sm text-slate-400">The catalog address, QR code and reading-sync steps, for a phone or an e-reader without the plugin. With the plugin, <b>NovelCheck → Settings → Set up</b> does all of it.</p>
+        <p class="mt-1 text-sm text-slate-400">The catalog address, QR code and reading-sync steps, for a phone or an e-reader without the plugin. With the plugin, <b>NovelCheck's icon → More → Settings → Set up</b> does all of it.</p>
         <button type="button" id="ko-setup" class="btn-secondary mt-2">Open KOReader setup</button></details></div>
     </div>`;
   bindDelivery(view, u);

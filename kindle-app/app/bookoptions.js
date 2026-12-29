@@ -11,7 +11,7 @@ function bookOptions(b) {
       out.push({ title: "Request the " + (f === "audio" ? "audiobook" : "ebook"), small: ["A parent sees it on the wishlist"], tap: then(function () { askFor(b, f); }) });
     })(b.request[i]);
     out.push({ title: "Change cover", small: ["Pick another one"], tap: then(function () { pickCover(b); }) });
-    out.push({ title: hide, small: ["Only for you. Books I hid, under More and Settings, brings it back"], tap: function () { // two taps, so it isn't done by accident
+    out.push({ title: hide, small: ["Only for you. Books I hid, under More and Books, brings it back"], tap: function () { // two taps, so it isn't done by accident
       if (hide.indexOf("Tap") < 0) { hide = "Tap again to hide it"; return drawScreen(); }
       api("POST", "/kosync/plugin/left", { book_id: b.id, choice: "hide" }, function (err) {
         if (err) return note(err);

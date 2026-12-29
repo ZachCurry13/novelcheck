@@ -15,7 +15,8 @@ return function(NovelCheck)
     local function send(self, path, what, done)
         self:online(function()
             self:ask("/kosync/plugin/" .. path, function(data, err, _text, code)
-                if data or code == 404 and path == "nightstand/remove" then -- 404: it wasn't on it any more
+                -- 404: it wasn't on it any more; 409: it was asked for before
+                if data or code == 404 and path == "nightstand/remove" or code == 409 and path == "wish" then
                     return done(data or {})
                 end
                 self:say(err)
@@ -91,8 +92,17 @@ return function(NovelCheck)
 
     function NovelCheck:requestFormat(s, format)
         send(self, "wish", { book_id = s.book.id, format = format }, function()
-            self:say(_("Asked for it. A parent will see it on the wishlist."), 3)
+            self:say(_("Asked for it. It is on the wishlist now."), 3)
             self:load(s)
+        end)
+    end
+
+    -- requestBook asks for a book that a list, or the end of the one before, says is missing
+    function NovelCheck:requestBook(b)
+        send(self, "wish", { book_id = b.id, format = "ebook" }, function()
+            b.asked = true
+            self:say(_("Asked for it. It is on the wishlist now."), 3)
+            self:redraw()
         end)
     end
 

@@ -48,17 +48,19 @@ function E.open(source, twist)
   settle()
 end
 -- asleep locks the reader. Its sleep screen has to be done after one drawing, without the network, so that the reader can be
--- woken again at once. later goes on to the session after that, which may ask NovelCheck and is drawn again with the answer; it
+-- woken again at once; it gives the milliseconds that took. later goes on to the session after that, which may ask NovelCheck and is drawn again with the answer; it
 -- gives the seconds in between.
 local function session(name, reason, twist)
+  local from = E.reader.ms
   E.reader.twist = twist
   E.reader:sleep(E.source('lockscreen.lua'), reason)
   E.draw(name)
+  return E.reader.ms - from
 end
 function E.asleep(name, twist)
-  session(name, 'first', twist)
-  local r = E.reader
+  local r, took = E.reader, session(name, 'first', twist)
   assert(r.over and not r.dirty and not r.job and not r.hung and #r.timers == 0, 'the lock is not over after one drawing')
+  return took
 end
 function E.later(name, twist)
   local took = E.reader:sleeps_on()

@@ -4,6 +4,42 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.113]
+
+### 📖 One look on every reader
+- **The Kindle app and NovelCheck in KOReader now look and work like the app on an Xteink.** The first screen has the books you are reading: cover, number in the series, how far you are, and on which reader you read last. Below are the next book in the series and the first books of your Nightstand. The same five buttons are always at the bottom: Reading, Nightstand, New, Search and More.
+- **In KOReader, NovelCheck's icon opens a window of its own** instead of a card with menus. Tap a book you are reading to go on with it; hold it for its page. Lists show at once, also without Wi-Fi. Books download in the background, so you can go on using KOReader, and **Download all** on the Nightstand brings every book that isn't there yet.
+- **A book's page in KOReader** has the cover, why the book has its spice level, what it is about and what it contains. Its series opens in the order to read it.
+- **The Kindle app's lists fill the page** and don't need scrolling any more. The order and the filters are behind **Sort**.
+- **More has three tabs at the top, on the Xteink too:** **Device** has what is on it, the sync, the backup, Restore and what tidies it up. **Books** has Discover, Collections, Want to read and the free books. **Settings** has the rest.
+
+### 📥 Download and Request
+- **"Get" is called "Download" now, and a book you download goes on your Nightstand.** One you have finished doesn't, and neither does a book that a restore brings back.
+- **A book the library doesn't have says "Request".** A tap puts it on the wishlist, and then it says "Requested". It is there in the list of a series, on the first screen and at the end of a book.
+- **A series no longer skips the books you don't have.** What comes next is the next book of the series, with Request when the library doesn't have it. The same goes for **Next up** on the web. Only novellas are left out for someone who has passed over them so far.
+- This is the same in the Kindle app, in KOReader and on the Xteink.
+
+### 🌙 The Xteink's sleep screen
+- **It has much less to do before it shows.** The app keeps the cover of the book you are reading in the right size, and the reader's own lists are gone through some minutes later, when it sends your place. On a real reader these two took NovelCheck 1.6 to 2.2 seconds at every lock. The app's log now says how long it takes and what for.
+- The first lock after you begin another book can still take that long. Opening NovelCheck once on the reader fetches the new cover.
+
+### 🔄 Your place on another reader
+- **The Kindle app and KOReader know how far you are on your other readers**, and say where that was.
+- **Books that are on the Kindle stay "On Kindle".** After a sync, the Nightstand in the Kindle app offered them again, and "Download all" fetched them a second time.
+- **A place from KOReader has the name you gave the reader**, not the one of its model.
+- **The Kindle app syncs by itself every hour** when you open it, not only twice a day, so its first screen is up to date.
+- **KOReader sends what is on the reader as soon as you have connected it to NovelCheck**, not with the next Wi-Fi connection.
+- A book that is only in your Amazon account no longer counts as on the Kindle in Search, New, Discover and a series: **Download** shows there now.
+
+### 🔧 Automatic jobs, backups and downloads
+- **NovelCheck in KOReader no longer pauses its automatic jobs without a reason.** When KOReader was closed within five minutes after they began, or connected twice right after an update, NovelCheck took that for a freeze and paused them until someone turned them on again. Where that has happened, the new version starts them again.
+- **The Kindle app shows the day of the last backup again.** The copy it makes while it is closed went under another name, so the app named an older day, and NovelCheck kept the same books twice.
+- **A download that an Xteink can't save is tried once more**, instead of being dropped.
+
+### 📲 How it gets on your readers
+- The Kindle app (1.36.0) updates itself when you open it with Wi-Fi on. For the KOReader plugin (1.83.0) tap NovelCheck's icon, then **More > Settings > Update**, and restart KOReader.
+- The Xteink app fetches its new version (1.4.0) with a sync, and the button on its first screen shows how to install it.
+
 ## [2.1.112]
 
 ### 📚 Series with novellas

@@ -64,15 +64,19 @@ function F.open(b)
     if not s.sent then U.button(24, 522, 432, 52, 'Finished, no stars', function() done(0) end) end
     local x = s.next
     if x then
-      local name = x.short or x.title
-      local two = U.width(name, 'medium', true) > 316 -- a long title takes two lines
+      local name, label, fn = x.short or x.title, nil, nil
+      if D.have(x) then label, fn = 'Read', function() require('open')(x) end
+      elseif x.url and D.opens(x.format) then label, fn = D.waits(x) and '…' or 'Download', function() D.get(x) end
+      elseif x.missing then label, fn = x.asked and 'Requested' or 'Request', not x.asked and function() L.request(x) end or nil end
+      local wide = label and (label == 'Read' and 84 or 122) or 0
+      local w = 400 - wide
+      local two = U.width(name, 'medium', true) > w -- a long title takes two lines
       U.box(16, 586, 448, 110, 2)
-      U.text(32, two and 594 or 600, U.fit('Read next' .. ((x.place or '') ~= '' and ': ' .. x.place or ''), 'small', 316), 'small')
-      U.para(32, two and 616 or 628, 316, name, 'medium', 2, true)
-      U.text(32, two and 671 or 662, x.missing or x.level and 'Spice level ' .. x.level .. ': ' .. L.SPICE[x.level] or 'Not rated yet', 'small')
-      U.hit(16, 586, 340, 110, function() require('book').open(x) end)
-      if D.have(x) then U.button(364, 616, 84, 54, 'Read', function() require('open')(x) end, true)
-      elseif x.url and D.opens(x.format) then U.button(364, 616, 84, 54, D.waits(x) and '…' or 'Get', function() D.get(x) end, true) end
+      U.text(32, two and 594 or 600, U.fit('Read next' .. ((x.place or '') ~= '' and ': ' .. x.place or ''), 'small', w), 'small')
+      U.para(32, two and 616 or 628, w, name, 'medium', 2, true)
+      U.text(32, two and 671 or 662, U.fit(x.missing or x.level and 'Spice level ' .. x.level .. ': ' .. L.SPICE[x.level] or 'Not rated yet', 'small', w), 'small')
+      U.hit(16, 586, w + 24, 110, function() require('book').open(x) end)
+      if label then U.button(448 - wide, 616, wide, 54, label, fn, fn ~= nil, 'small') end
     end
     U.strip()
     U.tabs('Reading')

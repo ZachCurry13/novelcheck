@@ -1,5 +1,6 @@
 -- Covers. The reader holds only a few pictures at once, so three are kept and the one not shown for longest gives way.
 local A = require('app')
+local C = require('conf')
 local N = require('net')
 local R = require('reader')
 local P = {}
@@ -63,6 +64,30 @@ end
 function P.book(id)
   if not ask('b', id) then return end
   N.call({ path = '/kosync/plugin/cover/' .. id, raw = true, done = function(_, err, _, r) came('b', id, not err and P.decode(r.body) or nil) end })
+end
+
+-- still keeps the cover of the book being read for the sleep screen (lock.lua), made for this screen by NovelCheck, and asks for it
+-- once a day: the one inside the book takes the reader about a second, at every lock. Without a title it is for a book whose cover
+-- was changed. The file is named by the book, so that one that comes only half in is never shown for another.
+local looked
+function P.still(id, title)
+  if title and looked == title then return end
+  looked = title or looked
+  A.after(1, function() -- in a step of its own: the one before has just gone through the reader's lists
+    local old = (C.read('lock.json') or {}).cover or {}
+    if title and old.title == title and old.day == A.today() or not title and old.id ~= id then return end
+    local file = 'still-' .. id .. '.jpg'
+    N.call({ path = '/kosync/plugin/cover/' .. id .. '?size=still', save = { to = 'files', name = file }, done = function(got)
+      if not got then
+        looked = nil
+        return
+      end
+      if old.file and old.file ~= file then A.try(function() A.ctx.files:remove(old.file) end) end
+      local k = C.read('lock.json') or {}
+      k.cover = { id = id, title = title or old.title, file = file, day = A.today() }
+      C.write('lock.json', k)
+    end })
+  end)
 end
 
 return P

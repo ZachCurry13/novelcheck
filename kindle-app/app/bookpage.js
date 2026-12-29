@@ -3,13 +3,14 @@
    contains, as on the web page. ES5 only. */
 function infoPath(id) { return "/kosync/plugin/info/" + id + "?device=" + encodeURIComponent(NC.device); }
 
-function details(id) {
+// details opens a book's page; again: it is on the screen, something about the book changed, and what was said of that stays to be read
+function details(id, again) {
   var from = nowScreen();
-  note("Loading…");
+  if (!again) note("Loading…");
   api("GET", infoPath(id), null, function (err, b, status) {
     var kept = err ? cachedInfo(id) : null;
     if (err && status === 0) setOffline(true, kept && kept.at); else if (!err) setOffline(false);
-    note(err && status !== 0 ? err : "");
+    if (!again) note(err && status !== 0 ? err : "");
     if (nowScreen() !== from) return; // something else was opened meanwhile
     if (err) {
       if (kept) showBook(kept.b); else note(err); // the page as it was saved

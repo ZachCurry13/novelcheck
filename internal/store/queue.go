@@ -74,6 +74,15 @@ func (s *Store) EnqueueAuto(userID, bookID int64, status string) bool {
 	return n > 0
 }
 
+// EnqueueDownload is EnqueueAuto for a book someone downloads to a reader: one they had taken off their Nightstand shows there
+// again. A finished one stays finished.
+func (s *Store) EnqueueDownload(userID, bookID int64, status string) {
+	if !s.EnqueueAuto(userID, bookID, status) {
+		_, _ = s.DB.Exec(`UPDATE queue_items SET hidden = 0, updated_at = CURRENT_TIMESTAMP
+			WHERE user_id = ? AND book_id = ? AND hidden = 1 AND status != 'finished'`, userID, bookID)
+	}
+}
+
 // KindleAutoAdd says whether books on someone's e-reader go onto your Nightstand.
 func (s *Store) KindleAutoAdd(userID int64) bool {
 	var on bool

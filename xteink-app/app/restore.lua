@@ -12,7 +12,7 @@ local B = {}
 
 -- ask is the question before a restore. first (below) gives what a no does, and why it asks
 function B.ask(no, why)
-  M.ask('Restore', (why or '') .. 'Bring back what this reader is missing from the backup of “' .. C.v.device .. '”: files, the books you had downloaded, and the settings of this app? What is here stays as it is.',
+  M.ask('Restore', (why or '') .. 'Bring back what this device is missing from the backup of “' .. C.v.device .. '”: files, the books you had downloaded, and the settings of this app? What is here stays as it is.',
     { { 'Restore', function() B.restore() end }, { no and 'No, start fresh' or 'Not now', no } })
 end
 
@@ -26,21 +26,26 @@ function B.first(S)
       B.ask(function()
         S.v.backup = 0
         S.save()
-      end, 'NovelCheck has a backup of a reader with this name. ')
+      end, 'NovelCheck has a backup of a device with this name. ')
       return false
     end
   end
   return r ~= nil
 end
 
--- again downloads the books that came from NovelCheck and are not here; one that was deleted on this reader stays away
+-- again downloads the books that came from NovelCheck and are not here; one that was deleted on this reader stays away. The mark at
+-- the address says that nobody picked them now, so none goes on the Nightstand.
 local function again(S, ids)
   local list = {}
   for i, id in ipairs(ids) do
     if N.offline or S.halt then break end
     S.step = 'Looking up your books, ' .. i .. ' of ' .. #ids
     A.redraw()
-    list[#list + 1] = not D.gone[id] and S.ask({ path = '/kosync/plugin/info/' .. id }) or nil
+    local b = not D.gone[id] and S.ask({ path = '/kosync/plugin/info/' .. id })
+    if b and b.url then
+      b.url = b.url .. '?restore=1'
+      list[#list + 1] = b
+    end
   end
   D.add(list)
   if not D.line[1] then return 0 end
@@ -60,7 +65,7 @@ function B.restore(told)
   J.go(function()
     local r, err = S.ask({ path = '/kosync/plugin/restore?' .. N.dev(), big = true })
     if not r then return A.say(err) end
-    if #(r.files or {}) == 0 then return A.say('NovelCheck has no backup of a reader called “' .. C.v.device .. '”. Settings has the name.') end
+    if #(r.files or {}) == 0 then return A.say('NovelCheck has no backup of a device called “' .. C.v.device .. '”. Settings has the name.') end
     local n, bad, shut, books, takes = 0, 0, 0, {}, {}
     for i, f in ipairs(r.files) do
       S.step = 'Restoring ' .. i .. ' of ' .. #r.files

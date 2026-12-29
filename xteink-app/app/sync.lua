@@ -158,7 +158,7 @@ local function all(by_hand)
   S.v.tried = began
   local t, err, status = S.ask({ path = '/kosync/plugin/tasks?kind=xteink&' .. N.dev() })
   if not t then
-    return A.say(status == 401 and 'NovelCheck does not know this reader any more. Sign in again under More, Settings.' or err)
+    return A.say(status == 401 and 'NovelCheck does not know this device any more. Sign in again under More, Settings.' or err)
   end
   if type(t.home) == 'string' and t.home ~= C.v.home then C.set('home', t.home) end
   while S.v.unsent[1] do -- finished books and stars given without a connection

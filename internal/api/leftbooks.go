@@ -7,8 +7,8 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-// Books that left an e-reader (store/leftbooks.go): the plugin and the Kindle app ask right away; Settings → Kindle &
-// KOReader lists the ones still waiting, and the books removed from your library, with Show again.
+// Books that left an e-reader (store/leftbooks.go): the plugin and the Kindle app ask right away; the Kindle page
+// lists the ones still waiting, and the books removed from your library, with Show again.
 
 type leftChoice struct {
 	BookID int64  `json:"book_id"`

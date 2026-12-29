@@ -130,29 +130,29 @@ func (s *Server) handleOPDSBook(w http.ResponseWriter, r *http.Request) {
 }
 
 // serveBook sends a book's best file to a reader (the OPDS catalog and the
-// KOReader plugin both use it); kids' rules still apply.
-func (s *Server) serveBook(w http.ResponseWriter, r *http.Request, u *store.User, id int64) {
+// KOReader plugin both use it) and says whether there was one; kids' rules still apply.
+func (s *Server) serveBook(w http.ResponseWriter, r *http.Request, u *store.User, id int64) bool {
 	b, err := s.Store.BookByID(id, u)
 	if err != nil {
 		http.NotFound(w, r)
-		return
+		return false
 	}
 	copies, _ := s.Store.BookCopies(id)
 	best, ok := delivery.BestFile(copies, false)
 	if !ok || !s.insideCalibre(best.Path) {
 		http.NotFound(w, r)
-		return
+		return false
 	}
 	f, err := os.Open(best.Path)
 	if err != nil {
 		http.NotFound(w, r)
-		return
+		return false
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
 		http.NotFound(w, r)
-		return
+		return false
 	}
 	format := strings.ToLower(best.Format)
 	if mime := bookTypes[format]; mime != "" {
@@ -164,6 +164,7 @@ func (s *Server) serveBook(w http.ResponseWriter, r *http.Request, u *store.User
 		go s.rememberFingerprint(id, best.Path, name, chi.URLParam(r, "name")) // KOReader's progress sync names the book by these
 	}
 	http.ServeContent(w, r, filepath.Base(best.Path), st.ModTime(), f)
+	return true
 }
 
 // fileName makes a safe download name like "Pride-and-Prejudice.epub".

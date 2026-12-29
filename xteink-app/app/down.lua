@@ -71,7 +71,7 @@ function D.place()
 end
 
 local function one(b)
-  if not OPENS[b.format or ''] then return nil, 'This reader opens EPUB books; this one is ' .. tostring(b.format or 'missing a file'):upper() .. '.' end
+  if not OPENS[b.format or ''] then return nil, 'This device opens EPUB books; this one is ' .. tostring(b.format or 'missing a file'):upper() .. '.' end
   local folder = D.place()
   local name = K.free(K.folder(folder), K.safe(b.title .. (b.author and b.author ~= '' and ' - ' .. b.author or ''), ''), '.' .. b.format)
   local md5, err, status = K.save(b.url, math.tointeger(b.size) or 0, folder, name, function(part)
@@ -138,8 +138,8 @@ function D.add(books)
   if n > 0 then keep() end
   return n
 end
-function D.get(b)
-  if D.add({ b }) > 0 then D.run() end
+function D.get(b, finished)
+  if D.add({ b }) > 0 then D.run(finished) end
 end
 -- forget takes a book out of the line, unless it is coming in right now
 function D.forget(id)

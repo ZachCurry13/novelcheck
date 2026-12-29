@@ -71,10 +71,9 @@ function installPlugin(done) {
   });
 }
 
-// backupText says when this Kindle's books were last sent to NovelCheck (by the button or by itself).
+// backupText says when this Kindle's books were last sent to NovelCheck: by the app, its background copy or the KOReader plugin.
 function backupText() {
-  var t = +stored("nc-last-bk") || 0;
-  if (stored("nc-plugin") === "1" && new Date().getTime() - (+stored("nc-srv-bk") || 0) * 1000 < 36 * 3600 * 1000) return "The KOReader plugin on this Kindle does it by itself";
+  var t = Math.max(+stored("nc-last-bk") || 0, (+stored("nc-srv-bk") || 0) * 1000);
   return t ? "Last: " + ago(t) : "Not backed up yet";
 }
 

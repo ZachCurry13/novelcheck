@@ -14,7 +14,7 @@ const groupOf = (d, links) => links[d.name] || d.name;
 
 // devicesHTML lists the Kindles; badge(d) is the version chip (out of date or not).
 export function devicesHTML(devices, links, badge) {
-  if (!devices.length) return `<p class="text-xs text-slate-500">None yet. After installing, open <b>NovelCheck → Sync now</b> in KOReader, or <b>Sync now</b> in the Kindle or Xteink app.</p>`;
+  if (!devices.length) return `<p class="text-xs text-slate-500">None yet. After installing, open NovelCheck on the reader and tap <b>Sync now</b> (in KOReader and on an Xteink it is under <b>More</b>).</p>`;
   const groups = new Map();
   for (const d of devices) {
     const g = groupOf(d, links);

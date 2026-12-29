@@ -165,6 +165,18 @@ return function(NovelCheck)
         return all
     end
 
+    -- P.tabs is a strip of words, the one at place at with a thick line under it; pick(i) is for a tap on one
+    function P.tabs(w, names, at, pick)
+        local row, taps = HorizontalGroup:new{}, {}
+        for i, name in ipairs(names) do
+            local wide = math.floor(w * i / #names) - math.floor(w * (i - 1) / #names)
+            taps[i] = P.tap(VerticalGroup:new{ CenterContainer:new{ dimen = area(wide, px(48)), P.text(name, 21, { bold = i == at, w = wide - px(8) }) },
+                P.line(wide, 5, i == at and BLACK or WHITE) }, function() pick(i) end, { what = name })
+            row[i] = taps[i]
+        end
+        return VerticalGroup:new{ taps = taps, row, P.line(w, 2) }
+    end
+
     -- P.box is a place to type in: tapping it opens the keyboard
     function P.box(w, words, gray, fn)
         local box = P.tap(FrameContainer:new{ bordersize = px(2), radius = px(9), padding = px(10), background = WHITE,
@@ -186,7 +198,7 @@ return function(NovelCheck)
 
     function P.row(w, it)
         local gray, h = it.gray, P.rowHeight(it) - px(1.5)
-        local side = it.button and P.button(it.button, it.on_button, { frame = 3, high = 10, wide = 22 }) or P.text(it.side or "", it.side == "›" and 30 or 18, { gray = gray })
+        local side = it.button and P.button(it.button, it.on_button, { frame = 3, high = 10, wide = 12 }) or P.text(it.side or "", it.side == "›" and 30 or 18, { gray = gray })
         local sw, nw = side:getSize().w, it.num and px(62) or 0
         local tw = w - nw - sw - (sw > 0 and px(14) or 0)
         local words = VerticalGroup:new{ align = "left", P.text(it.title, 22, { w = tw, bold = not gray, gray = gray }) }

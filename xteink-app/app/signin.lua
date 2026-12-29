@@ -21,7 +21,7 @@ end
 function I.screen()
   local s = { title = 'Sign in', server = C.v.server or '', user = C.v.user or '', device = C.v.device, password = '' }
   local FIELDS = { { 'server', 'Address of NovelCheck', 'https://books.example.com' }, { 'user', 'Your name in NovelCheck', '' }, { 'password', 'Password', '' },
-    { 'device', 'What to call this reader', '' } }
+    { 'device', 'What to call this device', '' } }
   local function go()
     local server = I.address(s.server)
     if not server then return A.say('Type the address you open NovelCheck with.') end
@@ -41,7 +41,7 @@ function I.screen()
   end
   function s:draw()
     U.header('NovelCheck', #A.stack > 1)
-    local y = 74 + U.para(U.M, 74, 440, 'Sign in once with your NovelCheck name and password. The password is not kept on this reader.', 'small', 3) + 10
+    local y = 74 + U.para(U.M, 74, 440, 'Sign in once with your NovelCheck name and password. The password is not kept on this device.', 'small', 3) + 10
     for _, f in ipairs(FIELDS) do
       local k = f[1]
       U.text(U.M, y, f[2], 'small')

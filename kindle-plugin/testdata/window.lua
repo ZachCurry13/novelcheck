@@ -102,8 +102,19 @@ assert(asked[1].path == '/kosync/plugin/up-next?after=1&device=Kindle', asked[1]
 see('the first screen', { 'Reading | 8:10 PM   81% | ✕',
   'The Iron Quay | The Iron Quay | Mara Ellison | Tidewater #2 › | 35 min today | 46%', -- the last one read first
   'Winter at Fallow House | Winter at Fallow House | Priya Anand | Last read yesterday · 12% on Xteink | 12%',
-  'Next in the series | 4 of 9', 'Night Ferry | Mara Ellison · Not in your library | The Lost Logs #2',
+  'Next in the series | 4 of 9', 'Night Ferry | Mara Ellison · Not in your library | The Lost Logs #2 | Request',
   'Your Nightstand | 5 books', 'The Quiet Harbor | Tomas Reed · Spice level 1 | Harbor Lights #1 | On Kindle', 'Not sent to NovelCheck yet', TABS })
+answers['/kosync/plugin/wish'] = 500
+tap('Request')
+K.pass(1)
+said('Could not reach NovelCheck.')
+answers['/kosync/plugin/wish'] = 409 -- asked for before
+tap('Request')
+K.pass(1)
+assert(asked[#asked].path == '/kosync/plugin/wish' and asked[#asked].body.book_id == 4 and asked[#asked].body.format == 'ebook')
+said('It is on the wishlist now.')
+see('asked for', { false, false, false, false, 'Night Ferry | Mara Ellison · Not in your library | The Lost Logs #2 | Requested' })
+ferry.asked = true
 answers['/kosync/plugin/cover/2?size=s'] = 'a picture'
 NC.cover_tried = {}
 nc:redraw()
@@ -123,22 +134,22 @@ for _ = 20, 24 do table.remove(list.books) end
 iron.after = { id = 9, title = 'The Quiet Harbor', author = 'Tomas Reed', url = 'x/quiet.epub', on_device = true, level = 1, n = 2, of = 3 }
 nc:openWindow()
 K.pass(1)
-see('the next one is on the Nightstand too', { false, false, false, 'Next in the series | 2 of 3', 'The Quiet Harbor | Tomas Reed · Spice level 1 | On Kindle', 'Your Nightstand | 5 books', 'The Lantern Keeper | Mara Ellison · Not rated yet | Get' })
+see('the next one is on the Nightstand too', { false, false, false, 'Next in the series | 2 of 3', 'The Quiet Harbor | Tomas Reed · Spice level 1 | On Kindle', 'Your Nightstand | 5 books', 'The Lantern Keeper | Mara Ellison · Not rated yet | Download' })
 iron.after = ferry
 
 -- ----- lists: what can be done with a book, and getting it
 nc:openTab('nightstand')
 K.pass(1)
-see('the Nightstand', { 'Nightstand | 8:10 PM   81% | ✕', '5 books | Get all 2 that are not here ›', 'Winter at Fallow House | Priya Anand · Spice level 0 | Get',
-  'The Iron Quay | Mara Ellison · Spice level 1 | Tidewater #2 | On Kindle', false, 'The Lantern Keeper | Mara Ellison · Not rated yet | Get', 'Low Water | Mara Ellison · Spice level 1 | No file' })
+see('the Nightstand', { 'Nightstand | 8:10 PM   81% | ✕', '5 books | Download all 2 that are not here ›', 'Winter at Fallow House | Priya Anand · Spice level 0 | Download',
+  'The Iron Quay | Mara Ellison · Spice level 1 | Tidewater #2 | On Kindle', false, 'The Lantern Keeper | Mara Ellison · Not rated yet | Download', 'Low Water | Mara Ellison · Spice level 1 | No file' })
 NC.getting[12] = true
 nc:redraw()
-see('one is on its way', { false, '5 books', false, false, false, 'The Lantern Keeper | Mara Ellison · Not rated yet | Getting…' })
+see('one is on its way', { false, '5 books', false, false, false, 'The Lantern Keeper | Mara Ellison · Not rated yet | Downloading…' })
 NC.getting[12] = nil
 nc:redraw()
 answers['/kosync/plugin/book/5/'], answers['/kosync/plugin/book/12/'] = 'a book', 'a book'
-tap('Get')
-see('on its way', { false, '5 books', 'Winter at Fallow House | Priya Anand · Spice level 0 | Getting…' })
+tap('Download')
+see('on its way', { false, '5 books', 'Winter at Fallow House | Priya Anand · Spice level 0 | Downloading…' })
 K.pass(1)
 see('here', { false, '5 books', 'Winter at Fallow House | Priya Anand · Spice level 0 | On Kindle' })
 assert(reports == 1 and K.files['/books/NovelCheck/Winter-at-Fallow-House.epub'] == 'a book' and not K.files['/books/NovelCheck/Winter-at-Fallow-House.epub.part'])
@@ -154,7 +165,7 @@ assert(#asked == 1 and next(NC.getting) == nil, 'without an answer the other boo
 -- ----- without Wi-Fi, and when NovelCheck has trouble
 K.wifi = false
 nc:openTab('nightstand')
-assert(see('kept', { false, '5 books | Get all 2 that are not here ›' })[8] == 'Offline: this is from 8:10 PM' and K.wanted_wifi == 0, 'what was kept shows, and Wi-Fi stays off')
+assert(see('kept', { false, '5 books | Download all 2 that are not here ›' })[8] == 'Offline: this is from 8:10 PM' and K.wanted_wifi == 0, 'what was kept shows, and Wi-Fi stays off')
 nc:openTab('new')
 see('nothing kept', { false, 'There is no Wi-Fi.', 'Try again', TABS })
 assert(K.wanted_wifi == 1, 'KOReader is asked for Wi-Fi')
@@ -162,7 +173,7 @@ K.wifi = true
 answers['/kosync/plugin/new'] = { books = { book(9, 'The Quiet Harbor') } }
 NC.window:onNetworkConnected()
 K.pass(1)
-see('Wi-Fi is back', { false, 'Latest arrivals | 1 book', 'The Quiet Harbor | Mara Ellison · Spice level 1 | Get' })
+see('Wi-Fi is back', { false, 'Latest arrivals | 1 book', 'The Quiet Harbor | Mara Ellison · Spice level 1 | Download' })
 K.files['/ko/cache/novelcheck/new.json'] = nil
 answers['/kosync/plugin/new'] = '<html>'
 nc:openTab('new')
@@ -172,9 +183,25 @@ for answer, note in pairs({ [false] = 'Offline: this is from 8:10 PM', [502] = '
   answers['/kosync/plugin/up-next'] = answer
   nc:openTab('nightstand')
   K.pass(1)
-  assert(see('no list', { false, '5 books | Get all 2 that are not here ›' })[8] == note, note)
+  assert(see('no list', { false, '5 books | Download all 2 that are not here ›' })[8] == note, note)
 end
 answers['/kosync/plugin/up-next'] = list
+
+-- ----- shelves: a row opens the list of it
+answers['/kosync/plugin/discover'] = { rows = { { title = 'Popular in the family', books = { iron } } } }
+nc:showDiscover()
+K.pass(1)
+see('Discover', { '‹ Discover | 8:10 PM   81% | ✕', 'Popular in the family | 1 book | ›' })
+tap('Popular in the family')
+see('one of its rows', { false, 'Popular in the family | 1 book', 'The Iron Quay | Mara Ellison · Spice level 1 | Tidewater #2 | On Kindle' })
+answers['/kosync/plugin/collections'] = { collections = { { id = 7, name = 'Harbor books', books = 2, about = J.null, ai = true } } }
+answers['/kosync/plugin/collection/7'] = { books = { winter, iron } }
+nc:showCollections()
+K.pass(1)
+see('the collections', { false, 'Harbor books | 2 books · made by AI | ›' })
+tap('Harbor books')
+K.pass(1)
+see('a collection', { false, 'Harbor books | 2 books', 'Winter at Fallow House | Priya Anand · Spice level 0 | Download' })
 
 -- ----- a series, open at the next one
 local books = {}
@@ -185,7 +212,7 @@ nc:showSeries(2)
 K.pass(1)
 local got = see('a series', { '‹ The series in order | 8:10 PM   81% | ✕', 'Tidewater | 8 of 14 read' })
 local all = table.concat(got, '\n')
-assert(all:find('9 | Log 9 | Reading · 7% | Get', 1, true) and all:find('Get\n9.1 | The Lost Logs #1 | Not in your library\n10 | Log 10 | Read next · Spice level 1 | Tidewater: The Lost Logs #1 | Get', 1, true), all)
+assert(all:find('9 | Log 9 | Reading · 7% | Download', 1, true) and all:find('Download\n9.1 | The Lost Logs #1 | Not in your library\n10 | Log 10 | Read next · Spice level 1 | Tidewater: The Lost Logs #1 | Download', 1, true), all)
 assert(NC.window.screens[2].page == 2 and not all:find('Log 1 ', 1, true), 'opens where the next one is')
 nc:turnPage(-1)
 see('its first page', { false, false, '1 | Log 1 | Spice level 1 | Finished' })
@@ -215,6 +242,22 @@ for page = 1, s.pages do -- every line of the text is on one page, and only on o
   nc:turnPage(1)
 end
 nc:turnPage(-9)
+info.queue, info.on_device, K.files[quay] = '', false, nil
+nc:load(s)
+K.pass(1)
+see('not here', { false, false, 'Download | Add to Nightstand' })
+NC.getting[2] = true
+nc:redraw()
+see('on its way', { false, false, 'Downloading… | Add to Nightstand' })
+NC.getting[2] = nil
+nc:redraw()
+answers['/kosync/plugin/book/2/'] = function()
+  info.queue = 'queued'
+  return 'a book'
+end
+tap('Download')
+K.pass(1)
+see('on the Nightstand with it', { false, false, 'Open | Remove from Nightstand' })
 tap('Remove from Nightstand')
 K.pass(1)
 assert(asked[#asked - 1].path == '/kosync/plugin/nightstand/remove' or asked[#asked].path == '/kosync/plugin/nightstand/remove')
@@ -264,19 +307,62 @@ nc:back()
 K.pass(30)
 assert(times == 1, 'nobody looks at it any more: ' .. times)
 
--- ----- More: what is not one of the five buttons, and the switches
+-- ----- More: what is not one of the five buttons, in three tabs, and the switches
 nc:openTab('more')
-got = see('More', { 'More | 8:12 PM   81% | ✕', 'On this Kindle | Open or delete your books here | ›', 'Discover | Picked for you from the library | ›' })
+got = see('More', { 'More | 8:12 PM   81% | ✕', 'Device | Books | Settings', 'On this Kindle | Open or delete your books here | ›', 'Sync now | Not sent to NovelCheck yet | ›' })
 ui.document, K.opened = { file = quay }, nil
 nc:openTab('more')
-see('while a book is open', { false, 'Finish this book… | Give it stars, and see what comes next | ›' })
+see('while a book is open', { false, false, 'Finish this book… | Give it stars, and see what comes next | ›' })
 nc:openPath(quay)
 assert(not NC.window and not K.opened, 'the book is open already')
 ui.document = nil
 nc:openTab('more')
+tap('Books')
+see('its second tab', { 'More | 8:12 PM   81% | ✕', 'Device | Books | Settings', 'Discover | Picked for you from the library | ›', 'Collections | Books that belong together | ›' })
+tap('Discover')
+nc:back()
+see('the same tab after a page', { false, false, 'Discover | Picked for you from the library | ›' })
 tap('Settings')
+see('its third tab', { false, false, 'Set up | Your place and reading statistics go to NovelCheck | ›' })
 tap('Automatic jobs')
 see('the switches', { '‹ Automatic jobs | 8:12 PM   81% | ✕', 'Report books | On', 'Download Nightstand | Off' })
 tap('Download Nightstand')
 see('one switched', { false, 'Report books | On', 'Download Nightstand | On' })
 assert(K.settings:readSetting('auto_download') == true)
+
+-- ----- the automatic jobs: a run that never ended (a frozen Kindle) pauses them; closing KOReader while they run does not, and a
+-- new version of the plugin starts afresh
+local jobs = 0
+function NC:deleteCrashLogsQuietly() jobs = jobs + 1 end -- the second of them
+local function run(how) -- KOReader ends in this way, starts again and is online: do the jobs run?
+  if how then nc[how](nc) end
+  K.stop()
+  NC._auto = nil
+  nc = NC:new{ ui = ui }
+  K.settings:saveSetting('last_auto', 0)
+  local n = jobs
+  nc:onNetworkConnected()
+  K.pass(30)
+  return jobs > n
+end
+K.settings:delSetting('auto_version') -- as the version before left it, which didn't say its number
+K.settings:saveSetting('auto_paused', true)
+K.settings:saveSetting('auto_inflight', 1)
+assert(run(), 'a new version stays paused')
+K.settings:delSetting('reported_version') -- not told NovelCheck yet: every connection starts them
+local once = jobs
+nc:onNetworkConnected()
+K.pass(30)
+assert(jobs == once and not K.settings:readSetting('auto_paused'), 'a second connection starts them again, or pauses them')
+K.pass(400)
+nc:onNetworkConnected()
+K.pass(30)
+assert(jobs == once + 1, 'they never run again until KOReader is started anew')
+for _, how in ipairs({ 'onExit', 'onRestart', 'onPowerOff', 'onReboot' }) do assert(run(how), how .. ' is taken for a freeze') end
+K.pass(400)
+assert(run(), 'a run that came to its end is taken for a freeze')
+assert(not run(), 'a freeze goes unnoticed')
+said('The automatic jobs stopped early last time')
+assert(not run('onExit'), 'the pause is forgotten')
+nc:resumeAutomatic()
+assert(run(), 'they stay paused')

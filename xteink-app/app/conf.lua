@@ -26,6 +26,15 @@ function C.write(name, t)
   if not ok then A.problem('could not save ' .. name) end
   return ok
 end
+-- file reads one of the app's own files, of which the reader gives 64 KB at a time
+function C.file(name)
+  local parts, off = {}, 0
+  while true do
+    local s = A.try(function() return A.ctx.files:read(name, off, 65536) end) or ''
+    parts[#parts + 1], off = s, off + #s
+    if #s < 65536 then return table.concat(parts) end
+  end
+end
 function C.drop(name) A.try(function() A.ctx.storage:remove(name) end) end
 
 -- folder: "" until the first download finds out which one this firmware lets apps write to

@@ -1,7 +1,7 @@
 --[[
 NovelCheck plugin: books that left this device. When a report finds that library books are gone from the e-reader
 (deleted here or elsewhere), NovelCheck sends them back in its answer, and the plugin asks for each (five at most;
-the rest wait in NovelCheck under Settings > Kindle & KOReader): keep it in NovelCheck, remove it from my library
+the rest wait on NovelCheck's Kindle page): keep it in NovelCheck, remove it from my library
 (only this person stops seeing it), or remove it and ask for it to be deleted for good (the main admin decides).
 The book's rating and cover always stay in NovelCheck. It adds its functions to the NovelCheck plugin class.
 ]]

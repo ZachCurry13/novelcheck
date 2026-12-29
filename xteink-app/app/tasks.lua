@@ -8,7 +8,7 @@ local T = {}
 
 local function fetch(list)
   for _, b in ipairs(list) do
-    if not D.opens(b.format) then return 'failed', '“' .. b.title .. '” is a ' .. tostring(b.format):upper() .. ', which this reader does not open.' end
+    if not D.opens(b.format) then return 'failed', '“' .. b.title .. '” is a ' .. tostring(b.format):upper() .. ', which this device does not open.' end
   end
   local n = D.add(list)
   if n == 0 then return 'done', 'Already here.' end
@@ -38,7 +38,7 @@ local DO = {
       end
     end
     D.fresh = D.fresh or n > 0 -- so that this sync also reports them as gone
-    return n > 0 and 'done' or 'failed', n > 0 and A.count(n, 'book') .. ' deleted.' or 'The reader does not have them any more.'
+    return n > 0 and 'done' or 'failed', n > 0 and A.count(n, 'book') .. ' deleted.' or 'The device does not have them any more.'
   end,
   backup = function()
     local ok, err = require('backup').run('asked')

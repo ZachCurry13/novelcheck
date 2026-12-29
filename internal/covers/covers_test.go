@@ -60,6 +60,43 @@ func TestFindAndThumb(t *testing.T) {
 	}
 }
 
+// A sleep screen's picture is cut to 480 by 800, as much on one side as on the other, whatever the shape of the cover.
+func TestStill(t *testing.T) {
+	for _, size := range []image.Point{{1000, 1500}, {600, 2000}, {300, 300}} {
+		img := image.NewRGBA(image.Rectangle{Max: size})
+		for i := range img.Pix {
+			img.Pix[i] = 255
+		}
+		for y := size.Y/2 - 20; y < size.Y/2+20; y++ { // black in the middle
+			for x := size.X/2 - 20; x < size.X/2+20; x++ {
+				img.Set(x, y, color.Black)
+			}
+		}
+		src := filepath.Join(t.TempDir(), "cover.jpg")
+		f, _ := os.Create(src)
+		_ = jpeg.Encode(f, img, nil)
+		f.Close()
+		info, _ := os.Stat(src)
+		p, err := Cache{Dir: t.TempDir()}.Thumb(src, info, Still)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, _ := os.Open(p)
+		out, err := jpeg.Decode(g)
+		g.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := out.Bounds()
+		if b.Dx() != min(Still, size.X*3/5, size.Y*3/5) && b.Dx() != Still || b.Dy()*3 != b.Dx()*5 {
+			t.Errorf("%v became %v", size, b)
+		}
+		if r, _, _, _ := out.At(b.Dx()/2, b.Dy()/2).RGBA(); r>>8 > 60 {
+			t.Errorf("%v: the middle is not in the middle", size)
+		}
+	}
+}
+
 func TestPlaceholder(t *testing.T) {
 	svg := string(Placeholder("The Very Long Title of a Book <with> Brackets & Ampersands", "Someone"))
 	if !strings.HasPrefix(svg, "<svg") || !strings.Contains(svg, "&lt;with&gt;") || strings.Contains(svg, "<with>") {

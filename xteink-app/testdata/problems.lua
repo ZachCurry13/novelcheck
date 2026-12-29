@@ -52,7 +52,7 @@ close()
 reader.mute = 'plugin/hidden'
 open()
 tap('More')
-find('Settings')
+find('Books')
 find('Books I hid')
 shows("Can't reach NovelCheck")
 reader.mute = nil

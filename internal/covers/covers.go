@@ -21,6 +21,7 @@ import (
 // Widths, in pixels.
 const (
 	Small = 360 // cards and lists (a card is about 290 pixels wide; 240 looked soft)
+	Still = 480 // an Xteink's sleep screen, cut to the shape of its 480 by 800: the reader reads it at every lock
 	Large = 720 // the book window and sharp screens
 )
 
@@ -83,6 +84,9 @@ func (c Cache) Thumb(src string, info os.FileInfo, width int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if width == Still {
+		img = still(img)
+	}
 	err = jpeg.Encode(tmp, shrink(img, width), &jpeg.Options{Quality: 88})
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
@@ -113,6 +117,20 @@ func Smaller(data []byte, width int) ([]byte, error) {
 	var out bytes.Buffer
 	err = jpeg.Encode(&out, shrink(img, width), &jpeg.Options{Quality: 85})
 	return out.Bytes(), err
+}
+
+// still cuts a cover to the shape of a sleep screen, as much on one side as on the other.
+func still(img image.Image) image.Image {
+	s, ok := img.(interface {
+		SubImage(image.Rectangle) image.Image
+	})
+	if !ok {
+		return img
+	}
+	b := img.Bounds()
+	w, h := min(b.Dx(), max(1, b.Dy()*Still/800)), min(b.Dy(), max(1, b.Dx()*800/Still))
+	at := b.Min.Add(image.Pt((b.Dx()-w)/2, (b.Dy()-h)/2))
+	return s.SubImage(image.Rectangle{Min: at, Max: at.Add(image.Pt(w, h))})
 }
 
 // shrink scales img down to at most w pixels wide, averaging the source

@@ -32,7 +32,7 @@ reader:idle()
 shows('Read next: Tidewater #2')
 shows('The Iron Quay')
 draw('58-read-next')
-hides('Get')
+hides('Download')
 tap('Read') -- it is on the reader already
 assert(table.remove(reader.opened) == 'The Iron Quay')
 key('back')
@@ -50,7 +50,7 @@ for _, t in ipairs(canvas.texts) do order[#order + 1] = t.s end
 order = table.concat(order, '\n')
 local at = 0
 for _, s in ipairs({ '1\nThe Glass Harbor\n', '1.1\nSalt Letters\n', 'The Lost Logs #1', '2\nThe Iron Quay\nRead next', '2.1\nThe Lost Logs #2\nNot in your library',
-  '2.2\nLow Water\n', 'The Lost Logs #3', 'Get', '2.3\nThe Slack Tide\nNot in your library', 'The Lost Logs #4', '3\nThe Far Shore\n' }) do
+  '2.2\nLow Water\n', 'The Lost Logs #3', 'Download', '2.3\nThe Slack Tide\nNot in your library', 'The Lost Logs #4', '3\nThe Far Shore\n' }) do
   local next = order:find(s, at + 1, true)
   assert(next, s .. ' is not where it should be:\n' .. order)
   at = next
@@ -62,11 +62,31 @@ shows('Look for it in NovelCheck on your phone.')
 tap('The Slack Tide')
 shows('Ask for the ebook')
 key('back')
-tap('Get') -- the reader has it under its whole title
+tap('Download') -- the reader has it under its whole title
 tap('Low Water')
 shows('The Lost Logs: Low Water')
 shows('Read it')
+
+-- the next one isn't in the library: it is named all the same, and can be asked for
+tap('Options')
+tap('I finished it')
+tap('Finished, no stars')
+shows('Read next: The Lost Logs #4 The Slack Tide Not in your library')
+draw('67-ask-for-the-next')
+tap('Request')
+shows('Asked for.')
+shows('Requested')
 key('back')
+key('back')
+tap('Request') -- the list was made before that: NovelCheck knows of it already
+shows('Requested')
+tap('The Slack Tide')
+shows('You asked for it')
+key('back')
+key('back')
+tap('Tidewater #2')
+shows('Requested')
+hides('Request ')
 find('High Water')
 shows('Tidewater #4')
 key('back')

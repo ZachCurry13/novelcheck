@@ -76,7 +76,7 @@ function X.fetch()
     local d = not folder and K.folder(f)
     if d and A.try(function() return d:write(name, 'x') end) then folder = f end
   end
-  if not folder then return nil, 'No folder on this reader takes the file. Download it in NovelCheck and copy it over by USB.' end
+  if not folder then return nil, 'No folder on this device takes the file. Download it in NovelCheck and copy it over by USB.' end
   local path = '/kosync/plugin/xteink-app.xtapp?name=' .. N.enc(C.v.device) .. '&server=' .. N.enc(C.v.server)
   local ok, err = K.save(path, 0, folder, name)
   local f = K.folder(folder)
@@ -94,7 +94,7 @@ function X.fetch()
 end
 
 local STEPS = [[
-The new version is on this reader. The reader installs it itself:
+The new version is on this device. The device installs it itself:
 
 1. Open All Files and set the filter to All.
 2. Open the folder %s.
@@ -105,7 +105,7 @@ Your settings and downloads stay. NovelCheck deletes the file after that. Don't 
 
 local function steps(f)
   M.ask('Update NovelCheck', STEPS:format(f.folder, f.name), { { 'Open All Files', function()
-    if not R.leave('files') then A.say("Open All Files from the reader's own menu.") end
+    if not R.leave('files') then A.say("Open All Files from the device's own menu.") end
   end }, { 'Later' } })
 end
 

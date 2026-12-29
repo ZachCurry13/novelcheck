@@ -37,7 +37,7 @@ return function(NovelCheck)
 
     -- hereText is what a list says of a book that is on this device
     function NovelCheck:hereText()
-        return Device:isKindle() and _("On Kindle") or _("On this reader")
+        return Device:isKindle() and _("On Kindle") or _("On this device")
     end
 
     -- readToday is how long each book was read today, in seconds, by KOReader's fingerprint of the file.

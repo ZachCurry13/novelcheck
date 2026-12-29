@@ -14,16 +14,17 @@ function downloadButton(b, main) {
   return btn;
 }
 function paintDownload(btn) {
-  var b = btn.book, words = onKindle(b) ? "On Kindle" : getting[b.id] ? "Getting…" : isPending(b.id) ? "Waiting" : "";
+  var b = btn.book, words = onKindle(b) ? "On Kindle" : getting[b.id] ? "Downloading…" : isPending(b.id) ? "Waiting" : "";
   btn.disabled = !!words;
-  btn.textContent = words || (/wide/.test(btn.className) ? "Download to this Kindle" : "Get");
+  btn.textContent = words || (/wide/.test(btn.className) ? "Download to this Kindle" : "Download");
 }
 function paintDownloads() {
   var all = document.querySelectorAll("button.get");
   for (var i = 0; i < all.length; i++) paintDownload(all[i]);
 }
 
-// download asks the server for a Kindle copy (it may convert first), then has utild save it into documents/NovelCheck. then runs when
+// download asks the server for a Kindle copy (it may convert first), then has utild save it into documents/NovelCheck. The server puts a
+// book that is downloaded on the Nightstand, so a page of it on the screen is asked for again. then runs when
 // it has ended, well or not.
 function download(b, then, tries) {
   if (getting[b.id] && !tries) return then && then(); // tapped while a whole list is downloaded
@@ -103,6 +104,7 @@ function runDownload(b, cmd, out, how, said, end) {
       got[b.id] = true;
       keep("nc-got", JSON.stringify(got));
       logLine("downloaded " + b.title + how);
+      if ((nowScreen().book || {}).id === b.id) details(b.id, true);
       return end(said);
     }
     logLine("download failed: " + b.title + how + ": " + (text == null ? "no answer from the Kindle helper" : text.replace(/\s+/g, " ")));

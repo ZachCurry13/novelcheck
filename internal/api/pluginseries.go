@@ -15,6 +15,7 @@ type nextBook struct {
 	Have    bool   `json:"have"`              // false: the family has no file of it to download
 	Place   string `json:"place"`             // "Book 4", or "The Lost Logs #2" when more than one series belongs together
 	Missing string `json:"missing,omitempty"` // it isn't in the library, or not out yet: what is said of it
+	Asked   bool   `json:"asked,omitempty"`   // … and the person has asked for it
 	N       int    `json:"n"`                 // the how manieth to read, and of how many, those the family doesn't have counted
 	Of      int    `json:"of"`
 }
@@ -36,7 +37,7 @@ func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *n
 	}
 	b := &list[i]
 	device = strings.TrimSpace(device)
-	next := &nextBook{Place: b.Place, Missing: b.Missing, N: b.Nth, Of: list[len(list)-1].Nth}
+	next := &nextBook{Place: b.Place, Missing: b.Missing, Asked: b.Asked, N: b.Nth, Of: list[len(list)-1].Nth}
 	if next.pluginBook, next.Have = s.pluginBookFor(&b.Book); !next.Have {
 		next.pluginBook = bareBook(&b.Book)
 	}
@@ -78,7 +79,8 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 		Also    string `json:"also,omitempty"` // the place, when the number in front doesn't say it
 		Order   string `json:"order"`          // "4", and "4.1" for a novella after that
 		Missing string `json:"missing,omitempty"`
-		Mine    string `json:"mine"` // finished, reading, queued or ""
+		Asked   bool   `json:"asked,omitempty"` // the person has asked for it
+		Mine    string `json:"mine"`            // finished, reading, queued or ""
 	}
 	rows := make([]row, len(list))
 	for i, b := range list {
@@ -89,7 +91,7 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 		if b.MyStatus == "reading" {
 			h.There = s.placeThere(places, b.ID)
 		}
-		rows[i] = row{h, b.Place, b.Also, b.Order, b.Missing, b.MyStatus}
+		rows[i] = row{h, b.Place, b.Also, b.Order, b.Missing, b.Asked, b.MyStatus}
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"name": name, "next": store.NextInSeries(list), "books": rows, "gaps": store.SeriesGaps(list)})
 }

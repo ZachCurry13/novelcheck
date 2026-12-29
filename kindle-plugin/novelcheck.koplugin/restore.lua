@@ -1,5 +1,5 @@
 --[[
-NovelCheck plugin: Restore from NovelCheck (Kindle care menu). Puts back, from this e-reader's backup in NovelCheck,
+NovelCheck plugin: Restore from NovelCheck (under More). Puts back, from this e-reader's backup in NovelCheck,
 every file that is missing here: books, KOReader's settings, reading progress and highlights, other plugins. It
 never replaces a file that is here. It downloads one file at a time (scheduled, so the screen keeps answering), can
 be stopped with Settings > Stop current job, and says what it did. Back up first: a restore is only as good as the

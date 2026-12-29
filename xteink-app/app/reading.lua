@@ -47,6 +47,7 @@ function V.screen()
       if now and not mine and R.is(b, now.title) then mine = b end
     end
     if now then add(mine or {}, now) end
+    if mine and mine.id and o.busy == false and not o.err then P.still(mine.id, now.title) end -- after the list, which it would hold up
     for _, b in ipairs(o.all) do if b ~= mine and b.queue == 'reading' and not H.off[b.id] then add(b, D.of(b)) end end
     table.sort(cards, function(a, b)
       if a.now ~= b.now then return a.now end
@@ -91,7 +92,7 @@ function V.screen()
       U.hit(x, top - 6, w, 30, function() A.go(require('find').series(b)) end)
     end
     if far then lines[#lines + 1] = far.percent .. '% on ' .. far.device end
-    lines[#lines + 1] = when(c) or not c.here and 'Not on this reader' or nil
+    lines[#lines + 1] = when(c) or not c.here and 'Not on this device' or nil
     for i = 1, math.min(2, #lines) do U.text(x, top + (i - 1) * 23, U.fit(lines[i], 'small', w), 'small') end
     U.bar(x, y + 138, w - 70, 14, c.percent / 100)
     U.right(452, y + 133, c.percent .. '%', 'medium', true)

@@ -4,7 +4,7 @@ and your Nightstand, get books, and report which books are on this device. Its w
 is in window.lua, lists.lua, reading.lua and bookpage.lua.
 
 It signs in the way KOReader's progress sync does: your NovelCheck username
-and the sync code from Settings -> KOReader setup.
+and the sync code from Kindle -> Setup -> KOReader setup.
 ]]
 
 local DataStorage = require("datastorage")
@@ -110,27 +110,43 @@ function NovelCheck:importConfig()
     end
 end
 
--- menuItems is all there is to do: in the window under More (more.lua, which says what the fields other than KOReader's mean), and
--- as KOReader's own list in the plugin's tab (tab.lua), or in a NovelCheck entry of the Tools tab when the tab cannot be added.
+-- menuItems is all there is to do: in the window under More, a tab for each of the three lists (more.lua, which says what the fields
+-- other than KOReader's mean), and as KOReader's own list in the plugin's tab (tab.lua), or in a NovelCheck entry of the Tools tab when
+-- the tab cannot be added.
 function NovelCheck:menuItems()
-    local here = Device:isKindle() and _("On this Kindle") or _("On this reader")
+    local kindle = Device:isKindle()
+    local here = kindle and _("On this Kindle") or _("On this device")
     return {
         { text = _("Open NovelCheck"), tab = true, callback = function() self:openWindow() end },
         { text = _("Nightstand"), tab = true, callback = function() self:openTab("nightstand") end },
         { text = _("New in the library"), tab = true, callback = function() self:openTab("new") end },
         { text = _("Search"), tab = true, callback = function() self:openTab("search") end },
-        { text = _("Finish this book…"), about = _("Give it stars, and see what comes next"), reading = true, callback = function() self:finishBookDialog() end },
-        { text = here, about = _("Open or delete your books here"), callback = function() DeviceBooks.show(self, here) end },
-        { text = _("Discover"), about = _("Picked for you from the library"), callback = function() self:showDiscover() end },
-        { text = _("Collections"), about = _("Books that belong together"), callback = function() self:showCollections() end },
-        { text = _("Want to read"), about = _("Your Hardcover shelf"), callback = function() self:showWant() end },
-        { text = _("Free books"), about = _("Classics, free to add"), callback = function() self:showFree("") end },
-        { text = _("Sync now"), about = function() return self:sentText() end, callback = function() self:syncNow() end },
-        { text = _("Back up now"), about = function()
-            local at = tonumber(self.settings:readSetting("last_backup"))
-            return at and _("Last backup:") .. " " .. self:timeText(at) or _("Not backed up yet")
-        end, callback = function() self:backupKindle(false) end },
-        { text = _("Settings"), about = _("Connect, automatic jobs, organize, update"), sub_item_table = {
+        { text = _("Device"), sub_item_table = {
+            { text = _("Finish this book…"), about = _("Give it stars, and see what comes next"), reading = true, callback = function() self:finishBookDialog() end },
+            { text = here, about = _("Open or delete your books here"), callback = function() DeviceBooks.show(self, here) end },
+            { text = _("Sync now"), about = function() return self:sentText() end, callback = function() self:syncNow() end },
+            { text = _("Back up now"), about = function()
+                local at = tonumber(self.settings:readSetting("last_backup"))
+                return at and _("Last backup:") .. " " .. self:timeText(at) or _("Not backed up yet")
+            end, callback = function() self:backupKindle(false) end },
+            { text = _("Restore from NovelCheck…"), about = _("Books from its backup of this device"), callback = function() self:restoreKindle() end },
+            { text = _("Organize"), about = _("One folder, real titles"), sub_item_table = {
+                { text = _("Move my books into one folder…"), callback = function() self:tidyBooks() end },
+                { text = _("Show real titles (display only)"), callback = function() self:tidyNames() end },
+                { text = _("Undo the last move"), callback = function() self:undoTidy() end },
+            } },
+            { text = _("Free up space"), about = _("Finished books, crash logs"), sub_item_table = {
+                { text = _("Delete finished books…"), callback = function() DeviceBooks.removeFinished(self) end },
+                { text = _("Delete crash logs…"), callback = function() self:cleanCrashLogs() end },
+            } },
+        } },
+        { text = _("Books"), sub_item_table = {
+            { text = _("Discover"), about = _("Picked for you from the library"), callback = function() self:showDiscover() end },
+            { text = _("Collections"), about = _("Books that belong together"), callback = function() self:showCollections() end },
+            { text = _("Want to read"), about = _("Your Hardcover shelf"), callback = function() self:showWant() end },
+            { text = _("Free books"), about = _("Classics, free to add"), callback = function() self:showFree("") end },
+        } },
+        { text = _("Settings"), sub_item_table = {
             { text = _("Set up"), about = _("Your place and reading statistics go to NovelCheck"), callback = function() self:easySetup() end },
             { text = _("Connect…"), about = trim(self.settings:readSetting("user")), keep_menu_open = true, callback = function() self:connectDialog() end },
             { text = _("Device name…"), about = function() return self:deviceName() end, keep_menu_open = true, callback = function() self:deviceNameDialog() end },
@@ -147,16 +163,6 @@ function NovelCheck:menuItems()
             { text = _("Install the Kindle app"), about = _("NovelCheck without KOReader"), callback = function() self:installKindleApp() end },
             { text = _("Stop current job"), callback = function() self:stopJob() end },
             { text = _("Resume automatic jobs"), callback = function() self:resumeAutomatic() end },
-            { text = _("Restore from NovelCheck…"), about = _("Books from its backup of this device"), callback = function() self:restoreKindle() end },
-            { text = _("Organize"), about = _("One folder, real titles"), sub_item_table = {
-                { text = _("Move my books into one folder…"), callback = function() self:tidyBooks() end },
-                { text = _("Show real titles (display only)"), callback = function() self:tidyNames() end },
-                { text = _("Undo the last move"), callback = function() self:undoTidy() end },
-            } },
-            { text = _("Free up space"), about = _("Finished books, crash logs"), sub_item_table = {
-                { text = _("Delete finished books…"), callback = function() DeviceBooks.removeFinished(self) end },
-                { text = _("Delete crash logs…"), callback = function() self:cleanCrashLogs() end },
-            } },
             self:developerMenu(),
             { text = _("About"), keep_menu_open = true, callback = function() self:showAbout() end },
         } },
@@ -249,12 +255,17 @@ function NovelCheck:onNetworkConnected()
 end
 
 function NovelCheck:autoRun()
-    -- A run that never finished (the Kindle froze or was restarted) pauses the automatic jobs until you resume them,
-    -- so a job that freezes the Kindle can never freeze it again by itself at the next start.
-    if self.settings:readSetting("auto_paused") then
+    if NovelCheck._auto then
+        return -- they run already: after an update every "connected" starts them, and KOReader can say that twice within seconds
+    end
+    -- A run that never finished (the Kindle froze) pauses the automatic jobs until you resume them, so a job that freezes the
+    -- Kindle can never freeze it again by itself at the next start. A new version of the plugin starts afresh: what froze may be
+    -- fixed, and the versions before 1.83.0 took it for a freeze when KOReader was closed while the jobs ran.
+    local same = self.settings:readSetting("auto_version") == VERSION
+    if same and self.settings:readSetting("auto_paused") then
         return
     end
-    if (tonumber(self.settings:readSetting("auto_inflight")) or 0) > 0 then
+    if same and (tonumber(self.settings:readSetting("auto_inflight")) or 0) > 0 then
         self.settings:saveSetting("auto_paused", true)
         self.settings:saveSetting("auto_inflight", 0)
         self.settings:flush()
@@ -262,6 +273,9 @@ function NovelCheck:autoRun()
             .. _("Turn them back on with NovelCheck icon > More > Settings > Resume automatic jobs."), timeout = 15 })
         return
     end
+    NovelCheck._auto = true
+    self.settings:saveSetting("auto_version", VERSION)
+    self.settings:saveSetting("auto_paused", false)
     self.settings:saveSetting("auto_inflight", os.time())
     self.settings:flush()
     local day = 22 * 3600
@@ -297,10 +311,20 @@ function NovelCheck:autoRun()
     end
     -- the Kindle answered for five minutes after the jobs began: the run did not freeze it
     UIManager:scheduleIn(300, function()
+        NovelCheck._auto = nil
         self.settings:saveSetting("auto_inflight", 0)
         self.settings:flush()
     end)
 end
+
+-- KOReader is closed on purpose: jobs that were still running did not freeze it
+function NovelCheck:onExit()
+    if (tonumber(self.settings:readSetting("auto_inflight")) or 0) > 0 then
+        self.settings:saveSetting("auto_inflight", 0)
+        self.settings:flush()
+    end
+end
+NovelCheck.onRestart, NovelCheck.onPowerOff, NovelCheck.onReboot = NovelCheck.onExit, NovelCheck.onExit, NovelCheck.onExit
 
 -- autoItem is one switch of the Automatic menu (done when the Kindle is online).
 function NovelCheck:autoItem(text, key, default)
@@ -353,7 +377,7 @@ function NovelCheck:connectDialog()
         fields = {
             { text = self.settings:readSetting("server") or "", hint = _("Address, like https://novelcheck.example.com") },
             { text = self.settings:readSetting("user") or "", hint = _("Your NovelCheck username") },
-            { text = self.settings:readSetting("code") or "", hint = _("Sync code (Settings > KOReader setup)") },
+            { text = self.settings:readSetting("code") or "", hint = _("Sync code (NovelCheck: Kindle > Setup > KOReader setup)") },
             { text = self.settings:readSetting("server_alt") or "", hint = _("Backup address (optional): tried when the first can't be reached") },
             { text = self.settings:readSetting("server_home") or "", hint = _("Home address (optional), like http://192.168.1.20:8080: used first when the Kindle is home") },
         },

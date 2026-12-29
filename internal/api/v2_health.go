@@ -176,7 +176,7 @@ func (s *Server) healthItems() []healthItem {
 		if stale || !backedUp || (lastBackup > 0 && time.Since(time.Unix(lastBackup, 0)) > 3*24*time.Hour) {
 			level = "warn"
 		}
-		fix := "Open NovelCheck on it with Wi-Fi on, press Sync now, and update if it offers. Back it up from the app's Menu or KOReader's Copy my Kindle."
+		fix := "Open NovelCheck on it with Wi-Fi on and tap Sync now. Under More there is Back up now, and in KOReader Settings > Update for a newer plugin."
 		if xteink {
 			fix = "Open NovelCheck on it with Wi-Fi on: it syncs and backs up by itself. A newer version shows under More in the app."
 		}

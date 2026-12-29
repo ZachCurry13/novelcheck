@@ -36,14 +36,23 @@ function checkPick(c) {
   });
 }
 
-// askFor asks for the book in one format (ebook or audio); the page is drawn again to show it was asked for.
+// askFor asks for the book in one format (ebook or audio), from its page or from a list; the screen is drawn again to show it.
+var asked = {}; // by a book's id: the ebook was asked for since the app was opened
 function askFor(b, format) {
-  api("POST", "/kosync/plugin/wish", { book_id: b.id, format: format }, function (err) {
-    if (err) return note(err);
+  api("POST", "/kosync/plugin/wish", { book_id: b.id, format: format }, function (err, r, status) {
+    if (err && status !== 409) return note(err); // 409: they had asked for it before
+    if (format === "ebook") asked[b.id] = true;
     logLine("asked for " + b.title + " as " + format);
-    details(b.id);
-    note("Asked for the " + (format === "audio" ? "audiobook" : "ebook") + ". A parent will see it on the wishlist.");
+    if (nowScreen().book) details(b.id, true); else drawScreen();
+    note("Asked for the " + (format === "audio" ? "audiobook" : "ebook") + ". It is on the wishlist now.");
   });
+}
+// requestButton is askFor on a row
+function requestButton(b) {
+  var done = b.asked || asked[b.id], btn = el("button", "main", done ? "Requested" : "Request");
+  btn.disabled = !!done;
+  btn.onclick = function () { askFor(b, "ebook"); };
+  return btn;
 }
 
 // showBlocked: a book outside this account's rules shows nothing about it, only a way to ask a parent for access.

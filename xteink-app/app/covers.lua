@@ -27,6 +27,7 @@ function V.open(b)
     N.call({ method = 'POST', path = '/kosync/plugin/cover', body = { book_id = b.id, url = c and c.url, reset = not c or nil }, timeout = 40000, first = true, done = function(_, err)
       s.asked = false
       if err then return A.say(err) end
+      P.still(b.id)
       if A.top() == s then A.back() else
         P.clear()
         P.book(b.id)
@@ -63,7 +64,7 @@ function V.open(b)
     end
     if self.list[1] then y = y + 222
     else y = y + U.para(U.M, y + 6, U.W - 2 * U.M, self.busy and 'Looking for covers…' or self.err or 'No other cover was found for this book.', 'medium') + 20 end
-    y = y + U.para(U.M, y, U.W - 2 * U.M, "Tap one to see it here and in NovelCheck. The reader's own library keeps the cover inside the file.", 'small') + 12
+    y = y + U.para(U.M, y, U.W - 2 * U.M, "Tap one to see it here and in NovelCheck. The device's own library keeps the cover inside the file.", 'small') + 12
     U.button(U.M, y, U.W - 2 * U.M, 52, 'Back to the usual cover', function() pick() end)
     U.strip()
     U.tabs()

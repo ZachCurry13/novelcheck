@@ -14,7 +14,7 @@ open(nil, slow)
 tap('Not now') -- the question about the sleep screen
 tap('More')
 shows('47 books')
-find('On this reader')
+find('On this device')
 find('Volume 45')
 tap('Read it')
 assert(table.remove(reader.opened) == 'Volume 45')

@@ -1,25 +1,27 @@
 -- A whole Nightstand at once over a slow connection, as on a reader's first day: sixty small books and a large one, of which four
--- megabytes take more than the minute a request gets. Then books are taken off the Nightstand here, and opened.
-reader.speed = 60
+-- megabytes take more than the minute a request gets, and after that the reader can't save under the same name again. Then books are
+-- taken off the Nightstand here, and opened.
+reader.speed, reader.clings = 60, true
 open()
 tap('Not now') -- the question about the sleep screen
 tap('Nightstand')
 shows('62 books')
 tap('Sort')
-find('Get all 62 that are not here')
+find('Download all 62 not here yet')
 shows('62 books are in your library.')
 assert(#file('card/Downloads/Letter 60 - Rosa Quill.epub') == 3 * 1024)
 assert(#file('card/Downloads/Salt & Starlight A Novel of the Outer Islands and the People Who Stayed There - Inés Calder.epub') == 9 * 1024 * 1024)
+assert(reader.clings == 'part.tmp' and not file('files/part2.tmp'))
 close()
 open()
 tap('Nightstand')
-hides('Get')
-shows('On reader')
+hides('Download')
+shows('On device')
 
 -- off the Nightstand, but still on the reader and in the library: in the list, and on the book's page
 tap('Edit')
 draw('57-edit-nightstand')
-hides('On reader')
+hides('On device')
 tap('Remove') -- the first one
 shows('“The Lantern Keeper” is off your Nightstand. It stays in your library.')
 tap('Done')
@@ -40,7 +42,7 @@ open()
 tap('Nightstand')
 reader.offline = true
 tap('Letter 2')
-tap('Download to this reader')
+tap('Download to this device')
 shows('Waiting to download')
 reader.offline = false
 tap('Remove from Nightstand')

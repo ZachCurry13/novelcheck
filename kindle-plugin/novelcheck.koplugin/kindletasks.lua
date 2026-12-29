@@ -107,7 +107,7 @@ return function(NovelCheck)
         return "done", "moved " .. n .. " books into Books/" .. folder
     end
 
-    -- the plugin's own actions, asked for from NovelCheck (Settings → Kindle & KOReader); each starts its job and
+    -- the plugin's own actions, asked for from NovelCheck (its Kindle page); each starts its job and
     -- says so (the job then runs a few steps at a time)
     DO.report = function(self) self:reportQuietly(); return "done", "reporting the books on this Kindle" end
     DO.highlights = function(self)

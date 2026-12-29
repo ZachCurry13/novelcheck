@@ -97,12 +97,13 @@ end
 
 -- call runs one of the app's functions, as a step in which the reader can do nothing else. A real one closes an app whose step
 -- takes too long. How long that is nobody has written down: 2.7 seconds went well, and writing the list of waiting books once
--- for each of fifty did not. The app is held to less (it logs a step of more than 800 ms as slow, too).
+-- for each of fifty did not. The app is held to less (it logs a step of more than 800 ms as slow, too), its sleep screen to two
+-- seconds, which it often took.
 function Reader:call(what, fn, ...)
   local began = self.ms
   local back = fn(...)
   local took = self.ms - began
-  if took > 800 then self.wrong[#self.wrong + 1] = what .. ' took ' .. took .. ' ms (' .. tostring(self.asked[#self.asked]) .. ')' end
+  if took > (self.ctx.lock and 2000 or 800) then self.wrong[#self.wrong + 1] = what .. ' took ' .. took .. ' ms (' .. tostring(self.asked[#self.asked]) .. ')' end
   if took > 3000 then error('the reader closes the app: ' .. what .. ' took ' .. took .. ' ms', 0) end
   return back
 end
@@ -148,7 +149,10 @@ function Reader:request(o, fn)
     end
     local ms = 100 + #body // (self.speed or 500) -- bytes for each millisecond
     self.ms = self.ms + math.min(ms, o.timeout_ms or 20000)
-    if ms > (o.timeout_ms or 20000) then res.ok, res.err = false, 'timeout' -- the rest of it did not come in time
+    if ms > (o.timeout_ms or 20000) then
+      res.ok, res.err = false, 'timeout' -- the rest of it did not come in time
+      if self.clings and o.save then self.clings = o.save.name end -- once a real one could not save after that
+    elseif o.save and o.save.name == self.clings then res.err = 'io_error'
     elseif o.save and res.status < 300 then
       if #body > 8388608 then res.err = 'limit_exceeded' else
         spit(self.dir .. '/files/' .. o.save.name, body)
@@ -195,8 +199,18 @@ function Reader:context()
     if answer then ctx:after(1, function() fn(ctx, answer) end) end
     return true
   end }
-  local function decode(s, w, h)
+  -- decode reads a JPEG and makes it no larger than asked for. How long that takes is a guess from the same log.
+  local function decode(s, o)
     assert(s:sub(1, 3) == '\xFF\xD8\xFF', 'only JPEG is safe')
+    local at, w, h = 3, nil, nil
+    while not w do -- the part that names the size
+      local kind, long = string.unpack('>xBI2', s, at)
+      if kind >= 0xC0 and kind <= 0xC3 then h, w = string.unpack('>I2I2', s, at + 5) end
+      at = at + 2 + long
+    end
+    r.ms = r.ms + w * h // 2000
+    local k = math.min(1, o.max_w / w, o.max_h / h)
+    w, h = math.floor(w * k), math.floor(h * k)
     spit(r.dir .. '/pic', s)
     local p = io.popen('base64 -w0 ' .. sh(r.dir .. '/pic'))
     local img = { width = w, height = h, data = p:read('a') }
@@ -204,10 +218,13 @@ function Reader:context()
     function img:release() self.data = nil end
     return img
   end
-  ctx.image = { decode = function(_, s) return decode(s, 140, 210) end }
+  ctx.image = { decode = function(_, s, o) return decode(s, o) end }
   ctx.reader = { current = list('current'), books = list('recent'), all_books = list('stats'),
     cover = function(_, _, o) -- the one inside the book, at the size asked for; the reader's own small one is missing
-      if o and o.source == 'epub' and r.books.cover then return decode(r.books.cover, o.max_h * 2 // 3, o.max_h) end
+      if o and o.source == 'epub' and r.books.cover then
+        r.ms = r.ms + 800 -- it takes the book apart for it
+        return decode(r.books.cover, o)
+      end
       return nil, 'not_found'
     end,
     library = function(_, o) -- a real one took no sorting and twenty books at a time; whether it knows offset is not known (r.stuck)

@@ -101,7 +101,7 @@ end
 -- open is the button: it sends the check and shows it too
 function K.open()
   local M = require('menu')
-  local s = M.page('A check of this reader', 'One moment…', 'More')
+  local s = M.page('A check of this device', 'One moment…', 'More')
   A.go(s)
   J.go(function()
     J.pause(50)

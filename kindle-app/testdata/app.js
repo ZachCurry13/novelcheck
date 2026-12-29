@@ -7,7 +7,7 @@ assert.deepStrictEqual([...names].sort(), fs.readdirSync(dir).filter((n) => n.en
 const store = {}, answers = {};
 const box = { console, setTimeout() {}, setInterval() {}, clearTimeout() {}, encodeURIComponent, navigator: { userAgent: "" }, NC: { server: "x", user: "sam", key: "k", device: "Kindle" },
   localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => (store[k] = String(v)), removeItem: (k) => delete store[k] },
-  document: { addEventListener() {}, querySelectorAll: () => [] } };
+  document: { addEventListener() {}, querySelectorAll: () => [], createTextNode: (t) => ({ textContent: t }), createElement: (tag) => ({ tagName: tag.toUpperCase(), kids: [], appendChild(k) { this.kids.push(k); return k; } }) } };
 box.window = box;
 box.addEventListener = () => {};
 vm.createContext(box);
@@ -55,3 +55,59 @@ assert.deepStrictEqual($("[nowScreen().heading, nowScreen().right, nowScreen().s
 // a book that leaves the Nightstand leaves the saved list and the one behind the screen too
 $('cacheList("up-next", [{id: 1}, {id: 2}]); screens = [{cache: "up-next", books: [{id: 1}, {id: 2}]}, {book: {id: 1}}]; dropFromNightstand(1)');
 assert.deepStrictEqual($('[cachedList("up-next").books, screens[0].books]'), [[{ id: 2 }], [{ id: 2 }]]);
+
+// what can be done with a book from a list: one the library doesn't have can be asked for, once
+const said = (e) => [e.textContent, ...(e.kids || []).map(said)].filter(Boolean).join(" "), find = (e, words) => (e.textContent === words ? e : (e.kids || []).map((k) => find(k, words)).find(Boolean));
+const row = (b) => vm.runInContext("row(" + JSON.stringify({ title: "Low Water", ...b }) + ", {})", box), side = (b) => said(row(b).kids[0]);
+assert.deepStrictEqual([{ id: 1 }, { id: 1, on_device: true }, { id: 1, no_file: true }, { id: 1, mine: "finished" }, { id: 1, have: false, missing: "Not in your library" }, { id: 1, have: false, missing: "x", asked: true }].map(side),
+  ["Download", "On Kindle", "No file", "Finished", "Request", "Requested"]);
+assert(!find(row({ missing: "Not in your library" }), "Request"), "nobody knows a book for this number");
+let sent, notes = [];
+box.api = (method, path, body, done) => { sent = method + " " + path + " " + JSON.stringify(body); done(null, {}, 200); };
+box.note = (t) => notes.push(t);
+box.sendLog = () => {};
+$("screens = [{books: []}]");
+find(row({ id: 8, missing: "Not in your library" }), "Request").onclick();
+assert.strictEqual(sent, 'POST /kosync/plugin/wish {"book_id":8,"format":"ebook"}');
+const button = (b) => { const e = row({ missing: "Not in your library", ...b }); return [side({ missing: "Not in your library", ...b }), (find(e, "Request") || find(e, "Requested")).disabled]; };
+assert.deepStrictEqual([button({ id: 8 }), button({ id: 8, asked: true }), button({ id: 9 })], [["Requested", true], ["Requested", true], ["Request", false]]);
+box.api = (method, path, body, done) => done("the server has a problem", null, 500);
+find(row({ id: 9, missing: "Not in your library" }), "Request").onclick();
+assert.deepStrictEqual(button({ id: 9 }), ["Request", false]);
+box.api = (method, path, body, done) => done("on the wishlist already", null, 409);
+find(row({ id: 10, missing: "Not in your library" }), "Request").onclick();
+assert.deepStrictEqual(button({ id: 10 }), ["Requested", true]);
+assert.match(notes[0], /^Asked for the ebook/);
+assert.strictEqual(notes[1], "the server has a problem");
+assert.match(notes[2], /^Asked for the ebook/);
+
+// a download from a book's page: the page is asked for again (NovelCheck has put the book on the Nightstand), any other screen is not
+box.run = () => true;
+box.waitFor = (path, limit, done) => done("ok");
+const pages = [], details = box.details, saveBook = (on) => $("screens = " + JSON.stringify(on) + "; save({ id: 5, title: 'Low Water' }, 'Low Water.azw3', function () {})");
+box.details = (...a) => pages.push(a);
+saveBook([{ books: [] }, { book: { id: 5 } }]);
+saveBook([{ books: [] }, { book: { id: 6 } }]);
+saveBook([{ books: [] }]);
+assert.deepStrictEqual(pages, [[5, true]]);
+assert(store["nc-got"] === '{"5":true}' && side({ id: 5 }) === "On Kindle");
+box.details = details;
+
+// More: three tabs, and the chosen one stays
+box.drawRows = (m, s, items, make) => items.forEach((i) => m.appendChild(make(i)));
+const titles = () => { const m = box.document.createElement("main"); box.M = m; $("(function (s) { s.draw(M, s); })(nowScreen())"); return { m, on: said(m.kids[0].kids.find((k) => k.className === "on")), rows: m.kids.slice(1).map((r) => r.kids.find((k) => k.className === "what").kids[0].textContent) }; };
+$("screens = [more()]");
+let more = titles();
+assert.deepStrictEqual([more.on, more.rows], ["Device", ["On this Kindle", "Back up now", "Restore books", "Delete crash logs"]]);
+// the newest backup counts: the app's own, or one NovelCheck knows of (the background copy's, the KOReader plugin's)
+const backup = (own, known) => { store["nc-last-bk"] = own * 1000; store["nc-srv-bk"] = known; return $("backupText()"); }, hours = (n) => Math.round(Date.now() / 1000) - n * 3600;
+assert.deepStrictEqual([backup(0, 0), backup(hours(700), hours(3)), backup(hours(2), hours(90))], ["Not backed up yet", "Last: 3 h ago", "Last: 2 h ago"]);
+$("nowScreen().page = 1");
+find(more.m, "Books").onclick();
+assert.strictEqual($("nowScreen().page"), 0, "a tab begins at its first page");
+more = titles();
+assert.deepStrictEqual([more.on, more.rows], ["Books", ["Discover", "Collections", "Want to read", "Free books", "Books I hid"]]);
+find(more.m, "Settings").onclick();
+more = titles();
+assert.strictEqual(more.on, "Settings");
+assert.match(more.rows.join(), /^Downloads go to the Kindle library,Install the KOReader plugin,Something not working\?,Version .*,Signed in as sam$/);

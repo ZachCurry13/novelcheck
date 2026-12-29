@@ -1,15 +1,16 @@
 -- The sleep screen: the cover of the book being read, with the place in it on a card. While the reader sleeps it also tells
 -- NovelCheck that place, the reading time and the passages sent from a book, so that nobody has to open the app for it. The reader
 -- runs this file by itself in short sessions (some 15 seconds): one when it locks, later ones by its timer. The one at the lock
--- only draws, once, and uses no network: someone may want to go on reading, and a real reader once could not be unlocked after
--- one that asked the server and drew again. A few minutes later, if there is news, the next one sends it. A session may end at
--- any moment, so what matters is written down before the slow part. What it remembers is in lock.json.
+-- only draws, once, uses no network and leaves out all that can wait: someone is looking at it and may want to go on reading, and
+-- a real reader once could not be unlocked after one that asked the server and drew again. A few minutes later, if there is news,
+-- the next one sends it. A session may end at any moment, so what matters is written down before the slow part. What it remembers
+-- is in lock.json.
 local A = require('app')
 local B = require('report')
 local C = require('conf')
 local R = require('reader')
 local U = require('ui')
-local K, book, pic, waiting = {}, nil, nil, false
+local K, book, pic, waiting, ready = {}, nil, nil, false, nil -- ready: what the log says about the lock, until it is drawn
 
 local function save() C.write('lock.json', K) end
 -- note keeps the last lines of what this screen did, for the app to send along with its own log
@@ -52,7 +53,15 @@ end
 local SOON = 195
 local function tell(locking)
   if not C.signed() then return end
-  local got, now = B.downloads(C.read('books.json')), A.now().epoch
+  local now = A.now().epoch
+  local key = book and table.concat({ book.title, tostring(book.percent), tostring(book.finished), tostring(book.read_sec) }, '|') or ''
+  local fails, since = K.fails or 0, now - (K.tried or 0)
+  local rest = since >= 0 and (fails == 0 and 300 or fails < 4 and 900 or 3600) - since or 0
+  if locking then -- the reader's own lists take it a moment each; nobody sends a passage without having read
+    if K.problem or (K.key or ''):match('^(.*)|') ~= key then wake(math.max(rest, SOON)) end
+    return
+  end
+  local got = B.downloads(C.read('books.json'))
   local add, recent = R.index()
   for _, b in ipairs(R.recent()) do add(b) end
   local function who(title) -- nothing for a book whose author the reader doesn't say here: the app finds it in the longer lists
@@ -62,12 +71,9 @@ local function tell(locking)
   end
   local days = B.days((K.day or A.day()) - 1, who)
   local sent, last, _, out = B.passages(K.seq, who)
-  local key = book and table.concat({ book.title, tostring(book.percent), tostring(book.finished), tostring(book.read_sec) }, '|') or ''
   key = key .. '|' .. last
   if key == K.key and not K.problem then return end
-  local fails, since = K.fails or 0, now - (K.tried or 0)
-  local rest = since >= 0 and (fails == 0 and 300 or fails < 4 and 900 or 3600) - since or 0
-  if locking or rest > 15 then return wake(math.max(rest, SOON)) end -- the reader may wake some seconds early
+  if rest > 15 then return wake(math.max(rest, SOON)) end -- the reader may wake some seconds early
 
   K.tried, K.fails = now, fails + 1 -- a session that is cut off counts as no answer
   save()
@@ -149,6 +155,29 @@ local function page()
   if step then U.center(30, 752, 420, step .. ' · ' .. A.clock(p and step:sub(1, 2) == 'In' and p.at or K.at), 'small') end
 end
 
+-- cover is the one the app keeps for this (pics.lua), else the one inside the book, as sharp but about a second's work, else the
+-- small one of the reader's library; and which it was. A kept one is not ok while it is tried for the first time: if that ends the
+-- session, or no picture comes of it, it is left alone until the app brings another.
+local function cover()
+  local how, c = { max_w = 1200, max_h = U.H, gray = book.gray }, K.cover
+  if c and c.title == book.title and c.ok ~= false and A.ctx.files and A.ctx.image then
+    local new = not c.ok
+    if new then
+      c.ok = false
+      save()
+    end
+    local s = C.file(c.file)
+    local img = s:sub(1, 3) == '\xFF\xD8\xFF' and A.try(function() return A.ctx.image:decode(s, how) end) or nil
+    c.ok = img ~= nil
+    if new or not img then save() end
+    if img then return img, 'kept here' end
+  end
+  how.source = 'epub'
+  return A.try(function() return A.ctx.reader:cover(book.id, how) end) or R.cover(book.id), 'from the book'
+end
+
+local function sec(since) return string.format('%.2f s', (A.ms() - since) / 1000) end
+
 function on_load(ctx)
   A.ctx = ctx
   A.guard(function()
@@ -158,30 +187,33 @@ function on_load(ctx)
     K = C.read('lock.json') or {}
     if K.version ~= A.version then K.version, K.told = A.version, nil end
     K.ran = A.now().here
-    save()
+    if not locking then save() end -- at the lock that waits for the drawing
     book = R.current()
+    local from
     if book then
       local ok, still = pcall(function() return A.ctx.screen.gray_still end)
       book.gray = ok and still == 4 or nil
-      -- the cover inside the book is sharp at this size; without one, the small one of the reader's library
-      pic = A.try(function() return A.ctx.reader:cover(book.id, { source = 'epub', max_w = 1200, max_h = U.H, gray = book.gray }) end) or R.cover(book.id)
+      pic, from = cover()
     end
     tell(locking)
-    if locking then -- for whoever looks into a reader that would not wake up
-      note('locked, ready in ' .. (A.ms() - began) // 100 / 10 .. ' s, counter ' .. A.ms() // 1000)
-      save()
-    end
+    ready = locking and 'locked, ready in ' .. sec(began) .. (from and ' with the cover ' .. from or '')
   end)
 end
 
 function on_draw(ctx, g)
   A.ctx = ctx
+  local began = A.ms()
   U.begin(g)
   local ok, err = A.run(page)
   if not ok then
     A.failed(err)
     U.begin(g)
     pcall(U.center, 20, 380, 440, 'NovelCheck', 'large', true)
+  end
+  if ready then -- for whoever looks into a reader that is slow to lock, or would not wake up
+    note(ready .. ', drawn in ' .. sec(began) .. ', counter ' .. A.ms() // 1000)
+    save()
+    ready = nil
   end
   if not waiting then A.try(function() A.ctx.lock:done() end) end -- the session is over, the page stays
 end
