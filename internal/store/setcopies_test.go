@@ -46,6 +46,19 @@ func TestSplitBooksAreWhereTheirSetIs(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
+	// a set that only stands on a list has no file: its books say so too
+	wish, _ := st.EnsureCatalog("A list", "custom")
+	low, err := st.UpsertBook("Low Water: Books 1-2", "Mara Ellison", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddCopy(wish, low, "list:low", "list", ""); err != nil {
+		t.Fatal(err)
+	}
+	split(t, st, low, store.BoxEntry{Title: "The Tide Gate", Number: 1}, store.BoxEntry{Title: "Slack Water", Number: 2})
+	if got := list(store.BookFilter{Query: "Slack Water"}); !slices.Equal(got, []string{"Slack Water:  in "}) {
+		t.Errorf("a set without a file: %q", got)
+	}
 	// what is offered for removal from Calibre is only what has an entry there
 	if got, err := st.CalibreMatches(store.BookFilter{CatalogID: cal}); err != nil || len(got) != 0 {
 		t.Errorf("a split book has no entry of its own to remove: %+v %v", got, err)
