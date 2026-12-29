@@ -12,11 +12,11 @@ import (
 var formatRank = map[string]int{"epub": 0, "pdf": 1, "azw3": 2, "mobi": 3}
 
 // BestFile picks the most deliverable copy that exists on this server's disk.
-// Copies from browser drive scans have no server-side file and are skipped.
+// Copies from browser drive scans have no server-side file and are skipped; a box set's file is only for a book without its own.
 func BestFile(copies []store.BookCopy, emailOnly bool) (store.BookCopy, bool) {
 	var best store.BookCopy
 	bestRank := 99
-	for _, c := range copies {
+	for _, c := range store.Originals(copies) {
 		if c.Source != "calibre" || c.Path == "" {
 			continue
 		}

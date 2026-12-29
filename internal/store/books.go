@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -86,7 +87,7 @@ func (s *Store) PruneCatalog(catalogID int64, keepExternalIDs map[string]bool) (
 		}
 		removed++
 	}
-	_, err := s.DB.Exec(`DELETE FROM books WHERE id NOT IN (SELECT book_id FROM catalog_books)`)
+	_, err := s.DB.Exec(`DELETE FROM books WHERE ` + looseBooks)
 	return removed, err
 }
 
@@ -122,8 +123,17 @@ func (s *Store) BookCopies(bookID int64) ([]BookCopy, error) {
 		UNION ALL
 		SELECT cb.catalog_id, c.name, c.source, cb.path, cb.format, cb.external_id, bx.title
 		FROM box_members m JOIN books bx ON bx.id = m.box_id JOIN catalog_books cb ON cb.book_id = m.box_id
-		JOIN catalogs c ON c.id = cb.catalog_id WHERE m.book_id = ?) ORDER BY catalog_name, from_box`, bookID, bookID)
+		JOIN catalogs c ON c.id = cb.catalog_id WHERE m.book_id = ?) ORDER BY from_box != '', catalog_name, from_box`, bookID, bookID)
 	return cs, err
+}
+
+// Originals are a book's own files. The file of a box set that has the book too only counts when there is no other.
+func Originals(copies []BookCopy) []BookCopy {
+	own := slices.DeleteFunc(slices.Clone(copies), func(c BookCopy) bool { return c.FromBox != "" || c.Source != "calibre" || c.Path == "" })
+	if len(own) > 0 {
+		return own
+	}
+	return copies
 }
 
 // OwnCopies are a book's own copies, without a box set's: for anything that

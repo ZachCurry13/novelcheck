@@ -99,7 +99,7 @@ func (s *Store) RemoveFromCatalog(catalogID, bookID int64) (bool, error) {
 		return false, err
 	}
 	n, _ := res.RowsAffected()
-	if _, err := s.DB.Exec(`DELETE FROM books WHERE id = ? AND id NOT IN (SELECT book_id FROM catalog_books)`, bookID); err != nil {
+	if _, err := s.DB.Exec(`DELETE FROM books WHERE id = ? AND `+looseBooks, bookID); err != nil {
 		return false, err
 	}
 	return n > 0, nil

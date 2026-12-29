@@ -44,7 +44,7 @@ func (s *Store) DeleteCatalog(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM catalogs WHERE id = ?`, id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM books WHERE id NOT IN (SELECT book_id FROM catalog_books)`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM books WHERE ` + looseBooks); err != nil {
 		return err
 	}
 	return tx.Commit()

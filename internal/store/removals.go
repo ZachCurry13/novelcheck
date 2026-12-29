@@ -59,7 +59,7 @@ func (s *Store) DropCalibreEntries(calibreIDs []int) {
 			continue
 		}
 		for _, b := range books {
-			_, _ = s.DB.Exec(`DELETE FROM books WHERE id = ? AND NOT EXISTS (SELECT 1 FROM catalog_books WHERE book_id = ?)`, b, b)
+			_, _ = s.DB.Exec(`DELETE FROM books WHERE id = ? AND `+looseBooks, b)
 		}
 	}
 }

@@ -223,6 +223,9 @@ func suggestKeep(a, b *sameRow) (string, string) {
 	if a.Owned != b.Owned {
 		return pick(a.Owned, "it is in a library and the other isn't")
 	}
+	if af, bf := a.Formats != "", b.Formats != ""; af != bf {
+		return pick(af, "it has a file of its own; the other is only on a list or inside a box set")
+	}
 	if am, bm := day(a.Modified), day(b.Modified); am != "" && bm != "" && am != bm {
 		return pick(am > bm, fmt.Sprintf("its file was changed more recently in Calibre (%s, the other %s)", max(am, bm), min(am, bm)))
 	}

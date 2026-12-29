@@ -102,6 +102,13 @@ func (s *Store) followRename(catalogID int64, extID, title, author string) error
 	return err
 }
 
+// CalibreTitled are the library's books that Calibre has under exactly this title, by whoever.
+func (s *Store) CalibreTitled(title string) (ids []int64) {
+	_ = s.DB.Select(&ids, `SELECT DISTINCT b.id FROM books b JOIN catalog_books cb ON cb.book_id = b.id JOIN catalogs c ON c.id = cb.catalog_id
+		WHERE c.source = 'calibre' AND CASE WHEN b.title_fix != '' THEN b.title_fix ELSE b.title END = ? COLLATE NOCASE ORDER BY b.id`, strings.TrimSpace(title))
+	return ids
+}
+
 // PruneStaleCopies drops a catalog's links that a sync didn't see: files
 // Calibre moved or renamed, and entries now filed under another book. Books
 // left without any copy are deleted, as in PruneCatalog.
@@ -122,7 +129,7 @@ func (s *Store) PruneStaleCopies(catalogID int64, seen map[CopyKey]bool) error {
 			return err
 		}
 	}
-	_, err := s.DB.Exec(`DELETE FROM books WHERE id NOT IN (SELECT book_id FROM catalog_books)`)
+	_, err := s.DB.Exec(`DELETE FROM books WHERE ` + looseBooks)
 	return err
 }
 

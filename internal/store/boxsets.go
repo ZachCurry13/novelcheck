@@ -8,16 +8,20 @@ package store
 // as owned wherever it is; the box set itself leaves the Library lists.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"regexp"
 	"strings"
+
+	"github.com/zachcurry13/novelcheck/internal/titles"
 )
 
 // BoxEntry is one book inside a box set.
 type BoxEntry struct {
 	Title  string  `db:"title" json:"title"`
 	Number float64 `db:"number" json:"number"`
+	Series string  `db:"-" json:"series,omitempty"` // the series Number counts in, when it isn't the set's own
 	// The book NovelCheck already has under this title (filled in for the review window).
 	MatchID    int64  `db:"-" json:"match_id,omitempty"`
 	MatchTitle string `db:"-" json:"match_title,omitempty"`
@@ -28,6 +32,7 @@ type BoxEntry struct {
 type BoxSet struct {
 	BookID   int64      `db:"book_id" json:"book_id"`
 	Title    string     `db:"title" json:"title"`
+	Full     string     `db:"full" json:"full,omitempty"` // its title before it was tidied: that may be what says it is a set
 	Author   string     `db:"author" json:"author"`
 	Series   string     `db:"series" json:"series"`
 	State    string     `db:"state" json:"state"`
@@ -43,6 +48,10 @@ var bookRange = regexp.MustCompile(`(?i)books?\s+(\d+)\s*(?:[-–—]|to|through
 
 // splitBoxCond is a box set that was split into its books.
 const splitBoxCond = `EXISTS (SELECT 1 FROM box_sets hx WHERE hx.book_id = b.id AND hx.state = 'split')`
+
+// looseBooks are the books nobody has: in no library, and not inside a split box set that is in one.
+const looseBooks = `id NOT IN (SELECT book_id FROM catalog_books)
+	AND id NOT IN (SELECT m.book_id FROM box_members m JOIN catalog_books c ON c.book_id = m.box_id)`
 
 // LooksLikeBoxSet reports whether a title says it holds several books.
 func LooksLikeBoxSet(title string) bool { return boxTitle.MatchString(title) }
@@ -92,7 +101,7 @@ func (s *Store) rangeProposal(bookID int64, title string) string {
 // BoxSets lists the box sets waiting for a parent, then the split ones.
 func (s *Store) BoxSets() ([]BoxSet, error) {
 	out := []BoxSet{}
-	if err := s.DB.Select(&out, `SELECT x.book_id, b.title, b.author, b.series, x.state, x.proposal,
+	if err := s.DB.Select(&out, `SELECT x.book_id, b.title, b.title_fix AS full, b.author, b.series, x.state, x.proposal,
 		COALESCE((SELECT GROUP_CONCAT(f, ', ') FROM (SELECT DISTINCT UPPER(fc.format) AS f FROM catalog_books fc
 			WHERE fc.book_id = b.id AND fc.format NOT IN ('', 'list') ORDER BY f)), '') AS formats,
 		COALESCE(NULLIF(b.calibre_added, ''), (SELECT CAST(MIN(cb.added_at) AS TEXT) FROM catalog_books cb WHERE cb.book_id = b.id), '') AS added
@@ -113,10 +122,21 @@ func (s *Store) BoxSets() ([]BoxSet, error) {
 	return out, nil
 }
 
+// matchInside is the library's book that a title inside a box set means. The same title by another writer is another book.
+func (s *Store) matchInside(title, author string) int64 {
+	id := s.MatchNamed(title, author)
+	var by string
+	_ = s.DB.Get(&by, `SELECT author FROM books WHERE id = ?`, id)
+	if by != "" && author != "" && !(wordBook{people: namesOf(by)}).by(namesOf(author)) {
+		return 0
+	}
+	return id
+}
+
 // fillBoxMatch says which book NovelCheck already has under an inside title (other than the box set),
 // so the review window can show "already in your library" instead of "a new book".
 func (s *Store) fillBoxMatch(e *BoxEntry, author string, boxID int64) {
-	id := s.MatchBook(e.Title, author)
+	id := s.matchInside(e.Title, author)
 	if id == 0 || id == boxID {
 		return
 	}
@@ -150,7 +170,7 @@ func (s *Store) boxMembers(boxID int64) []BoxEntry {
 // BoxSetFor is one box set, for asking the AI what's inside.
 func (s *Store) BoxSetFor(boxID int64) (*BoxSet, error) {
 	var b BoxSet
-	if err := s.DB.Get(&b, `SELECT x.book_id, bk.title, bk.author, bk.series, x.state, x.proposal
+	if err := s.DB.Get(&b, `SELECT x.book_id, bk.title, bk.title_fix AS full, bk.author, bk.series, x.state, x.proposal
 		FROM box_sets x JOIN books bk ON bk.id = x.book_id WHERE x.book_id = ?`, boxID); err != nil {
 		return nil, ErrNotFound
 	}
@@ -186,19 +206,23 @@ func (s *Store) SplitBox(boxID int64, entries []BoxEntry, by string) ([]int64, e
 		// A title that matches a book NovelCheck already has ("Sea of Monsters" for "The Sea of Monsters")
 		// joins that book; only a title nothing matches becomes a new one.
 		existed := 0
-		id := s.MatchBook(title, box.Author)
+		id := s.matchInside(title, box.Author)
 		if id != 0 && id != boxID {
 			existed = 1
 		} else {
 			var err error
-			if id, err = s.UpsertBook(title, box.Author, "", ""); err != nil || id == boxID {
+			id, err = s.UpsertBook(title, box.Author, "", "")
+			if err == nil && id == boxID { // the first book often has the set's own name
+				id, err = s.UpsertBook(title+" #"+titles.FormatIndex(cmp.Or(e.Number, float64(pos+1))), box.Author, "", "")
+			}
+			if err != nil || id == boxID {
 				continue
 			}
 		}
 		pos++
-		if box.Series != "" && e.Number > 0 {
+		if series := cmp.Or(strings.TrimSpace(e.Series), box.Series); series != "" && len(series) <= 300 && e.Number > 0 {
 			_, _ = s.DB.Exec(`UPDATE books SET series = CASE WHEN series = '' THEN ? ELSE series END,
-				series_index = CASE WHEN series_index = 0 THEN ? ELSE series_index END WHERE id = ?`, box.Series, e.Number, id)
+				series_index = CASE WHEN series_index = 0 THEN ? ELSE series_index END WHERE id = ?`, series, e.Number, id)
 		}
 		if _, err := s.DB.Exec(`INSERT OR IGNORE INTO box_members (box_id, book_id, position, created) VALUES (?, ?, ?, ?)`,
 			boxID, id, pos, existed == 0); err != nil {
@@ -215,6 +239,12 @@ func (s *Store) SplitBox(boxID int64, entries []BoxEntry, by string) ([]int64, e
 	}
 	_, err := s.DB.Exec(`UPDATE box_sets SET state = 'split', decided_by = ?, updated_at = CURRENT_TIMESTAMP WHERE book_id = ?`, by, boxID)
 	return unrated, err
+}
+
+// ReopenBoxSet puts a split box set back in line. The books it still has stay in it.
+func (s *Store) ReopenBoxSet(boxID int64) error {
+	return s.mustChange(s.DB.Exec(`UPDATE box_sets SET state = 'found', updated_at = CURRENT_TIMESTAMP
+		WHERE book_id = ? AND state = 'split'`, boxID))
 }
 
 // NotBoxSet records that a book isn't a box set after all.

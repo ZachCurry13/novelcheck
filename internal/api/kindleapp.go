@@ -28,6 +28,7 @@ var kindleFormats = []string{"azw3", "mobi", "azw"}
 // kindleFile is a copy of the book Amazon's reader opens, on this server's disk: a Calibre copy in one of
 // kindleFormats, or the file Calibre wrote beside the EPUB when it converted it (NovelCheck sees it at the next sync).
 func (s *Server) kindleFile(copies []store.BookCopy) (path, format string) {
+	copies = store.Originals(copies)
 	for _, f := range kindleFormats {
 		for _, c := range copies {
 			if c.Source != "calibre" || c.Path == "" || !s.insideCalibre(c.Path) {
@@ -105,6 +106,7 @@ func (s *Server) handlePluginKindleBook(w http.ResponseWriter, r *http.Request) 
 
 // convertSource is the Calibre format to convert from (EPUB first) and its Calibre id.
 func (s *Server) convertSource(copies []store.BookCopy) (format string, calibreID int) {
+	copies = store.Originals(copies)
 	for _, want := range []string{"epub", ""} {
 		for _, c := range copies {
 			id, err := strconv.Atoi(c.ExternalID)

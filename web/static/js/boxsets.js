@@ -1,7 +1,7 @@
 // 📦 Box sets: books whose titles say they hold several ("Books 1–3",
-// "Trilogy", "Box Set"). A parent checks what's inside (✨ the AI can say),
-// fixes the titles if needed, and splits it into its books, or says it
-// isn't a box set. Split books use the box set's files and count as owned.
+// "Trilogy", "Box Set"). A parent checks what's inside (its file, Hardcover
+// or the AI can say), fixes the titles if needed, and splits it into its
+// books, or says it isn't a box set. Split books use the box set's files and count as owned.
 import { get, post } from "./api.js";
 import { esc, attempt, toast } from "./ui.js";
 import { openBook } from "./bookdialog.js";
@@ -20,8 +20,12 @@ export async function openBoxSets(onChange, focus = 0, state) {
   // What a title would become: a book the family already has (it joins it), or a new one.
   const badge = (e) => (!e.title ? "" : e.match_id ? `<span class="text-emerald-300">✓ already in your library as <button type="button" data-open="${e.match_id}" class="underline decoration-dotted">${esc(e.match_title)}</button>${e.match_owned ? "" : " (only on a list)"}: it joins that book</span>` : `<span class="text-sky-300">＋ new book, made from this box set</span>`);
   const asking = new Set(); // box sets with a question out to the AI
-  const ASKING = "Asking… (a local AI can take a minute)";
-  const row = (e = { title: "", number: 0 }) => `<li class="space-y-0.5" data-entry><div class="flex items-center gap-2">
+  const ASKING = "Looking… (a local AI can take a minute)";
+  const FROM = { contents: "in the box set's own table of contents", hardcover: "in Hardcover's list of the series. Untick what isn't in this set", ai: "with the AI. Check them, it can be wrong" };
+  const hint = (b) => b.nothing
+    ? `Nothing found: ${/epub/i.test(b.formats) ? "its file doesn't list its books" : "there is no file of this set here to look into"}, and neither Hardcover nor the AI knows them. Type the titles, or tap “Not a box set”:`
+    : b.proposal.length ? "Untick what isn't inside, fix titles, or add one:" : "What's inside? Press Find, or type the titles:";
+  const row = (e = { title: "", number: 0 }) => `<li class="space-y-0.5" data-entry data-series="${esc(e.series || "")}"><div class="flex items-center gap-2">
     <input type="checkbox" data-on class="h-5 w-5 shrink-0" checked aria-label="Split this one out">
     <input data-n type="number" min="0" step="0.5" value="${e.number || ""}" class="input w-16 shrink-0 px-2 py-1 text-sm" placeholder="#" aria-label="Number in the series">
     <input data-t value="${esc(e.title)}" class="input min-w-0 flex-1 py-1 text-sm" placeholder="Title" aria-label="Title"></div>
@@ -31,9 +35,9 @@ export async function openBoxSets(onChange, focus = 0, state) {
         <p class="text-xs text-slate-400">Split into: ${b.members.map((m) => esc(m.title)).join(" · ")}</p>
         <button type="button" data-act="undo" class="btn-ghost py-1 text-sm">Undo the split</button></li>`
     : `<li class="card space-y-2" data-box="${b.book_id}">
-        <p class="font-semibold leading-snug">📦 <button type="button" data-open="${b.book_id}" class="text-left underline decoration-dotted" title="Open this book to look at it">${esc(b.title)}</button></p>
+        <p class="font-semibold leading-snug">📦 <button type="button" data-open="${b.book_id}" class="text-left underline decoration-dotted" title="Open this book to look at it">${esc(b.full || b.title)}</button></p>
         <p class="text-xs text-slate-400">${esc(b.author || "")}${b.series ? ` · ${esc(b.series)}` : ""}${b.formats ? ` · ${esc(b.formats)}` : ""}${b.added ? ` · added to the library ${esc(new Date(b.added.length > 10 ? b.added : b.added + "T00:00:00").toLocaleDateString())}` : ""}</p>
-        <p class="text-xs text-slate-400">${b.proposal.length ? "Untick what isn't inside, fix titles, or add one:" : "What's inside? Press Find, or type the titles:"}</p>
+        <p class="text-xs text-slate-400">${hint(b)}</p>
         <ul data-entries class="space-y-1">${(b.proposal.length ? b.proposal : [{ title: "", number: 0 }]).map(row).join("")}</ul>
         <div class="flex flex-wrap gap-2">
           <button type="button" data-act="add" class="btn-ghost py-1 text-sm">＋ Add a book</button>
@@ -86,17 +90,17 @@ export async function openBoxSets(onChange, focus = 0, state) {
       const shown = d.querySelector(`[data-box="${id}"]`);
       if (!now || now.state !== "found" || !shown) return;
       if (r.error) toast(r.error, true);
+      else if ((now.nothing = !r.proposal.length)) toast("Nothing found: type the titles", true);
       else {
         now.proposal = r.proposal;
-        if (!r.proposal.length) toast("Neither the book's contents nor the AI list the books in this one: type the titles instead", true);
-        else if (r.from === "contents") toast(`Found ${r.proposal.length} books in the box set's own table of contents`);
+        toast(`Found ${r.proposal.length} books ${FROM[r.from]}`);
       }
       shown.outerHTML = card(now);
       return;
     }
     if (act === "split") {
       const books = [...li.querySelectorAll("[data-entry]")].filter((x) => x.querySelector("[data-on]").checked)
-        .map((x) => ({ title: x.querySelector("[data-t]").value.trim(), number: Number(x.querySelector("[data-n]").value) || 0 }))
+        .map((x) => ({ title: x.querySelector("[data-t]").value.trim(), number: Number(x.querySelector("[data-n]").value) || 0, series: x.dataset.series }))
         .filter((b) => b.title);
       if (!books.length) {
         btn.disabled = false;

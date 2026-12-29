@@ -4,11 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/auth"
-	"github.com/zachcurry13/novelcheck/internal/epub"
-	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -38,11 +35,10 @@ func (s *Server) handleBoxMatch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.Store.BoxMatch(id, r.URL.Query().Get("title")))
 }
 
-// handleAskBoxSet asks the AI what's inside a box set and keeps the answer
-// as the suggestion.
 // boxDecided is the answer to asking about a box set that is no longer waiting.
 const boxDecided = "this box set was already split or marked as not a box set"
 
+// handleAskBoxSet looks for what's inside a box set (its file, Hardcover, the AI) and keeps the answer as the suggestion.
 func (s *Server) handleAskBoxSet(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r, "id")
 	if !ok {
@@ -58,43 +54,13 @@ func (s *Server) handleAskBoxSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, boxDecided)
 		return
 	}
-	book, err := s.Store.BookByID(id, nil)
+	found, from, err := s.boxContents(context.WithoutCancel(r.Context()), *box) // the answer is kept even if the phone left
 	if err != nil {
-		writeStoreErr(w, err)
+		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	// The set's own table of contents usually lists its books: read that first. A small local AI often
-	// doesn't know a less famous series ("The AI doesn't know this one").
-	if s.Deep != nil {
-		if path, ok := s.Deep.EPUBFor(id); ok {
-			if titles, _ := epub.Books(path); len(titles) >= 2 {
-				found := make([]store.BoxEntry, len(titles))
-				for i, title := range titles {
-					found[i] = store.BoxEntry{Title: title, Number: float64(i + 1)}
-				}
-				if err := s.Store.SetBoxProposal(id, found); errors.Is(err, store.ErrNotFound) {
-					writeErr(w, http.StatusConflict, boxDecided)
-					return
-				} else if err != nil {
-					writeStoreErr(w, err)
-					return
-				}
-				writeJSON(w, http.StatusOK, map[string]any{"proposal": found, "from": "contents"})
-				return
-			}
-		}
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute) // the AI answer is kept even if the phone left
-	defer cancel()
-	var found []store.BoxEntry
-	_, err = llm.Ask(ctx, s.Store, s.Store.AIConfigs(), id, llm.BoxContentsSystem,
-		llm.BoxContentsUser(box.Title, box.Author, box.Series, book.Description), func(out string) error {
-			var perr error
-			found, perr = llm.ParseBoxContents(out)
-			return perr
-		})
-	if err != nil {
-		writeErr(w, http.StatusBadGateway, "the AI couldn't answer: "+err.Error())
+	if len(found) == 0 { // what was suggested before stays
+		writeJSON(w, http.StatusOK, map[string]any{"proposal": []store.BoxEntry{}})
 		return
 	}
 	if err := s.Store.SetBoxProposal(id, found); errors.Is(err, store.ErrNotFound) {
@@ -104,7 +70,11 @@ func (s *Server) handleAskBoxSet(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"proposal": found})
+	for i, e := range found { // which of them the library has already
+		found[i] = s.Store.BoxMatch(id, e.Title)
+		found[i].Number, found[i].Series = e.Number, e.Series
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"proposal": found, "from": from})
 }
 
 // handleSplitBoxSet splits a box set into the books a parent ticked

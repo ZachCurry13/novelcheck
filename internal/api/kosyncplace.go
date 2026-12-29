@@ -106,7 +106,7 @@ func (s *Server) fileOf(document string, book int64) (file string, same bool) {
 		return "", false // a PDF or a Kindle file, where places have other names
 	}
 	copies, _ := s.Store.BookCopies(book)
-	for _, c := range copies {
+	for _, c := range store.Originals(copies) {
 		if strings.EqualFold(c.Format, "epub") && s.insideCalibre(c.Path) {
 			return c.Path, false
 		}
