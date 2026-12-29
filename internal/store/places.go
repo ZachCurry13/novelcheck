@@ -68,22 +68,6 @@ func (s *Store) NewestPlace(userID, bookID int64, own KosyncProgress, deviceID s
 // IsXteinkSync says whether a place is signed by an Xteink's own progress sync: by the name of its firmware.
 func IsXteinkSync(device string) bool { return strings.EqualFold(strings.TrimSpace(device), "GanCao") }
 
-// DeviceName is what a reader is called: the name it signs with ("KindlePaperWhite5"), and for an Xteink's own sync the name
-// given in its app.
-func (s *Store) DeviceName(userID int64, d string) string {
-	d = strings.TrimSpace(d)
-	if d == "" {
-		return "KOReader"
-	}
-	if !IsXteinkSync(d) {
-		return d
-	}
-	if names := s.xteinks(userID); len(names) == 1 {
-		return names[0]
-	}
-	return "Xteink"
-}
-
 func (s *Store) xteinks(userID int64) (names []string) {
 	_ = s.DB.Select(&names, `SELECT device FROM device_info WHERE user_id = ? AND plugin_version LIKE 'xteink %'`, userID)
 	return names

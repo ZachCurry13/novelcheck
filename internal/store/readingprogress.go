@@ -1,6 +1,10 @@
 package store
 
-import "strings"
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
 
 // Reading progress: how far someone is in their books, from KOReader's
 // progress sync (per device, as they read) and from KOReader's reading
@@ -12,6 +16,8 @@ type Progress struct {
 	Percent float64 `json:"percent"` // 0..1
 	Device  string  `json:"device"`  // where, when known ("Kindle", "KOReader")
 	At      int64   `json:"at"`      // Unix seconds
+	Reader  string  `json:"-"`       // the name that reader reports under
+	Here    bool    `json:"-"`       // it is the reader that asks (ProgressFor)
 }
 
 // KOReaderBook is a book opened on someone's KOReader devices.
@@ -99,12 +105,21 @@ func (s *Store) KOReaderBooks(userID int64, limit int) ([]KOReaderBook, error) {
 // synced device, by book.
 func (s *Store) ReadingProgress(userID int64) map[int64]Progress { return s.progress(userID, nil) }
 
-// ProgressElsewhere is ReadingProgress on other readers than a person's Xteink, whose app asks. Hardcover may only repeat what
-// NovelCheck sent there.
-func (s *Store) ProgressElsewhere(userID int64) map[int64]Progress {
-	but := s.XteinkNames(userID)
+// ProgressFor is ReadingProgress for a reader that asks. An Xteink knows its own places and gets those of the others; the Kindle
+// app and the plugin get the newest of all, with Here when it is from their own Kindle. Hardcover may only repeat what NovelCheck
+// sent there.
+func (s *Store) ProgressFor(userID int64, device string) map[int64]Progress {
+	but := map[string]bool{}
+	if !s.HasDevice(userID, device) || s.KindOfDevice(userID, device) == XteinkSource {
+		but = s.XteinkNames(userID)
+	}
 	but["hardcover"] = true
-	return s.progress(userID, but)
+	out, own := s.progress(userID, but), s.SameReader(userID, device)
+	for id, p := range out {
+		p.Here = slices.Contains(own, p.Reader)
+		out[id] = p
+	}
+	return out
 }
 
 func (s *Store) progress(userID int64, but map[string]bool) map[int64]Progress {
@@ -112,27 +127,29 @@ func (s *Store) progress(userID int64, but map[string]bool) map[int64]Progress {
 		BookID  int64   `db:"book_id"`
 		Percent float64 `db:"percent"`
 		Device  string  `db:"device"`
+		Reader  string  `db:"reader"`
 		At      int64   `db:"at"`
 	}
-	_ = s.DB.Select(&rows, `SELECT d.book_id, p.percentage AS percent, p.device, p.updated_at AS at
+	_ = s.DB.Select(&rows, `SELECT d.book_id, p.percentage AS percent, p.device, '' AS reader, p.updated_at AS at
 		FROM kosync_progress p JOIN `+docsSQL+` d ON d.document = p.document WHERE p.user_id = ?
 		UNION ALL
-		SELECT k.book_id, k.percent, 'KOReader' AS device, k.last_open AS at
+		SELECT k.book_id, k.percent, 'KOReader' AS device, '', k.last_open AS at
 		FROM koreader_books k WHERE k.user_id = ? AND k.book_id IS NOT NULL AND k.ignored = 0
 		UNION ALL
-		SELECT h.book_id, h.percent, 'Hardcover' AS device, h.updated_at AS at
+		SELECT h.book_id, h.percent, 'Hardcover' AS device, '', h.updated_at AS at
 		FROM hardcover_books h WHERE h.user_id = ? AND h.book_id IS NOT NULL AND h.percent > 0
 		UNION ALL
-		SELECT d.book_id, d.percent, IIF(i.plugin_version LIKE 'app %', 'Kindle', d.device) AS device, d.opened_at AS at
+		SELECT d.book_id, d.percent, IIF(i.plugin_version LIKE 'app %', 'Kindle', d.device) AS device, d.device, d.opened_at AS at
 		FROM device_books d JOIN device_info i ON i.user_id = d.user_id AND i.device = d.device AND (i.plugin_version LIKE 'app %' OR i.plugin_version LIKE 'xteink %')
 		WHERE d.user_id = ? AND d.book_id IS NOT NULL AND d.ignored = 0 AND d.percent > 0 AND d.opened_at > 0`, userID, userID, userID, userID, userID)
-	out := map[int64]Progress{}
+	out, name := map[int64]Progress{}, s.deviceNames(userID)
 	for _, r := range rows {
 		if but[strings.ToLower(strings.TrimSpace(r.Device))] {
 			continue
 		}
 		if cur, ok := out[r.BookID]; !ok || takesOver(r.Percent, r.At, cur.Percent, cur.At) {
-			out[r.BookID] = Progress{Percent: r.Percent, Device: s.DeviceName(userID, r.Device), At: r.At}
+			d := name(r.Device)
+			out[r.BookID] = Progress{Percent: r.Percent, Device: d, At: r.At, Reader: cmp.Or(r.Reader, d)}
 		}
 	}
 	return out

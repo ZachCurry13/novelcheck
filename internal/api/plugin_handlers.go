@@ -31,22 +31,24 @@ type pluginBook struct {
 	Level  *int   `json:"level"`
 	Status string `json:"status"`        // queued | reading
 	URL    string `json:"url,omitempty"` // left out without a file: in Lua an empty text counts as there
-	// What the Kindle app shows beside a book (the plugin ignores them).
-	Series string   `json:"series,omitempty"` // "The Lost Files #1"
-	Short  string   `json:"short,omitempty"`  // the title without the series in front, to show; a reader finds its file by the title
-	Stars  float64  `json:"stars,omitempty"`  // Hardcover readers' average
-	Genres []string `json:"genres,omitempty"`
-	// For the Xteink app, which can't turn to a page and says it instead.
-	There *placeThere       `json:"there,omitempty"`
-	After *nextBook         `json:"after,omitempty"` // what to read after a book being read, when the list was asked for with ?after=1
-	Own   *store.DeviceName `json:"own,omitempty"`   // what the reader that asks calls it, when that is something else
+	// What the readers show beside a book.
+	Series   string            `json:"series,omitempty"` // "The Lost Files #1"
+	Short    string            `json:"short,omitempty"`  // the title without the series in front, to show; a reader finds its file by the title
+	Stars    float64           `json:"stars,omitempty"`  // Hardcover readers' average
+	Genres   []string          `json:"genres,omitempty"`
+	There    *placeThere       `json:"there,omitempty"` // where the person is in it
+	After    *nextBook         `json:"after,omitempty"` // what to read after a book being read, when the list was asked for with ?after=1
+	Own      *store.DeviceName `json:"own,omitempty"`   // what the reader that asks calls it, when that is something else
+	OnDevice bool              `json:"on_device"`       // that reader has it
 }
 
-// placeThere is how far someone is in a book on another reader than their Xteink.
+// placeThere is how far someone is in a book, for the reader that asks (store.ProgressFor): the Xteink app can't turn to a page
+// and says it instead, the Kindle app knows no place of its own.
 type placeThere struct {
 	Percent int    `json:"percent"`
 	Device  string `json:"device"`
-	Day     string `json:"day"` // when that was, "2026-12-25"
+	Day     string `json:"day"`            // when that was, "2026-12-25"
+	Here    bool   `json:"here,omitempty"` // on the Kindle that asks
 }
 
 // placeThere is nil when that isn't known, or when the book is over there.
@@ -56,7 +58,7 @@ func (s *Server) placeThere(places map[int64]store.Progress, id int64) *placeThe
 	if percent < 1 || s.Store.AtEnd(id, p.Percent) {
 		return nil
 	}
-	return &placeThere{percent, p.Device, time.Unix(p.At, 0).Format("2006-01-02")}
+	return &placeThere{percent, p.Device, time.Unix(p.At, 0).Format("2006-01-02"), p.Here}
 }
 
 // handlePluginUpNext: GET /kosync/plugin/up-next.
@@ -66,8 +68,8 @@ func (s *Server) handlePluginUpNext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, _ := s.Store.ListQueue(u.ID, false)
-	places, device := s.Store.ProgressElsewhere(u.ID), strings.TrimSpace(r.URL.Query().Get("device"))
-	own := s.Store.OwnTitles(u.ID, device)
+	device := strings.TrimSpace(r.URL.Query().Get("device"))
+	places, own, here := s.Store.ProgressFor(u.ID, device), s.Store.OwnTitles(u.ID, device), s.Store.OnDevice(u.ID, device)
 	books := []pluginBook{}
 	for _, it := range items {
 		b, err := s.Store.BookByID(it.BookID, u)
@@ -82,7 +84,7 @@ func (s *Server) handlePluginUpNext(w http.ResponseWriter, r *http.Request) {
 		if it.Status == "reading" && r.URL.Query().Has("after") {
 			pb.After = s.nextInSeries(u, b, device)
 		}
-		pb.calls(own)
+		pb.on(own, here)
 		books = append(books, pb)
 	}
 	kosyncJSON(w, http.StatusOK, map[string]any{"user": u.Username, "books": books})
@@ -112,9 +114,10 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Device string         `json:"device"`
-		Plugin string         `json:"plugin_version"`
-		Books  deviceBookList `json:"books"`
+		Device  string         `json:"device"`
+		Plugin  string         `json:"plugin_version"`
+		SignsAs string         `json:"signs_as"` // the name KOReader's own sync signs places with
+		Books   deviceBookList `json:"books"`
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
 	if err == nil {
@@ -134,6 +137,9 @@ func (s *Server) handlePluginDevice(w http.ResponseWriter, r *http.Request) {
 		cleanDeviceBook(&body.Books[i])
 	}
 	s.Store.SaveDeviceInfo(u.ID, device, strings.TrimSpace(body.Plugin))
+	if sign := strings.TrimSpace(body.SignsAs); sign != "" && len(sign) <= 60 {
+		s.Store.SaveDeviceSign(u.ID, device, sign)
+	}
 	s.Store.AutoLink(u.ID, device) // the plugin and the app on one Kindle, when their names say so
 	var probe struct {
 		Books json.RawMessage `json:"books"`

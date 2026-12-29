@@ -20,9 +20,8 @@ const pluginHitLimit = 30
 
 type pluginHit struct {
 	pluginBook
-	NoFile   bool   `json:"no_file,omitempty"` // in the library but with nothing to download here (an audiobook, a paper copy): search still lists it
-	OnDevice bool   `json:"on_device"`
-	Queue    string `json:"queue,omitempty"` // the status on the Nightstand, when it is there
+	NoFile bool   `json:"no_file,omitempty"` // in the library but with nothing to download here (an audiobook, a paper copy): search still lists it
+	Queue  string `json:"queue,omitempty"`   // the status on the Nightstand, when it is there
 }
 
 // pluginBookFor describes a library book for the plugin; false when there is
@@ -57,11 +56,13 @@ func bareBook(b *store.Book) pluginBook {
 	return pb
 }
 
-// calls says what the reader that asks calls the book, when that is another title (own: store.OwnTitles).
-func (pb *pluginBook) calls(own map[int64]store.DeviceName) {
+// on says whether the reader that asks has the book (here: store.OnDevice), and what it calls it when that is another title (own:
+// store.OwnTitles).
+func (pb *pluginBook) on(own map[int64]store.DeviceName, here map[int64]bool) {
 	if n, ok := own[pb.ID]; ok {
 		pb.Own = &n
 	}
+	pb.OnDevice = here[pb.ID]
 }
 
 // hits turns books into search results marked with what the person has already.
@@ -71,11 +72,7 @@ func (s *Server) hits(u *store.User, device string, books []store.Book) []plugin
 
 // hitsWith is hits; withNoFile also keeps books of the library that have no file to download (search shows them, with their page).
 func (s *Server) hitsWith(u *store.User, device string, books []store.Book, withNoFile bool) []pluginHit {
-	onDevice := map[int64]bool{}
-	for _, id := range s.Store.DeviceBookIDs(u.ID, device) {
-		onDevice[id] = true
-	}
-	queued, own := map[int64]string{}, s.Store.OwnTitles(u.ID, device)
+	queued, own, here := map[int64]string{}, s.Store.OwnTitles(u.ID, device), s.Store.OnDevice(u.ID, device)
 	if items, err := s.Store.ListQueue(u.ID, false); err == nil {
 		for _, it := range items {
 			queued[it.BookID] = it.Status
@@ -91,8 +88,8 @@ func (s *Server) hitsWith(u *store.User, device string, books []store.Book, with
 			pb = bareBook(&books[i])
 		}
 		pb.Status = queued[books[i].ID]
-		pb.calls(own)
-		out = append(out, pluginHit{pluginBook: pb, NoFile: !ok, OnDevice: onDevice[books[i].ID], Queue: queued[books[i].ID]})
+		pb.on(own, here)
+		out = append(out, pluginHit{pluginBook: pb, NoFile: !ok, Queue: queued[books[i].ID]})
 	}
 	return out
 }
@@ -168,8 +165,9 @@ func (s *Server) handlePluginInfo(w http.ResponseWriter, r *http.Request) {
 		out["format"], out["size"], out["url"] = pb.Format, pb.Size, pb.URL
 	}
 	s.moreInfo(u, b, out)
-	out["status"], out["can_look_up"] = b.Status, mayLookUp(u)
-	if t := s.placeThere(s.Store.ProgressElsewhere(u.ID), b.ID); t != nil {
+	device := strings.TrimSpace(r.URL.Query().Get("device"))
+	out["status"], out["can_look_up"], out["on_device"] = b.Status, mayLookUp(u), s.Store.OnDevice(u.ID, device)[b.ID]
+	if t := s.placeThere(s.Store.ProgressFor(u.ID, device), b.ID); t != nil {
 		out["there"] = t
 	}
 	s.requestInfo(u, b, out)

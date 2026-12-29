@@ -41,7 +41,7 @@ func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *n
 	if next.pluginBook, next.Have = s.pluginBookFor(&b.Book); !next.Have {
 		next.pluginBook = bareBook(&b.Book)
 	}
-	next.calls(s.Store.OwnTitles(u.ID, device))
+	next.on(s.Store.OwnTitles(u.ID, device), s.Store.OnDevice(u.ID, device))
 	return next
 }
 

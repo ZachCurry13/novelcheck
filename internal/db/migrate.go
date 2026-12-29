@@ -88,6 +88,7 @@ func migrate(d *sqlx.DB) error {
 		{"books", "premise", "TEXT NOT NULL DEFAULT ''"},
 		{"catalogs", "physical", "INTEGER NOT NULL DEFAULT 0"},
 		{"device_info", "version_since", "INTEGER NOT NULL DEFAULT 0"}, // when the reported version last changed (0 = not known: its last report)
+		{"device_info", "signs_as", "TEXT NOT NULL DEFAULT ''"},        // the name its own progress sync signs with
 		{"users", "only_collections", "INTEGER NOT NULL DEFAULT 0"},
 		{"deep_reads", "position", "INTEGER NOT NULL DEFAULT 0"},
 		{"users", "ai_features", "INTEGER NOT NULL DEFAULT 0"},

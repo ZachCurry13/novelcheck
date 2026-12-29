@@ -60,7 +60,7 @@ func (s *Server) place(u *store.User, document string, xteink bool) (p store.Kos
 	best.Timestamp = max(best.Timestamp, own.Timestamp+1) // also when this reader only opened the book since
 	if xteink {
 		best.Progress = epub.Numbered(best.Progress)
-	} else {
+	} else if store.IsXteinkSync(best.Device) { // KOReader's own name stays: by it, KOReader knows a place of its own
 		best.Device = s.Store.DeviceName(u.ID, best.Device)
 	}
 	return best, "the place from elsewhere" + from, true
