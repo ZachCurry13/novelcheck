@@ -1,7 +1,5 @@
 package store
 
-import "time"
-
 // ReaderPosition is where someone is in a book in NovelCheck's reader.
 type ReaderPosition struct {
 	CFI       string  `db:"cfi" json:"cfi"`
@@ -9,11 +7,11 @@ type ReaderPosition struct {
 	UpdatedAt int64   `db:"updated_at" json:"updated_at"`
 }
 
-// SaveReaderPosition keeps someone's place in a book.
-func (s *Store) SaveReaderPosition(userID, bookID int64, cfi string, fraction float64) error {
+// SaveReaderPosition keeps someone's place in a book, read at that time (Unix), unless a newer one is there.
+func (s *Store) SaveReaderPosition(userID, bookID int64, cfi string, fraction float64, at int64) error {
 	_, err := s.DB.Exec(`INSERT INTO reader_positions (user_id, book_id, cfi, fraction, updated_at) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (user_id, book_id) DO UPDATE SET cfi = excluded.cfi, fraction = excluded.fraction, updated_at = excluded.updated_at`,
-		userID, bookID, cfi, fraction, time.Now().Unix())
+		ON CONFLICT (user_id, book_id) DO UPDATE SET cfi = excluded.cfi, fraction = excluded.fraction, updated_at = excluded.updated_at
+		WHERE excluded.updated_at >= updated_at`, userID, bookID, cfi, fraction, at)
 	return err
 }
 

@@ -607,6 +607,29 @@ CREATE TABLE IF NOT EXISTS kosync_progress (
     updated_at INTEGER NOT NULL DEFAULT 0,  -- Unix seconds, as KOReader expects
     PRIMARY KEY (user_id, document)
 );
+-- What each reader last said about a file, whether it counted or not (store/takeplace.go): kosync_progress has the one place to
+-- go by. The second statement knows the readers from before this table.
+CREATE TABLE IF NOT EXISTS reader_places (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document   TEXT NOT NULL,
+    reader     TEXT NOT NULL,               -- the id it signs with, else its name
+    device     TEXT NOT NULL DEFAULT '',
+    progress   TEXT NOT NULL DEFAULT '',
+    percentage REAL NOT NULL DEFAULT 0,
+    base       REAL NOT NULL DEFAULT 0,     -- where it was before it was told of the newest place
+    at         INTEGER NOT NULL DEFAULT 0,  -- Unix seconds
+    PRIMARY KEY (user_id, document, reader)
+);
+INSERT OR IGNORE INTO reader_places (user_id, document, reader, device, progress, percentage, base, at)
+    SELECT user_id, document, IIF(device_id != '', device_id, device), device, progress, percentage, percentage, updated_at FROM kosync_progress;
+-- When a kind of reader last asked where someone is in a file (the question doesn't say which reader it is).
+CREATE TABLE IF NOT EXISTS place_asks (
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document TEXT NOT NULL,
+    xteink   INTEGER NOT NULL,
+    at       INTEGER NOT NULL,
+    PRIMARY KEY (user_id, document, xteink)
+);
 -- A reader's reading by the hour (UTC), from the page turns in KOReader's
 -- statistics; replaced on each sync. The browser draws it in local time.
 CREATE TABLE IF NOT EXISTS reading_hours (

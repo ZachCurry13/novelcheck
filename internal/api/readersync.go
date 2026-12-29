@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -83,17 +84,19 @@ func readSync(w http.ResponseWriter, r *http.Request, into any, limit int64) boo
 	return true
 }
 
-// savePlace keeps a reader's place and moves the book along on their Nightstand when NovelCheck knows which one it is.
-func (s *Server) savePlace(u *store.User, p *store.KosyncProgress) error {
+// savePlace keeps a reader's place and moves the book along on their Nightstand when NovelCheck knows which one it is. said is
+// for the sync log: whether the place counts (store.TakePlace).
+func (s *Server) savePlace(u *store.User, p *store.KosyncProgress, xteink bool) (said string, err error) {
 	p.Document = strings.ToLower(strings.TrimSpace(p.Document))
-	if err := s.Store.SaveKosync(u.ID, *p); err != nil {
-		return err
-	}
 	book := s.kosyncBook(u.ID, p.Document)
 	if book == 0 && p.Metadata != nil {
 		// A book NovelCheck never sent to this reader (so no fingerprint is known): the title and author
 		// KOReader sends say which library book it is. Remember the fingerprint so the next sync finds it at once.
 		book = s.learnDocument(p.Document, p.Metadata.Title, p.Metadata.Authors)
+	}
+	newest, taken, err := s.Store.TakePlace(u.ID, book, *p, xteink)
+	if err != nil {
+		return "", err
 	}
 	if book == 0 && store.IsXteinkSync(p.Device) {
 		s.Store.LinkXteinkFiles(u.ID)
@@ -101,9 +104,14 @@ func (s *Server) savePlace(u *store.User, p *store.KosyncProgress) error {
 	}
 	if book > 0 && p.Percentage > 0 {
 		_, _ = s.Store.SyncReading(u.ID, book, s.Store.AtEnd(book, p.Percentage))
+	}
+	if !taken {
+		return fmt.Sprintf("sent, nothing new; the place to go by stays %.1f%% on %s", newest.Percentage*100, s.Store.DeviceName(u.ID, newest.Device)), nil
+	}
+	if book > 0 && p.Percentage > 0 {
 		s.Store.AddReadingMark(u.ID, store.ReadingMark{BookID: book, Device: s.Store.DeviceName(u.ID, p.Device), Pct: min(p.Percentage, 1), At: p.Timestamp}) // the reading log's estimates
 	}
-	return nil
+	return "sent", nil
 }
 
 // learnDocument remembers a fingerprint for the library book with this title and author (0 when there is none).
@@ -137,7 +145,7 @@ func (s *Server) handleSyncProgress(w http.ResponseWriter, r *http.Request) {
 	if p.Timestamp < 946684800 || p.Timestamp > now { // before 2000 (a clock that was never set) or in the future
 		p.Timestamp = now
 	}
-	if err := s.savePlace(u, &p); err != nil {
+	if _, err := s.savePlace(u, &p, asksFromXteink(r)); err != nil {
 		setDetail(w, err)
 		syncError(w, http.StatusInternalServerError, 2000, "could not save")
 		return
@@ -169,7 +177,7 @@ func (s *Server) handleSyncProgressBatch(w http.ResponseWriter, r *http.Request)
 	for i := range body.Items {
 		p := &body.Items[i]
 		p.Timestamp = time.Now().Unix()
-		if err := s.savePlace(u, p); err != nil {
+		if _, err := s.savePlace(u, p, asksFromXteink(r)); err != nil {
 			setDetail(w, err)
 			syncError(w, http.StatusInternalServerError, 2000, "could not save")
 			return
@@ -190,7 +198,8 @@ func (s *Server) handleSyncPlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices := []map[string]any{}
-	if p, _, ok := s.place(u, doc, asksFromXteink(r)); ok {
+	p, _, ok := s.place(u, doc, asksFromXteink(r))
+	if s.Store.PlaceAsked(u.ID, doc, asksFromXteink(r)); ok {
 		devices = append(devices, map[string]any{"device_id": p.DeviceID, "device": p.Device, "percentage": p.Percentage,
 			"progress": p.Progress, "position": nil, "timestamp": p.Timestamp})
 	}

@@ -129,17 +129,18 @@ func (s *Store) progress(userID int64, but map[string]bool) map[int64]Progress {
 		Device  string  `db:"device"`
 		Reader  string  `db:"reader"`
 		At      int64   `db:"at"`
+		Stats   bool    `db:"stats"`
 	}
-	_ = s.DB.Select(&rows, `SELECT d.book_id, p.percentage AS percent, p.device, '' AS reader, p.updated_at AS at
+	_ = s.DB.Select(&rows, `SELECT d.book_id, p.percentage AS percent, p.device, '' AS reader, p.updated_at AS at, 0 AS stats
 		FROM kosync_progress p JOIN `+docsSQL+` d ON d.document = p.document WHERE p.user_id = ?
 		UNION ALL
-		SELECT k.book_id, k.percent, 'KOReader' AS device, '', k.last_open AS at
+		SELECT k.book_id, k.percent, 'KOReader' AS device, '', k.last_open AS at, 1
 		FROM koreader_books k WHERE k.user_id = ? AND k.book_id IS NOT NULL AND k.ignored = 0
 		UNION ALL
-		SELECT h.book_id, h.percent, 'Hardcover' AS device, '', h.updated_at AS at
+		SELECT h.book_id, h.percent, 'Hardcover' AS device, '', h.updated_at AS at, 0
 		FROM hardcover_books h WHERE h.user_id = ? AND h.book_id IS NOT NULL AND h.percent > 0
 		UNION ALL
-		SELECT d.book_id, d.percent, IIF(i.plugin_version LIKE 'app %', 'Kindle', d.device) AS device, d.device, d.opened_at AS at
+		SELECT d.book_id, d.percent, IIF(i.plugin_version LIKE 'app %', 'Kindle', d.device) AS device, d.device, d.opened_at AS at, 0
 		FROM device_books d JOIN device_info i ON i.user_id = d.user_id AND i.device = d.device AND (i.plugin_version LIKE 'app %' OR i.plugin_version LIKE 'xteink %')
 		WHERE d.user_id = ? AND d.book_id IS NOT NULL AND d.ignored = 0 AND d.percent > 0 AND d.opened_at > 0`, userID, userID, userID, userID, userID)
 	out, name := map[int64]Progress{}, s.deviceNames(userID)
@@ -147,7 +148,11 @@ func (s *Store) progress(userID int64, but map[string]bool) map[int64]Progress {
 		if but[strings.ToLower(strings.TrimSpace(r.Device))] {
 			continue
 		}
-		if cur, ok := out[r.BookID]; !ok || takesOver(r.Percent, r.At, cur.Percent, cur.At) {
+		cur, ok := out[r.BookID]
+		if r.Stats && ok && r.Percent < cur.Percent { // opening a book at an old place makes its statistics new
+			continue
+		}
+		if !ok || takesOver(r.Percent, r.At, cur.Percent, cur.At) {
 			d := name(r.Device)
 			out[r.BookID] = Progress{Percent: r.Percent, Device: d, At: r.At, Reader: cmp.Or(r.Reader, d)}
 		}
@@ -159,10 +164,10 @@ func (s *Store) progress(userID int64, but map[string]bool) map[int64]Progress {
 // last reported progress; at 0 means never.
 func (s *Store) LastKosync(userID int64) (at int64, device string) {
 	var row struct {
-		At     int64  `db:"updated_at"`
+		At     int64  `db:"at"`
 		Device string `db:"device"`
 	}
-	if s.DB.Get(&row, `SELECT updated_at, device FROM kosync_progress WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1`, userID) == nil {
+	if s.DB.Get(&row, `SELECT at, device FROM reader_places WHERE user_id = ? ORDER BY at DESC LIMIT 1`, userID) == nil {
 		return row.At, s.DeviceName(userID, row.Device)
 	}
 	return 0, ""

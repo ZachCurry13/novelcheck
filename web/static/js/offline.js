@@ -3,9 +3,9 @@
 // Sign-out and "Switch profile" send what is waiting, then clear everything kept, so the next person starts clean.
 const KEY = "nc-pos-";
 
-const send = (id, { cfi, fraction, xpointer }) => fetch(`/api/books/${id}/position`, {
+const send = (id, { cfi, fraction, xpointer, at }) => fetch(`/api/books/${id}/position`, { // at: read offline then
   method: "PUT", credentials: "same-origin", headers: { "X-NovelCheck": "1", "Content-Type": "application/json" },
-  body: JSON.stringify({ cfi, fraction, xpointer }),
+  body: JSON.stringify({ cfi, fraction, xpointer, at }),
 });
 
 const waiting = () => {

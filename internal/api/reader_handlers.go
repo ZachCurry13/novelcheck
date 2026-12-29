@@ -32,6 +32,7 @@ func (s *Server) handleReaderPosition(w http.ResponseWriter, r *http.Request) {
 			CFI      string  `json:"cfi"`
 			Fraction float64 `json:"fraction"`
 			XPointer string  `json:"xpointer"` // KOReader's name for the same place (see readerXPointer in js/reader.js)
+			At       string  `json:"at"`       // when it was read, for a place read offline
 		}
 		if !readJSON(w, r, &body, 4<<10) {
 			return
@@ -40,11 +41,15 @@ func (s *Server) handleReaderPosition(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, "not a place in a book")
 			return
 		}
-		if err := s.Store.SaveReaderPosition(u.ID, id, body.CFI, body.Fraction); err != nil {
+		at := time.Now().Unix()
+		if t, err := time.Parse(time.RFC3339, body.At); err == nil && t.Unix() < at {
+			at = t.Unix()
+		}
+		if err := s.Store.SaveReaderPosition(u.ID, id, body.CFI, body.Fraction, at); err != nil {
 			writeStoreErr(w, err)
 			return
 		}
-		synced := s.syncReaderToKOReader(u.ID, id, body.XPointer, body.Fraction)
+		synced := s.syncReaderToKOReader(u.ID, id, body.XPointer, body.Fraction, at)
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "koreader": synced})
 		return
 	}
@@ -68,9 +73,9 @@ var koXPointer = regexp.MustCompile(`^/body/DocFragment\[\d{1,5}\](/[a-z][a-z0-9
 
 // syncReaderToKOReader writes your place in NovelCheck's reader as KOReader progress for the very file the
 // reader showed (KOReader names a book by a fingerprint of its file), so when you open that book on your
-// e-reader, KOReader's progress sync takes you there. It says whether it wrote anything: nothing is written
-// without a valid place or when the file can't be fingerprinted.
-func (s *Server) syncReaderToKOReader(userID, bookID int64, xp string, fraction float64) bool {
+// e-reader, KOReader's progress sync takes you there. It says whether that place counts: it doesn't without a valid
+// name, when the file can't be fingerprinted, or when you are further on somewhere else (store.TakePlace).
+func (s *Server) syncReaderToKOReader(userID, bookID int64, xp string, fraction float64, at int64) bool {
 	if xp == "" || len(xp) > 600 || !koXPointer.MatchString(xp) {
 		return false
 	}
@@ -91,7 +96,7 @@ func (s *Server) syncReaderToKOReader(userID, bookID int64, xp string, fraction 
 	if s.Store.FingerprintOf(best.Path) != doc {
 		s.Store.MarkFingerprint(store.SyncFile{BookID: bookID, Path: best.Path}, doc)
 	}
-	err = s.Store.SaveKosync(userID, store.KosyncProgress{Document: doc, Progress: xp, Percentage: fraction,
-		Device: "NovelCheck reader", DeviceID: store.ReaderDeviceID, Timestamp: time.Now().Unix()})
-	return err == nil
+	_, taken, err := s.Store.TakePlace(userID, bookID, store.KosyncProgress{Document: doc, Progress: xp, Percentage: fraction,
+		Device: "NovelCheck reader", DeviceID: store.ReaderDeviceID, Timestamp: at}, false)
+	return taken && err == nil
 }

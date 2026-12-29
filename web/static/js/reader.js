@@ -22,6 +22,7 @@ const api = (path, opts = {}) => fetch(path, { credentials: "same-origin", ...op
 
 let view;
 let moved = () => {}; // the bottom bar's slider and labels, once the book is open
+let opened = false; // from here on the person turns the pages: opening a book takes the e-readers nowhere
 let saveTimer;
 let warnAhead = () => {}; // heads-up before a heavy part
 let lastSaved = "";
@@ -128,7 +129,7 @@ function onRelocate({ detail }) {
   status.left = detail.time?.section != null ? Math.max(1, Math.round(detail.time.section)) : null;
   paintStatus();
   moved(detail);
-  save(detail.cfi, status.fraction, readerXPointer(detail));
+  save(detail.cfi, status.fraction, opened ? readerXPointer(detail) : "");
   sessionTurn(id, status.fraction, detail.cfi); // the reading log
   warnAhead(status.fraction);
   atEnd(status.fraction);
@@ -192,6 +193,7 @@ async function start() {
   $("#reader-toc-btn").onclick = () => openContents(view);
   $("#reader-settings-btn").onclick = () => openSettings(view);
   moved = bindBars(view, { id, api, info, here, closeMenu: () => toggleMenu(false) });
+  opened = true;
   // The menu shows for a moment when the book opens, so nobody has to guess where the way out is.
   toggleMenu(true);
   setTimeout(() => {
