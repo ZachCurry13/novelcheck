@@ -50,7 +50,7 @@ func (s *Server) pluginBookFor(b *store.Book) (pluginBook, bool) {
 
 // bareBook is what e-readers show of a book without a file to download.
 func bareBook(b *store.Book) pluginBook {
-	pb := pluginBook{ID: b.ID, Title: b.Title, Author: b.Author, Level: b.SpiceLevel, Stars: b.HCRating, Series: b.Series}
+	pb := pluginBook{ID: b.ID, Title: b.Title, Short: b.ShortTitle(), Author: b.Author, Level: b.SpiceLevel, Stars: b.HCRating, Series: b.Series}
 	if b.Series != "" && b.SeriesIndex > 0 {
 		pb.Series += " #" + strconv.FormatFloat(b.SeriesIndex, 'f', -1, 64)
 	}

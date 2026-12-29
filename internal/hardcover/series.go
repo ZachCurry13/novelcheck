@@ -90,3 +90,24 @@ func (c *Client) SeriesBooks(ctx context.Context, name, author string) ([]Series
 	}
 	return best, nil
 }
+
+// Released are the days books came out, by their numbers at Hardcover (a hundred at most); one it has no day of is left out.
+func (c *Client) Released(ctx context.Context, ids []int) (map[int]string, error) {
+	var d struct {
+		Books []struct {
+			ID       int    `json:"id"`
+			Released string `json:"release_date"`
+		} `json:"books"`
+	}
+	list, _ := json.Marshal(ids)
+	if err := c.do(ctx, `query { books(where: {id: {_in: `+string(list)+`}}) { id release_date } }`, &d); err != nil {
+		return nil, err
+	}
+	out := map[int]string{}
+	for _, b := range d.Books {
+		if _, err := time.Parse(time.DateOnly, b.Released); err == nil {
+			out[b.ID] = b.Released
+		}
+	}
+	return out, nil
+}

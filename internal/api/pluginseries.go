@@ -14,8 +14,9 @@ type nextBook struct {
 	pluginBook
 	Have     bool   `json:"have"`               // false: the family has no file of it to download
 	Filename string `json:"filename,omitempty"` // the file, when the book is on the reader that asks
-	Place    string `json:"place"`              // "#4", or "The Lost Logs #2" from a series that belongs to this one
-	N        int    `json:"n"`                  // the how manieth of the list in the order to read it, and of how many
+	Place    string `json:"place"`              // "Book 4", or "The Lost Logs #2" when more than one series belongs together
+	Missing  string `json:"missing,omitempty"`  // it isn't in the library, or not out yet: what is said of it
+	N        int    `json:"n"`                  // the how manieth to read, and of how many, those the family doesn't have counted
 	Of       int    `json:"of"`
 }
 
@@ -36,7 +37,7 @@ func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *n
 	}
 	b := &list[i]
 	device = strings.TrimSpace(device)
-	next := &nextBook{Place: b.Place, N: i + 1, Of: len(list), Filename: s.Store.DeviceFile(u.ID, device, b.ID)}
+	next := &nextBook{Place: b.Place, Missing: b.Missing, N: b.Nth, Of: list[len(list)-1].Nth, Filename: s.Store.DeviceFile(u.ID, device, b.ID)}
 	if next.pluginBook, next.Have = s.pluginBookFor(&b.Book); !next.Have {
 		next.pluginBook = bareBook(&b.Book)
 	}
@@ -45,7 +46,8 @@ func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *n
 }
 
 // handlePluginSeries: GET /kosync/plugin/series/{id}?device=name: the series of a book with those that belong with it, in the
-// order to read them. Each book has its place, what the person did with it, and what a search result has.
+// order to read them. Each book has its place, what the person did with it, and what a search result has. The numbers the family
+// has no book of are in gaps.
 func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 	u := s.kosyncUser(w, r)
 	if u == nil {
@@ -72,8 +74,11 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 	}
 	type row struct {
 		pluginHit
-		Place string `json:"place"`
-		Mine  string `json:"mine"` // finished, reading, queued or ""
+		Place   string `json:"place"`
+		Also    string `json:"also,omitempty"` // the place, when the number in front doesn't say it
+		Order   string `json:"order"`          // "4", and "4.1" for a novella after that
+		Missing string `json:"missing,omitempty"`
+		Mine    string `json:"mine"` // finished, reading, queued or ""
 	}
 	rows := make([]row, len(list))
 	for i, b := range list {
@@ -81,7 +86,7 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 		if !ok { // not in the library: its page has a way to ask for it
 			h = pluginHit{pluginBook: bareBook(&b.Book), NoFile: true}
 		}
-		rows[i] = row{h, b.Place, b.MyStatus}
+		rows[i] = row{h, b.Place, b.Also, b.Order, b.Missing, b.MyStatus}
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"name": name, "next": store.NextInSeries(list), "books": rows})
+	kosyncJSON(w, http.StatusOK, map[string]any{"name": name, "next": store.NextInSeries(list), "books": rows, "gaps": store.SeriesGaps(list)})
 }

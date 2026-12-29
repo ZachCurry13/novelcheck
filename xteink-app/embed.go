@@ -21,7 +21,7 @@ var files embed.FS
 
 // Version is the app's version. Raise it whenever a file in app/ changes: the app compares it with its own and offers to
 // update.
-const Version = "1.2.0"
+const Version = "1.3.0"
 
 // sleepFile is what the manifest calls the sleep screen.
 const sleepFile = "lockscreen.lua"

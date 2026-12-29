@@ -17,16 +17,16 @@ local SHOW = { { 'all', 'Show every book' }, { 'off', 'Only books not on this re
 function L.slim(books)
   local out = {}
   for i, b in ipairs(books or {}) do
-    out[i] = { id = b.id, title = b.title, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars,
-      place = b.place, mine = b.mine, there = b.there, own = b.own, series = b.series, queue = b.queue or b.status, after = b.after and L.slim({ b.after })[1], n = b.n, of = b.of }
+    out[i] = { id = b.id, title = b.title, short = b.short, author = b.author, format = b.format, size = b.size, level = b.level, url = b.url, stars = b.stars,
+      place = b.place, order = b.order, also = b.also, missing = b.missing, mine = b.mine, there = b.there, own = b.own, series = b.series, queue = b.queue or b.status, after = b.after and L.slim({ b.after })[1], n = b.n, of = b.of }
   end
   return out
 end
 
 -- series is "The Lost Logs #1" in width w: a long name is cut, but never the number
-function L.series(b, w)
-  local name, n = b.series:match('^(.-)( #[%d.]+)$')
-  return U.fit(name or b.series, 'small', w - U.width(n or '', 'small')) .. (n or '')
+function L.series(s, w)
+  local name, n = s:match('^(.-)( #[%d.]+)$')
+  return U.fit(name or s, 'small', w - U.width(n or '', 'small')) .. (n or '')
 end
 
 -- view is the list as the choices ask for it, and how many books it has without them
@@ -39,7 +39,7 @@ local function view(all, skip)
       out[#out + 1] = b
       local k = C.v.sort
       local author = (b.author or ''):gsub('%s*[;&].*$', '')
-      local key = k == 'title' and (b.title or ''):lower():gsub('^the ', ''):gsub('^an? ', '')
+      local key = k == 'title' and (b.short or b.title or ''):lower():gsub('^the ', ''):gsub('^an? ', '')
         or k == 'author' and (author:match(',') and author or (author:match('(%S+)%s*$') or '') .. ' ' .. author):lower()
         or k == 'low' and (b.level or 9) or k == 'high' and -(b.level or -1) or k == 'stars' and -(b.stars or 0) or 0
       keys[b] = { key, i }
@@ -91,28 +91,31 @@ end
 local function under(b)
   if b.taken then return 'In NovelCheck: ' .. b.taken end
   local t = { b.next and 'Read next' or nil }
-  local who = b.place or b.author or '' -- its place in the series says more there than the author
-  if who ~= '' then t[#t + 1] = who end
-  if b.level then t[#t + 1] = 'Spice level ' .. b.level elseif b.id then t[#t + 1] = 'not rated yet' end
+  if not b.order and (b.author or '') ~= '' then t[#t + 1] = b.author end -- a series mostly has one
+  if b.missing then t[#t + 1] = b.missing elseif b.level then t[#t + 1] = 'Spice level ' .. b.level elseif b.id then t[#t + 1] = 'not rated yet' end
   return table.concat(t, ' · ')
 end
 
--- row draws a book: what can be done with it is on the right
+-- row draws a book: what can be done with it is on the right, and in the list of a series its number is on the left. One without
+-- an id is a number of the series that nobody knows a book for.
 function L.row(b, y, o)
   local side, get = not o.editing and o.side and o.side(b) or nil, nil
   if o.editing then get = { 'Remove', 104, function() o.remove(b) end, 'small' }
-  elseif side then get = nil
+  elseif side or not b.id then get = nil
   elseif D.now == b.id then side = D.part > 0 and math.floor(D.part * 100) .. '%' or 'Getting…'
   elseif D.have(b) then side = 'On reader'
   elseif D.waits(b) then side = 'Waiting'
-  elseif not b.url then side = 'No file'
+  elseif not b.url then side = not b.missing and 'No file' or nil
   elseif not D.opens(b.format) then side = b.format:upper()
   else get = { 'Get', 84, function() D.get(b) end } end
-  local w = U.W - 2 * U.M - (get and get[2] + 14 or U.width(side or '', 'small') + 14)
-  local three = (b.series or '') ~= '' and not b.place and not b.taken
-  U.text(U.M, y + (three and 5 or 14), U.fit(b.title, 'medium', w, true), 'medium', true)
-  U.text(U.M, y + (three and 32 or 44), U.fit(under(b), 'small', w), 'small')
-  if three then U.text(U.M, y + 54, L.series(b, w), 'small') end
+  local place, x = not b.taken and (b.place or b.series) or '', U.M
+  if b.order then place, x = b.also or '', U.M + 56 end
+  local w = U.W - U.M - x - (get and get[2] + 14 or U.width(side or '', 'small') + 14)
+  local three = place ~= ''
+  if b.order then U.text(U.M, y + (three and 5 or 14), b.order, 'medium', true) end
+  U.text(x, y + (three and 5 or 14), U.fit(b.short or b.title, 'medium', w, not b.missing), 'medium', not b.missing)
+  U.text(x, y + (three and 32 or 44), U.fit(under(b), 'small', w), 'small')
+  if three then U.text(x, y + 54, L.series(place, w), 'small') end
   if side then U.right(U.W - U.M, y + 30, side, 'small') end
   U.line(y + 79)
   U.hit(0, y, U.W, L.ROW, function() o.tap(b) end)

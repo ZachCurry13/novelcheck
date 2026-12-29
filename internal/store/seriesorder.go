@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
+	"time"
+
+	"github.com/zachcurry13/novelcheck/internal/titles"
 )
 
 // Series that belong together: "Tidewater", "Tidewater: The Lost Logs" with the novellas, "Tidewater Reborn" with what came after.
@@ -101,7 +103,6 @@ func (s *Store) SeriesInOrder(name string, u *User) (string, []SeriesBook, error
 		first = cmp.Or(first, n)
 		for i := range books {
 			books[i].Side = sideOf(first, n)
-			books[i].Place = placeOf(books[i].Side, books[i].SeriesIndex)
 		}
 		numbered := books
 		if i := slices.IndexFunc(books, func(b SeriesBook) bool { return b.SeriesIndex == 0 }); i >= 0 { // they come last
@@ -119,7 +120,33 @@ func (s *Store) SeriesInOrder(name string, u *User) (string, []SeriesBook, error
 		at[k] = len(lists)
 		lists = append(lists, numbered)
 	}
-	return cmp.Or(first, name), byDay(append(lists, loose...)), nil
+	name, list := cmp.Or(first, name), byDay(append(lists, loose...))
+	mixed := slices.ContainsFunc(list, func(b SeriesBook) bool { return b.Side != "" })
+	var owned []SeriesBook
+	for i := range list {
+		b := &list[i]
+		if mixed {
+			b.Named = cmp.Or(b.Side, name)
+		}
+		b.Place, b.Short = placeOf(b.Named, b.SeriesIndex), b.ShortTitle()
+		if b.Owned {
+			owned = append(owned, *b)
+		} else {
+			b.Missing = missing(b.Released, time.Now())
+		}
+	}
+	here := listed(owned) // a book that was only looked up and came into the library since, under another title
+	list = slices.DeleteFunc(list, func(b SeriesBook) bool { return !b.Owned && b.MyStatus == "" && here(b.Series, b.SeriesIndex, b.Title) })
+	SeriesGaps(list) // gives them their numbers
+	return name, list, nil
+}
+
+// ShortTitle is a book's title without its series in front ("" when it has none there), for lists that name the series beside it.
+func (b *Book) ShortTitle() string {
+	if t := titles.WithoutSeries(b.Title, b.Series, b.SeriesIndex); t != b.Title {
+		return t
+	}
+	return ""
 }
 
 // byDay fits lists of books together by the days the books came out, each in its own order. A day later than the next book's is
@@ -158,32 +185,4 @@ func byDay(lists [][]SeriesBook) []SeriesBook {
 		lists[best] = lists[best][1:]
 	}
 	return out
-}
-
-// sideOf is what a series is called beside the one it is named after: "The Lost Logs", or "" for that one itself.
-func sideOf(first, series string) string {
-	if slices.Equal(seriesKey(series), seriesKey(first)) {
-		return ""
-	}
-	if n := len(first); len(series) > n && strings.EqualFold(series[:n], first) {
-		return strings.TrimLeft(series[n:], " :,–—-")
-	}
-	return series
-}
-
-// placeOf is a book's place in the list: "#4", or "The Lost Logs #2".
-func placeOf(side string, index float64) string {
-	if index > 0 {
-		side += " #" + strconv.FormatFloat(index, 'f', -1, 64)
-	}
-	return strings.TrimSpace(side)
-}
-
-// ReleasedInSeries keeps the days a series' books came out, as someone else's list has them (from Hardcover).
-func (s *Store) ReleasedInSeries(series string, entries []SeriesFill) {
-	for _, e := range entries {
-		if e.Released != "" {
-			_, _ = s.DB.Exec(`UPDATE books SET hc_released = ? WHERE LOWER(series) = LOWER(?) AND series_index = ?`, e.Released, series, e.Position)
-		}
-	}
 }

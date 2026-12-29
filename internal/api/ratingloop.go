@@ -143,6 +143,8 @@ func (s *Server) RatingLoop(ctx context.Context) {
 			s.Store.RecheckGenres(true)
 			_ = s.Store.SetSetting(hcGenresKey, "3")
 		}
+		s.FillSeries(ctx)
+		s.FillDays(ctx)
 		if n := s.FillRatings(ctx, 800); n > 0 {
 			log.Printf("hardcover ratings: %d books rated", n)
 		}

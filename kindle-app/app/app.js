@@ -261,7 +261,8 @@ function collectionRow(b) {
 
 function row(b) {
   if (b.collection) return collectionRow(b);
-  var r = el("div", "row");
+  var r = el("div", b.missing ? "row missing" : "row");
+  if (b.order) r.appendChild(el("div", "num", b.order)); // its number, in the list of a series
   if (b.id) { // a small cover; the book's page has the big one
     var th = el("img", "thumb");
     th.alt = "";
@@ -269,13 +270,14 @@ function row(b) {
     cover(th, b.id, "s");
   }
   var what = el("div", "what");
-  what.appendChild(el("div", "title", b.title));
-  what.appendChild(el("div", "by", b.author));
+  what.appendChild(el("div", "title", b.short || b.title));
+  if (b.author) what.appendChild(el("div", "by", b.author));
   var more = [];
   if (b.next) more.push("Read next");
   if (b.mine === "finished") more.push("Read");
   if (b.mine === "reading") more.push("Reading");
-  if (b.place || b.series) more.push(b.place || b.series);
+  if (b.order ? b.also : b.series) more.push(b.order ? b.also : b.series);
+  if (b.missing) more.push(b.missing);
   if (b.stars) more.push("\u2605 " + (Math.round(b.stars * 10) / 10));
   if (b.genres && b.genres.length) more.push(b.genres.join(", "));
   if (more.length) what.appendChild(el("div", "meta", more.join(" \u00b7 ")));
@@ -285,6 +287,10 @@ function row(b) {
     meta.appendChild(document.createTextNode((b.format === "cloud" ? " In your Amazon library" : b.percent > 0 ? " " + Math.round(b.percent * 100) + "% read" : "")));
     what.appendChild(meta);
     if (b.id) what.onclick = function () { details(b.id); };
+    r.appendChild(what);
+    return r;
+  }
+  if (!b.id) { // a number of a series nobody knows a book for
     r.appendChild(what);
     return r;
   }

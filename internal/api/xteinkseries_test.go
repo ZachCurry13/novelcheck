@@ -16,9 +16,17 @@ func TestXteinkSeries(t *testing.T) {
 		title, series, day string
 		n                  float64
 	}{{"The Far Shore", "Tidewater", "2014-03-04", 3}, {"The Glass Harbor", "Tidewater", "2010-08-03", 1}, {"The Iron Quay", "Tidewater", "2011-08-23", 2},
-		{"Salt Letters", "Tidewater: The Lost Logs", "2011-07-26", 1}, {"Low Water", "Tidewater: The Lost Logs", "2012-02-28", 2}} {
+		{"Salt Letters", "Tidewater: The Lost Logs", "2011-07-26", 1}, {"The Lost Logs: Low Water", "Tidewater: The Lost Logs", "2012-02-28", 3}} {
 		x.book(b.title, "Mara Ellison", b.series, b.n, "epub", 3<<10, 1)
 		_, _ = x.st.DB.Exec(`UPDATE books SET published = ? WHERE id = ?`, b.day, x.ids[b.title])
+	}
+	// Two more that Hardcover knows of: the library doesn't have the one, and the other isn't out yet.
+	for series, b := range map[string]store.SeriesFill{"Tidewater: The Lost Logs": {Position: 4, Title: "The Slack Tide", Released: "2013-05-07"},
+		"Tidewater": {Position: 4, Title: "High Water", Released: "2099-05-05"}} {
+		if n, err := x.st.AddSeriesBooks(series, "Mara Ellison", []store.SeriesFill{b}); n != 1 || err != nil {
+			t.Fatal(n, err)
+		}
+		x.st.ReleasedInSeries(series, []store.SeriesFill{b})
 	}
 	_ = x.st.SetFinishedOn(u.ID, x.ids["The Glass Harbor"], "2026-10-01")
 	x.st.SaveStoryEnd(store.StoryEndToFind{BookID: x.ids["Salt Letters"]}, 0.85)

@@ -33,6 +33,8 @@ input { width: 68%; box-sizing: border-box; vertical-align: middle; min-height: 
 .row .what { overflow: hidden; }
 .row .act { float: right; margin-left: 0.625rem; }
 .title { font-weight: bold; }
+.num { float: left; width: 3rem; font-size: 1.5rem; font-weight: bold; }
+.missing .title { font-weight: normal; }
 .by, .meta { font-size: 1.0625rem; }
 .book img { float: left; width: 9.375rem; margin: 0 0.875rem 0.625rem 0; border: 0.0625rem solid #000; }
 .book h2 { margin: 0 0 0.25rem; font-size: 1.5rem; }

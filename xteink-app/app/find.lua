@@ -137,17 +137,20 @@ function F.collections()
   end)
 end
 
--- series is a book's series in the order to read it, with the novellas and sequels that belong to it, open at the next one
+-- series is a book's series in the order to read it, with the novellas and sequels that belong to it and the ones that are
+-- missing, open at the next one
 function F.series(b)
   local o
   o = L.screen({ title = 'The series in order', heading = 'One moment…', plain = true, path = '/kosync/plugin/series/' .. b.id .. '?' .. N.dev(),
     pick = function(d)
       local list = L.slim(d.books)
+      for _, g in ipairs(d.gaps or {}) do table.insert(list, math.min(g.at, #list + 1), { title = g.place, order = g.order, missing = g.missing }) end
       o.heading = d.name
       for i, x in ipairs(list) do if x.id == d.next then x.next, o.start = true, i end end
       return list
     end,
-    side = function(x) return x.mine == 'finished' and 'Read' or x.mine == 'reading' and 'Reading' or nil end })
+    side = function(x) return x.mine == 'finished' and 'Read' or x.mine == 'reading' and 'Reading' or nil end,
+    tap = function(x) if x.id then book(x) else A.say('Look for it in NovelCheck on your phone.') end end })
   return o
 end
 

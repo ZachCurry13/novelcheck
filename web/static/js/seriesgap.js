@@ -8,11 +8,11 @@ export const isNovella = (b) => (b.series_index && b.series_index % 1 !== 0) || 
 
 export const novellaChip = (b) => (isNovella(b) ? `<span class="chip-pending" title="A shorter side story, not one of the full novels">Novella, not a full novel</span>` : "");
 
-// gap is {series, n, place}: a number of the series, or of one that belongs to it ("The Lost Logs #4")
+// gap is {series, n, place, order, missing}: a number of the series, or of one that belongs to it ("The Lost Logs #4"), which has
+// another one in the list (4.1)
 export function gapRow(gap, canSearch) {
-  const main = gap.place.startsWith("#");
   return `<li class="rounded-xl border border-dashed border-slate-700 p-3 text-sm text-slate-400" data-gap="${esc(`${gap.series} ${gap.n}`)}">
-    <div class="flex items-center gap-3"><span class="w-8 shrink-0 text-center font-semibold">${main ? esc(gap.place) : ""}</span><span class="flex-1">${main ? "" : `${esc(gap.place)}: `}Not in your libraries</span>
+    <div class="flex items-center gap-3"><span class="w-8 shrink-0 text-center font-semibold">${gap.order}</span><span class="flex-1">${esc(gap.place)}: ${esc(gap.missing)}</span>
     ${canSearch ? `<button type="button" data-gapfind class="btn-secondary py-1 text-sm">Find it</button>` : ""}</div><div data-gaphost class="mt-2 hidden"></div></li>`;
 }
 

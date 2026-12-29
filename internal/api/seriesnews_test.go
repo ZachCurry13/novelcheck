@@ -22,6 +22,7 @@ func TestSeriesNews(t *testing.T) {
 	book, _ := st.UpsertBook("Fourth Wing (The Empyrean #1)", "Rebecca Yarros", "", "")
 	_ = st.Enqueue(u.ID, book)
 	_, _ = st.DB.Exec(`UPDATE queue_items SET status = 'finished' WHERE book_id = ?`, book)
+	_, _ = st.AddSeriesBooks("The Empyrean", "Rebecca Yarros", []store.SeriesFill{{Position: 2, Title: "Iron Flame"}}) // known, which isn't having it
 	looked := 0
 	lookup := func(_ context.Context, name, author string) ([]hardcover.SeriesEntry, error) {
 		looked++

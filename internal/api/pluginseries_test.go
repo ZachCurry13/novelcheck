@@ -22,7 +22,7 @@ func TestSeriesForReaders(t *testing.T) {
 		title, series, day string
 		n                  float64
 	}{{"The Glass Harbor", "Tidewater", "2010-08-03", 1}, {"The Iron Quay", "Tidewater", "2011-08-23", 2}, {"Salt Letters", "Tidewater: The Lost Logs", "2011-07-26", 1},
-		{"Alone", "", "", 0}} {
+		{"The Lost Logs: The Pilot", "Tidewater: The Lost Logs", "2015-04-21", 3}, {"Alone", "", "", 0}} {
 		id, _ := st.UpsertBook(b.title, "Mara Ellison", "", "")
 		_ = st.AddCopy(cal, id, "/c/"+b.title+".epub", "epub", b.title)
 		_, _ = st.DB.Exec(`UPDATE books SET series = ?, series_index = ?, published = ? WHERE id = ?`, b.series, b.n, b.day, id)
@@ -65,21 +65,30 @@ func TestSeriesForReaders(t *testing.T) {
 	if next := finish("The Glass Harbor", false); next != nil {
 		t.Fatalf("an app that can only download: %v", next)
 	}
-	if next, _ := finish("The Glass Harbor", true).(map[string]any); next["title"] != "Salt Letters" || next["filename"] != "salt.epub" || next["place"] != "The Lost Logs #1" {
+	if next, _ := finish("The Glass Harbor", true).(map[string]any); next["title"] != "Salt Letters" || next["filename"] != "salt.epub" || next["place"] != "The Lost Logs #1" ||
+		next["n"] != 2.0 || next["of"] != 5.0 { // with the one the family doesn't have
 		t.Fatalf("the next one: %v", next)
 	}
 	code, list := send("GET", "/series/"+itoa(ids["The Iron Quay"])+"?device=Reader", nil)
 	books, _ := list["books"].([]any)
-	if code != 200 || list["name"] != "Tidewater" || len(books) != 3 || int64(list["next"].(float64)) != ids["Salt Letters"] {
+	if code != 200 || list["name"] != "Tidewater" || len(books) != 4 || int64(list["next"].(float64)) != ids["Salt Letters"] {
 		t.Fatalf("the series: %d %v", code, list)
 	}
 	for i, want := range []struct {
 		title, place, mine string
 		here               bool
-	}{{"The Glass Harbor", "#1", "finished", true}, {"Salt Letters", "The Lost Logs #1", "queued", true}, {"The Iron Quay", "#2", "", false}} {
-		if b := books[i].(map[string]any); b["title"] != want.title || b["place"] != want.place || b["mine"] != want.mine || b["on_device"] != want.here {
+		order              string
+		also, short        any
+	}{{"The Glass Harbor", "Tidewater #1", "finished", true, "1", nil, nil}, {"Salt Letters", "The Lost Logs #1", "queued", true, "1.1", "The Lost Logs #1", nil},
+		{"The Iron Quay", "Tidewater #2", "", false, "2", nil, nil}, {"The Lost Logs: The Pilot", "The Lost Logs #3", "", false, "2.2", "The Lost Logs #3", "The Pilot"}} {
+		if b := books[i].(map[string]any); b["title"] != want.title || b["place"] != want.place || b["mine"] != want.mine || b["on_device"] != want.here ||
+			b["order"] != want.order || b["also"] != want.also || b["short"] != want.short {
 			t.Errorf("%d: %v", i, b)
 		}
+	}
+	if gaps, _ := list["gaps"].([]any); len(gaps) != 1 || gaps[0].(map[string]any)["place"] != "The Lost Logs #2" || gaps[0].(map[string]any)["order"] != "2.1" ||
+		gaps[0].(map[string]any)["at"] != 4.0 {
+		t.Errorf("the missing one: %v", list["gaps"])
 	}
 	if code, _ := send("GET", "/series/"+itoa(ids["Alone"]), nil); code != 404 {
 		t.Errorf("a book without a series: %d", code)

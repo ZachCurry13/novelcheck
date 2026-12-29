@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -26,7 +27,7 @@ func (s *Server) handleSeriesList(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSeries returns one series (?name=): its books in order, the gaps and
-// the book to read next.
+// the book to read next (?after=id: after that one).
 func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	if name == "" {
@@ -48,8 +49,12 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 			with = append(with, b.Side)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": name, "with": with, "books": books,
-		"gaps": store.SeriesGaps(books), "next": store.NextInSeries(books)})
+	next := store.NextInSeries(books)
+	after := r.URL.Query().Get("after")
+	if i := slices.IndexFunc(books, func(b store.SeriesBook) bool { return strconv.FormatInt(b.ID, 10) == after }); i >= 0 {
+		next = store.NextAfter(books, i)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": name, "with": with, "books": books, "gaps": store.SeriesGaps(books), "next": next})
 }
 
 // handleSameAs makes this book and another one ({"other_id"}) one book, and
@@ -101,13 +106,7 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	defer s.rcache.bump()
 	c, found, added := &hardcover.Client{Token: token, URL: hardcoverURL}, 0, 0
-	done := map[string]bool{}
-	for _, b := range books {
-		n := b.Series
-		if done[strings.ToLower(n)] {
-			continue
-		}
-		done[strings.ToLower(n)] = true
+	for _, n := range seriesNames(books) {
 		author := s.Store.SeriesAuthor(n)
 		entries, err := c.SeriesBooks(ctx, n, author)
 		if err != nil {
@@ -123,6 +122,53 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 		found, added = found+len(entries), added+more
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"found": found, "added": added})
+}
+
+// seriesNames are the series a list has books of.
+func seriesNames(books []store.SeriesBook) (names []string) {
+	for _, b := range books {
+		if !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, b.Series) }) {
+			names = append(names, b.Series)
+		}
+	}
+	return names
+}
+
+// FillSeries completes the series someone is reading or has on a Nightstand, each once a week, as "Find the missing books" does
+// for one: whoever opens the list sees what there is of the series, and what comes next.
+func (s *Server) FillSeries(ctx context.Context) {
+	token := s.Store.RatingsToken()
+	if token == "" {
+		return
+	}
+	c, added := &hardcover.Client{Token: token, URL: hardcoverURL}, 0
+	defer func() {
+		if added > 0 {
+			s.rcache.bump()
+			log.Printf("hardcover: %d missing books found for the series on the Nightstands", added)
+		}
+	}()
+	for _, name := range s.Store.NightstandSeries() {
+		_, books, err := s.Store.SeriesInOrder(name, nil)
+		if err != nil {
+			continue
+		}
+		for _, n := range seriesNames(books) {
+			if !s.Store.SeriesDue("fill: "+strings.ToLower(n), time.Now()) {
+				continue
+			}
+			author := s.Store.SeriesAuthor(n)
+			entries, err := c.SeriesBooks(ctx, n, author)
+			if err != nil {
+				log.Printf("hardcover: the books of a series: %v", err)
+				return
+			}
+			fills := seriesFills(entries)
+			more, _ := s.Store.AddSeriesBooks(n, author, store.Lacking(n, fills, books))
+			s.Store.ReleasedInSeries(n, fills)
+			added += more
+		}
+	}
 }
 
 // seriesFills is Hardcover's list of a series in the store's form.

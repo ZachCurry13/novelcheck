@@ -50,27 +50,28 @@ async function renderOne(view, state, name) {
   const queueOn = on(state.user, "queue");
   const rows = data.books.flatMap((b) => [...data.gaps.filter((gap) => gap.before === b.id).map((gap) => ({ gap })), { b }]);
   const read = data.books.filter((b) => b.my_status === "finished").length;
+  const here = data.books.filter((b) => b.owned).length;
   const status = (b) => ({ finished: `<span class="chip-none">✓ Read</span>`, reading: `<span class="chip-busy">▶ Reading</span>`,
     queued: `<span class="chip-cat">On your Nightstand</span>` })[b.my_status] || "";
   view.innerHTML = `${shelfTabsHTML("series")}
     <a href="#/series" class="mb-2 inline-block text-sm text-slate-400 hover:text-white">← All series</a>
     <h1 class="page-title">${esc(data.name)}</h1>
-    <p class="mb-4 text-sm text-slate-400">${data.books.length} book${data.books.length === 1 ? "" : "s"} in your libraries${read ? ` · you've read ${read}` : ""}
+    <p class="mb-4 text-sm text-slate-400">${here} book${here === 1 ? "" : "s"} in your libraries${read ? ` · you've read ${read}` : ""}
       ${data.with.length ? `· in the order to read them, with ${esc(names(data.with))}` : `· <a href="#/library?series=${encodeURIComponent(data.name)}" class="underline">show them in the Library</a>`}</p>
     <div class="mb-4"><button type="button" data-fill class="btn-secondary py-1 text-sm" title="Looks the series up at Hardcover and adds the books you don't have, so you can request them or find them at your library">Find the missing books</button>
       <span id="fill-note" class="ml-2 text-xs text-slate-400"></span></div>
     <ol id="books" class="space-y-2">${rows.map(({ b, gap }) => gap
       ? gapRow(gap, !state.user.role.startsWith("restricted"))
       : `<li class="card flex gap-3 p-3 ${b.id === data.next ? "ring-2 ring-indigo-500" : ""}" data-book="${b.id}">
-          <span class="w-8 shrink-0 pt-1 text-center font-semibold text-slate-400">${b.place.startsWith("#") ? esc(b.place) : b.place ? "" : "–"}</span>
+          <span class="w-8 shrink-0 pt-1 text-center font-semibold text-slate-400">${b.order}</span>
           <button type="button" data-open class="shrink-0">${coverImg(b.id, "h-20 w-14")}</button>
           <div class="min-w-0 flex-1 space-y-1">
             ${b.id === data.next ? `<p class="text-xs font-medium text-indigo-300">Next up</p>` : ""}
-            ${b.place && !b.place.startsWith("#") ? `<p class="text-xs text-slate-400">${esc(b.place)}</p>` : ""}
-            <button type="button" data-open class="text-left font-semibold leading-snug line-clamp-2">${esc(b.title)}</button>
+            ${b.also ? `<p class="text-xs text-slate-400">${esc(b.also)}</p>` : ""}
+            <button type="button" data-open class="text-left font-semibold leading-snug line-clamp-2">${esc(b.short || b.title)}</button>
             <p class="truncate text-xs text-slate-400">${esc(b.author || "")}</p>
-            <div class="flex flex-wrap gap-1">${classChip(b)} ${novellaChip(b)} ${contentIcons(b)} ${status(b)} ${b.owned === false ? `<span class="chip-pending">Not in a library</span>` : ""}</div>
-            ${b.owned === false ? `<div class="flex flex-wrap items-center gap-2"><button type="button" data-wish class="btn-secondary py-1 text-sm">Request it</button>${queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}<span data-libby="${b.id}" class="flex flex-wrap gap-1"></span></div>`
+            <div class="flex flex-wrap gap-1">${classChip(b)} ${novellaChip(b)} ${contentIcons(b)} ${status(b)} ${b.missing ? `<span class="chip-pending">${esc(b.missing)}</span>` : ""}</div>
+            ${b.missing ? `<div class="flex flex-wrap items-center gap-2"><button type="button" data-wish class="btn-secondary py-1 text-sm">Request it</button>${queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}<span data-libby="${b.id}" class="flex flex-wrap gap-1"></span></div>`
               : queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}
           </div></li>`).join("")}</ol>`;
   markLibby(view); // 📚 🎧 is it at your library? (the books you don't have)

@@ -25,9 +25,17 @@ type SeriesSummary struct {
 type SeriesBook struct {
 	Book
 	MyStatus  string `db:"my_status" json:"my_status"` // "", queued, reading or finished
-	Published string `db:"published" json:"-"`         // the day it came out ("" = unknown)
+	Published string `db:"published" json:"published"` // the day it came out ("" = unknown): Calibre's, and from SeriesBooks on the best one known
+	Released  string `db:"released" json:"-"`          // … by Hardcover
 	Side      string `db:"-" json:"-"`                 // the series that has it when it isn't the main one of the list ("The Lost Logs")
-	Place     string `db:"-" json:"place"`             // "#4", or "The Lost Logs #2"
+	Named     string `db:"-" json:"-"`                 // what its number is of, in a list of more than one series
+	Place     string `db:"-" json:"place"`             // "Book 4" or "#4.5", and "Tidewater #4" or "The Lost Logs #2" in a list of more than one series
+	Order     string `db:"-" json:"order"`             // its number in the list: "4", and "4.1" for a novella after that (see counter)
+	Also      string `db:"-" json:"also,omitempty"`    // its place, when that number doesn't say it
+	Nth       int    `db:"-" json:"-"`                 // the how manieth to read it is, those the family doesn't have counted
+	Short     string `db:"-" json:"short,omitempty"`   // see ShortTitle
+	Owned     bool   `db:"owned" json:"owned"`         // in one of the family's libraries; false: only looked up
+	Missing   string `db:"-" json:"missing,omitempty"` // then what is said of it: it isn't here, or when it comes out
 }
 
 // seriesWhere is the series' books the family has that the viewer may see.
@@ -101,44 +109,15 @@ func (s *Store) SeriesBooks(name string, u *User) ([]SeriesBook, error) {
 	where, args := seriesWhere(u)
 	where = strings.Replace(where, " AND "+ownedCond, " AND ("+ownedCond+" OR EXISTS (SELECT 1 FROM catalog_books lk JOIN catalogs lc ON lc.id = lk.catalog_id WHERE lk.book_id = b.id AND lc.name = '"+LookedUpCatalog+"'))", 1)
 	out := []SeriesBook{}
-	err := s.DB.Select(&out, `SELECT `+bookCols+derivedCols+`, '' AS catalogs, COALESCE(NULLIF(b.hc_released, ''), b.published) AS published,
+	err := s.DB.Select(&out, `SELECT `+bookCols+derivedCols+`, '' AS catalogs, b.hc_released AS released, b.published, `+ownedCond+` AS owned,
 		COALESCE((SELECT IIF(q.status != 'reading' AND `+haveRead+`, 'finished', q.status) FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?),
 			IIF(`+haveRead+`, 'finished', '')) AS my_status
 		FROM books b WHERE LOWER(b.series) = LOWER(?)`+where+` ORDER BY b.series_index = 0, b.series_index, sort_title(b.title)`,
 		append([]any{viewerID(u), viewerID(u), viewerID(u), strings.TrimSpace(name)}, args...)...)
+	for i := range out {
+		out[i].Published = dayOut(out[i].Released, out[i].Published)
+	}
 	return out, err
-}
-
-// SeriesGap is a number of a series that no book here has.
-type SeriesGap struct {
-	Series string `json:"series"`
-	N      int    `json:"n"`
-	Place  string `json:"place"`  // as a book's
-	Before int64  `json:"before"` // the book of the list it comes in front of
-}
-
-// SeriesGaps are the whole numbers from 1 to the highest one the family has that no book of the series carries (books the
-// family doesn't have), for each series in the list.
-func SeriesGaps(books []SeriesBook) []SeriesGap {
-	have := map[string]map[int]bool{}
-	for _, b := range books {
-		k := strings.Join(seriesKey(b.Series), " ")
-		if have[k] == nil {
-			have[k] = map[int]bool{0: true}
-		}
-		have[k][int(math.Floor(b.SeriesIndex))] = true
-	}
-	gaps := []SeriesGap{}
-	for _, b := range books {
-		mine := have[strings.Join(seriesKey(b.Series), " ")]
-		for n := 1; n < int(b.SeriesIndex) && len(gaps) < 50; n++ {
-			if !mine[n] {
-				mine[n] = true
-				gaps = append(gaps, SeriesGap{b.Series, n, placeOf(b.Side, float64(n)), b.ID})
-			}
-		}
-	}
-	return gaps
 }
 
 // NextInSeries is the book to read next: the first unread one after the furthest the viewer has finished or is reading, or the
@@ -154,18 +133,25 @@ func NextInSeries(books []SeriesBook) int64 {
 }
 
 // NextAfter is the first unread book after one of the list (its index, -1 for the start); 0 when there's none. Someone who has
-// passed over the novellas of a series so far isn't sent to the next of them.
+// passed over the novellas so far (a series of their own, or "#2.5") isn't sent to the next of them, and nobody who hasn't begun
+// with them is sent to one that isn't here.
 func NextAfter(books []SeriesBook, after int) int64 {
-	passed, begun := map[string]bool{}, map[string]bool{}
+	type kind struct {
+		series string
+		half   bool
+	}
+	of := func(b SeriesBook) kind { return kind{b.Series, b.SeriesIndex != math.Trunc(b.SeriesIndex)} }
+	passed, begun := map[kind]bool{}, map[kind]bool{}
 	for i, b := range books {
 		if b.MyStatus != "" {
-			begun[b.Series] = true
+			begun[of(b)] = true
 		} else if i <= after {
-			passed[b.Series] = true
+			passed[of(b)] = true
 		}
 	}
 	for _, b := range books[after+1:] {
-		if b.MyStatus != "finished" && (begun[b.Series] || !passed[b.Series]) {
+		k := of(b)
+		if b.MyStatus != "finished" && (begun[k] || !passed[k] && (b.Owned || b.Side == "" && !k.half)) {
 			return b.ID
 		}
 	}

@@ -14,7 +14,7 @@ tap('Reading')
 shows('35%')
 shows('Tidewater: The Lost Logs #1 >')
 shows('Next in the series')
-shows('3 of 5')
+shows('3 of 8')
 shows('The Iron Quay')
 draw('63-reading')
 tap('Tidewater: The Lost Logs #1 >')
@@ -29,7 +29,7 @@ open()
 shows('Finished “Salt Letters”')
 touch(24 + 4 * 88 + 40, 470)
 reader:idle()
-shows('Read next: #2')
+shows('Read next: Tidewater #2')
 shows('The Iron Quay')
 draw('58-read-next')
 hides('Get')
@@ -49,12 +49,27 @@ local order = {}
 for _, t in ipairs(canvas.texts) do order[#order + 1] = t.s end
 order = table.concat(order, '\n')
 local at = 0
-for _, s in ipairs({ 'The Glass Harbor', '#1', 'Salt Letters', 'The Lost Logs #1', 'The Iron Quay', 'Read next', 'Low Water', 'The Lost Logs #2', 'The Far Shore', '#3' }) do
+for _, s in ipairs({ '1\nThe Glass Harbor\n', '1.1\nSalt Letters\n', 'The Lost Logs #1', '2\nThe Iron Quay\nRead next', '2.1\nThe Lost Logs #2\nNot in your library',
+  '2.2\nLow Water\n', 'The Lost Logs #3', 'Get', '2.3\nThe Slack Tide\nNot in your library', 'The Lost Logs #4', '3\nThe Far Shore\n' }) do
   local next = order:find(s, at + 1, true)
   assert(next, s .. ' is not where it should be:\n' .. order)
   at = next
 end
 hides('Sort')
+hides('Tidewater #1') -- the number in front says it
+tap('The Lost Logs #2') -- a number nobody knows a book for
+shows('Look for it in NovelCheck on your phone.')
+tap('The Slack Tide')
+shows('Ask for the ebook')
+key('back')
+tap('Get') -- the reader has it under its whole title
 tap('Low Water')
-shows('Tidewater: The Lost Logs #2')
+shows('The Lost Logs: Low Water')
+shows('Read it')
+key('back')
+find('High Water')
+shows('Tidewater #4')
+key('back')
+shows('Comes out May 5, 2099')
+draw('64-series-end')
 close()

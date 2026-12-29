@@ -37,7 +37,8 @@ function V.screen()
       if r and (percent >= 100 or F.over(r)) then return end
       local there, last = b.there or {}, r and (r.last or (R.find(r.title, r.author) or {}).last) or ''
       if (there.day or '') > last then last = there.day end
-      cards[#cards + 1] = { b = b, r = r, n = #cards, now = r ~= nil and r == now, title = b.title or r.title, author = b.author or r and r.author or '',
+      cards[#cards + 1] = { b = b, r = r, n = #cards, now = r ~= nil and r == now, title = b.title or r.title, short = b.short or b.title or r.title,
+        author = b.author or r and r.author or '',
         here = r ~= nil or D.have(b), percent = r and percent or there.percent or 0, last = last }
     end
     local mine
@@ -55,7 +56,7 @@ function V.screen()
     for i, c in ipairs(cards) do
       if c.b.after and not after then
         after = c.b.after
-        after.head = i == 1 and 'Next in the series' or 'Next after ' .. c.title
+        after.head = i == 1 and 'Next in the series' or 'Next after ' .. c.short
       end
     end
     if now and not (cards[1] and cards[1].now) then now = nil end -- it is over
@@ -69,24 +70,24 @@ function V.screen()
       if r and r.id then P.reader(r.id, b.id) else P.book(b.id) end
     end
     U.box(16, y, 448, HIGH - 8, 2)
-    U.cover(r and P.get('r' .. tostring(r.id)) or P.get('b' .. tostring(b.id)), 28, y + 12, 93, 140, c.title)
+    U.cover(r and P.get('r' .. tostring(r.id)) or P.get('b' .. tostring(b.id)), 28, y + 12, 93, 140, c.short)
     U.hit(16, y, 448, HIGH - 8, function()
       if not c.here then return require('book').open(b) end
       require('open')({ id = b.id, title = c.title, author = c.author, own = b.own, reader = r and r.id, percent = c.percent, there = b.there })
     end)
     local x, w, top = 135, 317, y + 10
-    if U.width(c.title, 'large', true) <= w then
-      U.text(x, top, c.title, 'large', true)
+    if U.width(c.short, 'large', true) <= w then
+      U.text(x, top, c.short, 'large', true)
       U.text(x, top + 35, U.fit(c.author, 'medium', w), 'medium')
       top = top + 66
     else
-      top = top + U.para(x, top, w, c.title, 'medium', 2, true)
+      top = top + U.para(x, top, w, c.short, 'medium', 2, true)
       U.text(x, top, U.fit(c.author, 'small', w), 'small')
       top = top + 23
     end
     local lines, far = {}, c.here and R.further(b.there, c.percent) or not c.here and b.there
     if (b.series or '') ~= '' then
-      lines[1] = L.series(b, w - 20) .. ' >'
+      lines[1] = L.series(b.series, w - 20) .. ' >'
       U.hit(x, top - 6, w, 30, function() A.go(require('find').series(b)) end)
     end
     if far then lines[#lines + 1] = far.percent .. '% on ' .. far.device end

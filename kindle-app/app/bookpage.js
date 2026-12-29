@@ -147,6 +147,10 @@ function showSeries(id) {
     if (state.list !== "series") state.was = { list: state.list, books: state.books, header: state.header, page: state.page };
     state.list = "series";
     state.books = data.books;
+    for (var g = 0; g < data.gaps.length; g++) { // the numbers nobody knows a book for, each in its place
+      var gap = data.gaps[g];
+      state.books.splice(gap.at - 1, 0, { title: gap.place, order: gap.order, missing: gap.missing });
+    }
     state.header = data.name;
     state.page = 0;
     for (var i = 0; i < state.books.length; i++) if (state.books[i].id === data.next) {
@@ -175,7 +179,7 @@ function finishPanel(b, d) {
           note("Marked finished" + (stars ? " with " + stars + " ★" : "") + ".");
           p.innerHTML = "";
           if (!r || !r.next) return;
-          var nx = el("button", "main", "Read next: " + r.next.title);
+          var nx = el("button", "main", "Read next: " + (r.next.short || r.next.title));
           nx.onclick = function () { details(r.next.id); };
           p.appendChild(nx);
         });

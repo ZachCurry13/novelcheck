@@ -222,7 +222,7 @@ func filterCond(f BookFilter, viewer *User) (string, []any) {
 		args = append(args, "%"+word+"%", "%"+plain+"%", "%"+word+"%", "%"+word+"%", "%"+word+"%")
 	}
 	if f.CatalogID > 0 {
-		where = append(where, hasCopy("x.catalog_id = "+strconv.FormatInt(f.CatalogID, 10)))
+		where = append(where, hasCopy("x.catalog_id = "+strconv.FormatInt(f.CatalogID, 10)+" AND x.path NOT LIKE '"+seriesPath+"%'"))
 	}
 	if len(f.Catalogs) > 1 {
 		where = append(where, hasCopy("x.catalog_id IN ("+idList(f.Catalogs)+")"))

@@ -45,7 +45,7 @@ return function(NovelCheck)
 
     -- offerNext names the book to read next, after what is said about the one before.
     function NovelCheck:offerNext(book, said)
-        local text = said .. "\n\n" .. _("Read next:") .. (given(book.place) and (" " .. book.place) or "") .. "\n" .. book.title
+        local text = said .. "\n\n" .. _("Read next:") .. (given(book.place) and (" " .. book.place) or "") .. "\n" .. (book.short or book.title)
         local function offer(question, ok_text, callback)
             UIManager:show(ConfirmBox:new{ text = text .. "\n\n" .. question, ok_text = ok_text, cancel_text = _("Not now"), ok_callback = callback })
         end
@@ -67,28 +67,39 @@ return function(NovelCheck)
                 end)
             end)
         else
-            UIManager:show(InfoMessage:new{ text = text .. "\n" .. _("(NovelCheck has no file of it yet.)") })
+            UIManager:show(InfoMessage:new{ text = text .. "\n" .. (book.missing or _("(NovelCheck has no file of it yet.)")) })
         end
     end
 
-    -- showSeries lists the series of a book. The list opens at the next one to read; a tap shows a book's page.
+    -- showSeries lists the series of a book, with the numbers nobody knows a book for (gaps). The list opens at the next one to
+    -- read; a tap shows a book's page.
     function NovelCheck:showSeries(id)
         local data, err = self:getJSON("/kosync/plugin/series/" .. tostring(id) .. "?device=" .. util.urlEncode(self:deviceName()))
         if not data then
             UIManager:show(InfoMessage:new{ text = err })
             return
         end
-        local items = {}
-        for i, b in ipairs(data.books or {}) do
+        local list, items = data.books or {}, {}
+        for _i, g in ipairs(data.gaps or {}) do
+            table.insert(list, math.min(g.at, #list + 1), g)
+        end
+        for i, b in ipairs(list) do
             local next_one = b.id == data.next
             if next_one then
                 items.current = i -- marked, on the page that shows first
             end
             table.insert(items, {
-                text = (given(b.place) and (b.place .. "  ") or "") .. b.title,
-                mandatory = b.mine == "finished" and _("read") or b.mine == "reading" and _("reading") or next_one and _("read next")
+                text = b.order .. "  " .. (b.short or b.title or b.place) .. (given(b.also) and ("  ·  " .. b.also) or ""),
+                mandatory = b.mine == "finished" and _("read") or b.mine == "reading" and _("reading") or b.missing or next_one and _("read next")
                     or b.on_device and _("on this device") or b.no_file and _("no file") or nil,
-                callback = function() self:showBookInfo(b) end,
+                dim = b.missing ~= nil,
+                callback = function()
+                    if b.id then
+                        self:showBookInfo(b)
+                    else
+                        UIManager:show(InfoMessage:new{ text = _("Look for it in NovelCheck on your phone or computer.") })
+                    end
+                end,
             })
         end
         self.seriesmenu = Menu:new{

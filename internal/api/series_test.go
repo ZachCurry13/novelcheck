@@ -41,8 +41,8 @@ func TestSeriesPage(t *testing.T) {
 	_, one := admin.do("GET", "/api/series/one?name=discworld", nil, false)
 	books := one["books"].([]any)
 	gaps := one["gaps"].([]any)
-	if len(books) != 5 || books[2].(map[string]any)["title"] != "Mort" || len(gaps) != 3 || gaps[0].(map[string]any)["place"] != "#3" || gaps[2].(map[string]any)["n"].(float64) != 7 ||
-		int64(gaps[2].(map[string]any)["before"].(float64)) != ids["Guards! Guards!"] || books[2].(map[string]any)["place"] != "#4" ||
+	if len(books) != 5 || books[2].(map[string]any)["title"] != "Mort" || len(gaps) != 3 || gaps[0].(map[string]any)["place"] != "Book 3" || gaps[2].(map[string]any)["n"].(float64) != 7 ||
+		int64(gaps[2].(map[string]any)["before"].(float64)) != ids["Guards! Guards!"] || books[2].(map[string]any)["place"] != "Book 4" ||
 		int64(one["next"].(float64)) != ids["Mort"] {
 		t.Fatalf("one: %d books, gaps %v, next %v", len(books), gaps, one["next"])
 	}

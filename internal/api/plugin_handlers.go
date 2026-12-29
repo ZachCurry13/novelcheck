@@ -26,13 +26,14 @@ type pluginBook struct {
 	ID     int64  `json:"id"`
 	Title  string `json:"title"`
 	Author string `json:"author"`
-	Format string `json:"format"`
+	Format string `json:"format,omitempty"`
 	Size   int64  `json:"size"`
 	Level  *int   `json:"level"`
-	Status string `json:"status"` // queued | reading
-	URL    string `json:"url"`
+	Status string `json:"status"`        // queued | reading
+	URL    string `json:"url,omitempty"` // left out without a file: in Lua an empty text counts as there
 	// What the Kindle app shows beside a book (the plugin ignores them).
 	Series string   `json:"series,omitempty"` // "The Lost Files #1"
+	Short  string   `json:"short,omitempty"`  // the title without the series in front, to show; a reader finds its file by the title
 	Stars  float64  `json:"stars,omitempty"`  // Hardcover readers' average
 	Genres []string `json:"genres,omitempty"`
 	// For the Xteink app, which can't turn to a page and says it instead.
