@@ -56,13 +56,13 @@ func bareBook(b *store.Book) pluginBook {
 	return pb
 }
 
-// on says whether the reader that asks has the book (here: store.OnDevice), and what it calls it when that is another title (own:
-// store.OwnTitles).
-func (pb *pluginBook) on(own map[int64]store.DeviceName, here map[int64]bool) {
+// on says whether the reader that asks has the book and as which file (here: store.OnDevice), and what it calls it when that is
+// another title (own: store.OwnTitles).
+func (pb *pluginBook) on(own map[int64]store.DeviceName, here map[int64]string) {
 	if n, ok := own[pb.ID]; ok {
 		pb.Own = &n
 	}
-	pb.OnDevice = here[pb.ID]
+	pb.Filename, pb.OnDevice = here[pb.ID]
 }
 
 // hits turns books into search results marked with what the person has already.
@@ -166,7 +166,10 @@ func (s *Server) handlePluginInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	s.moreInfo(u, b, out)
 	device := strings.TrimSpace(r.URL.Query().Get("device"))
-	out["status"], out["can_look_up"], out["on_device"] = b.Status, mayLookUp(u), s.Store.OnDevice(u.ID, device)[b.ID]
+	out["status"], out["can_look_up"] = b.Status, mayLookUp(u)
+	if file, ok := s.Store.OnDevice(u.ID, device)[b.ID]; ok {
+		out["on_device"], out["filename"] = true, file
+	}
 	if t := s.placeThere(s.Store.ProgressFor(u.ID, device), b.ID); t != nil {
 		out["there"] = t
 	}

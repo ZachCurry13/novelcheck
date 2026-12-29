@@ -190,13 +190,6 @@ func (s *Store) DeviceBookIDs(userID int64, device string) []int64 {
 	return ids
 }
 
-// DeviceFile is the file of a library book on a device ("" when it isn't there).
-func (s *Store) DeviceFile(userID int64, device string, bookID int64) string {
-	var name string
-	_ = s.DB.Get(&name, `SELECT filename FROM device_books WHERE user_id = ? AND device = ? AND book_id = ? LIMIT 1`, userID, device, bookID)
-	return name
-}
-
 // DeviceName is a title and author for a book on a device: the library's (DeviceNames) or its own (OwnTitles).
 type DeviceName struct {
 	MD5      string `db:"md5" json:"md5"`

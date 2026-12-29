@@ -12,12 +12,11 @@ import (
 
 type nextBook struct {
 	pluginBook
-	Have     bool   `json:"have"`               // false: the family has no file of it to download
-	Filename string `json:"filename,omitempty"` // the file, when the book is on the reader that asks
-	Place    string `json:"place"`              // "Book 4", or "The Lost Logs #2" when more than one series belongs together
-	Missing  string `json:"missing,omitempty"`  // it isn't in the library, or not out yet: what is said of it
-	N        int    `json:"n"`                  // the how manieth to read, and of how many, those the family doesn't have counted
-	Of       int    `json:"of"`
+	Have    bool   `json:"have"`              // false: the family has no file of it to download
+	Place   string `json:"place"`             // "Book 4", or "The Lost Logs #2" when more than one series belongs together
+	Missing string `json:"missing,omitempty"` // it isn't in the library, or not out yet: what is said of it
+	N       int    `json:"n"`                 // the how manieth to read, and of how many, those the family doesn't have counted
+	Of      int    `json:"of"`
 }
 
 // nextInSeries is the book to read after this one: of its series, or of one that belongs with it (novellas, a sequel series).
@@ -37,7 +36,7 @@ func (s *Server) nextInSeries(u *store.User, book *store.Book, device string) *n
 	}
 	b := &list[i]
 	device = strings.TrimSpace(device)
-	next := &nextBook{Place: b.Place, Missing: b.Missing, N: b.Nth, Of: list[len(list)-1].Nth, Filename: s.Store.DeviceFile(u.ID, device, b.ID)}
+	next := &nextBook{Place: b.Place, Missing: b.Missing, N: b.Nth, Of: list[len(list)-1].Nth}
 	if next.pluginBook, next.Have = s.pluginBookFor(&b.Book); !next.Have {
 		next.pluginBook = bareBook(&b.Book)
 	}

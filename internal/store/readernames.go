@@ -55,17 +55,23 @@ func (s *Store) SameReader(userID int64, device string) []string {
 	return out
 }
 
-// OnDevice is which library books are on a reader. For the Kindle app those that KOReader has on the same Kindle count too:
-// Amazon's reader doesn't list them. A book that is only in the Amazon account isn't on the Kindle.
-func (s *Store) OnDevice(userID int64, device string) map[int64]bool {
+// OnDevice is the library books that are on a reader, with the name of the file (of two, the one that is further read). For the
+// Kindle app those that KOReader has on the same Kindle count too: Amazon's reader doesn't list them. A book that is only in the
+// Amazon account isn't on the Kindle.
+func (s *Store) OnDevice(userID int64, device string) map[int64]string {
 	names := []string{device}
 	if s.KindOfDevice(userID, device) == "app" {
 		names = s.SameReader(userID, device)
 	}
-	out := map[int64]bool{}
+	out := map[int64]string{}
 	for _, n := range names {
-		for _, id := range s.DownloadedIDs(userID, n) {
-			out[id] = true
+		var rows []struct {
+			BookID   int64  `db:"book_id"`
+			Filename string `db:"filename"`
+		}
+		_ = s.DB.Select(&rows, `SELECT book_id, filename FROM device_books WHERE `+hasFileCond+` ORDER BY percent, filename`, userID, n)
+		for _, r := range rows {
+			out[r.BookID] = r.Filename
 		}
 	}
 	return out

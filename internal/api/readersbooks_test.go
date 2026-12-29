@@ -106,7 +106,7 @@ func TestWhatAReaderIsTold(t *testing.T) {
 		}
 	}
 	info := send("GET", "/plugin/info/"+itoa(ids[quay])+"?device="+url.QueryEscape(app), nil)
-	if there, _ := info["there"].(map[string]any); info["on_device"] != true || there["here"] != true {
+	if there, _ := info["there"].(map[string]any); info["on_device"] != true || info["filename"] != quay+".epub" || there["here"] != true || there["at"].(float64) < float64(now) {
 		t.Errorf("a book's page: %v", info)
 	}
 	_, _ = st.DB.Exec(`UPDATE books SET series = 'Tidewater', series_index = 2 WHERE id = ?`, ids[quay])

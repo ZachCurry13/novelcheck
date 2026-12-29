@@ -40,6 +40,7 @@ type pluginBook struct {
 	After    *nextBook         `json:"after,omitempty"` // what to read after a book being read, when the list was asked for with ?after=1
 	Own      *store.DeviceName `json:"own,omitempty"`   // what the reader that asks calls it, when that is something else
 	OnDevice bool              `json:"on_device"`       // that reader has it
+	Filename string            `json:"filename,omitempty"`
 }
 
 // placeThere is how far someone is in a book, for the reader that asks (store.ProgressFor): the Xteink app can't turn to a page
@@ -48,6 +49,7 @@ type placeThere struct {
 	Percent int    `json:"percent"`
 	Device  string `json:"device"`
 	Day     string `json:"day"`            // when that was, "2026-12-25"
+	At      int64  `json:"at"`             // the same in Unix seconds, for a reader that knows when it was read there
 	Here    bool   `json:"here,omitempty"` // on the Kindle that asks
 }
 
@@ -58,7 +60,7 @@ func (s *Server) placeThere(places map[int64]store.Progress, id int64) *placeThe
 	if percent < 1 || s.Store.AtEnd(id, p.Percent) {
 		return nil
 	}
-	return &placeThere{percent, p.Device, time.Unix(p.At, 0).Format("2006-01-02"), p.Here}
+	return &placeThere{percent, p.Device, time.Unix(p.At, 0).Format("2006-01-02"), p.At, p.Here}
 }
 
 // handlePluginUpNext: GET /kosync/plugin/up-next.

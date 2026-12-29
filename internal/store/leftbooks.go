@@ -45,12 +45,16 @@ func (s *Store) NoteLeft(userID int64, device string, before, after []int64) []L
 	return out
 }
 
-// DownloadedIDs are the library books whose files are on a device. A Kindle app's cloud-only books don't count, and neither
-// do books an Xteink only knows from its reading statistics (no fingerprint): clearing those is not a book leaving.
+// hasFileCond are the rows of device_books of a person and a device with a library book whose file is there. A Kindle app's
+// cloud-only books don't count, and neither do books an Xteink only knows from its reading statistics (no fingerprint): clearing
+// those is not a book leaving.
+const hasFileCond = `user_id = ? AND device = ? AND book_id IS NOT NULL AND format != 'cloud'
+	AND (md5 != '' OR NOT EXISTS (SELECT 1 FROM device_info i WHERE i.user_id = device_books.user_id AND i.device = device_books.device AND i.plugin_version LIKE 'xteink %'))`
+
+// DownloadedIDs are the library books whose files are on a device.
 func (s *Store) DownloadedIDs(userID int64, device string) []int64 {
 	var ids []int64
-	_ = s.DB.Select(&ids, `SELECT DISTINCT book_id FROM device_books WHERE user_id = ? AND device = ? AND book_id IS NOT NULL AND format != 'cloud'
-		AND (md5 != '' OR NOT EXISTS (SELECT 1 FROM device_info i WHERE i.user_id = device_books.user_id AND i.device = device_books.device AND i.plugin_version LIKE 'xteink %'))`, userID, device)
+	_ = s.DB.Select(&ids, `SELECT DISTINCT book_id FROM device_books WHERE `+hasFileCond, userID, device)
 	return ids
 }
 
