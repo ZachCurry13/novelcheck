@@ -115,12 +115,12 @@ func Sync(st *store.Store, dir string) (Result, error) {
 		return res, err
 	}
 	keep := map[string]bool{}
-	seen := map[store.CopyKey]bool{}
+	seen, told := map[store.CopyKey]bool{}, map[int64]int{}
 	for _, b := range books {
 		ext := strconv.FormatInt(b.ID, 10)
 		id, err := st.UpsertCalibreBook(catID, store.CalibreEntry{ExtID: ext, Title: b.Title, Authors: b.Authors,
 			ISBN: b.ISBN, Description: StripHTML(b.Description), Added: b.Timestamp, Series: b.Series, SeriesIndex: b.SeriesIndex, Published: b.Published,
-			Tags: splitTags(b.Tags)})
+			Tags: splitTags(b.Tags), Told: told})
 		if err != nil {
 			res.Skipped++
 			continue // skip malformed rows (e.g. empty title) without aborting the sync

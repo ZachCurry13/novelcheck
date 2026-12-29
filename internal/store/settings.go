@@ -54,6 +54,7 @@ const (
 	KeyFormatKeep         = "format_keep"     // format cleanup's kept formats, e.g. "EPUB,PDF"
 	KeyCalibreLastSync    = "calibre_last_sync"
 	KeyCalibreLastResult  = "calibre_last_result"
+	KeyVersionSince       = "version_since" // "<version>|<time, UTC>": when the running version first started here
 )
 
 // Defaults favour small, cheap models per the delegation strategy.

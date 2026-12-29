@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zachcurry13/novelcheck/internal/store"
 	"github.com/zachcurry13/novelcheck/internal/version"
 )
 
 const (
-	keyHealthTold   = "health_told"   // JSON: when each problem was last told (Unix), so that a restart doesn't tell it again
-	keyVersionSince = "version_since" // "<version>|<time, UTC>": when the running version first started here
-	errorTime       = "2006-01-02 15:04:05"
+	keyHealthTold = "health_told" // JSON: when each problem was last told (Unix), so that a restart doesn't tell it again
+	errorTime     = "2006-01-02 15:04:05"
 )
 
 // HealthWatchLoop tells the admins by itself when something on the Health page stays wrong: every ten minutes it looks at
@@ -70,14 +70,14 @@ func (s *Server) watchHealthOnce(now time.Time, firstBad map[string]time.Time) {
 
 // noteVersion remembers when the running version first started here (asked at every start).
 func (s *Server) noteVersion(now time.Time) {
-	if v, _, _ := strings.Cut(s.Store.Setting(keyVersionSince), "|"); v != version.Version {
-		_ = s.Store.SetSetting(keyVersionSince, version.Version+"|"+now.UTC().Format(errorTime))
+	if v, _, _ := strings.Cut(s.Store.Setting(store.KeyVersionSince), "|"); v != version.Version {
+		_ = s.Store.SetSetting(store.KeyVersionSince, version.Version+"|"+now.UTC().Format(errorTime))
 	}
 }
 
 // errorsFrom is from when on an error counts for the Health page: the last day, or since the running version first started when
 // that is later, as an update may have fixed what went wrong before it. The bug report still has them all.
 func (s *Server) errorsFrom(now time.Time) string {
-	_, since, _ := strings.Cut(s.Store.Setting(keyVersionSince), "|")
+	_, since, _ := strings.Cut(s.Store.Setting(store.KeyVersionSince), "|")
 	return max(now.UTC().Add(-24*time.Hour).Format(errorTime), since)
 }

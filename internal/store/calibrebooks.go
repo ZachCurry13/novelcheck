@@ -6,7 +6,6 @@ package store
 // and queue places instead of turning it into a new, unrated book.
 
 import (
-	"database/sql"
 	"errors"
 	"strings"
 
@@ -25,7 +24,8 @@ type CalibreEntry struct {
 	Series      string  // Calibre's series; "" = none
 	SeriesIndex float64 // only meaningful with a series
 	Tags        []string
-	Published   string // the day it came out, YYYY-MM-DD ("" = unknown)
+	Published   string        // the day it came out, YYYY-MM-DD ("" = unknown)
+	Told        map[int64]int // for one read of Calibre: which books an entry has described so far, 1 under a title joined to it, 2 under its own
 }
 
 // CopyKey identifies one catalog link: a file (or placeholder) of a book.
@@ -34,19 +34,21 @@ type CopyKey struct {
 	Path string
 }
 
-// UpsertCalibreBook adds or updates the book for a Calibre entry and returns its id.
+// UpsertCalibreBook adds or updates the book for a Calibre entry and returns its id. When Calibre has a book twice, the first
+// entry says what it is called and where it stands in its series, and a copy added later only fills in what that leaves open.
 func (s *Store) UpsertCalibreBook(catalogID int64, e CalibreEntry) (int64, error) {
 	t := titles.Parse(titles.WithoutAuthor(e.Title, e.Authors))
 	if t.Title == "" {
 		return 0, errors.New("title required")
 	}
-	if err := s.followRename(catalogID, e.ExtID, t.Title, e.Authors); err != nil {
+	if err := s.followRename(catalogID, e.ExtID, t.Title, e.Authors, e.Told); err != nil {
 		return 0, err
 	}
 	id, err := s.UpsertBook(t.Title, e.Authors, e.ISBN, e.Description)
 	if err != nil {
 		return 0, err
 	}
+	s.fillIn(id, NormKey(t.Title, e.Authors), &e)
 	series, index := t.Series, t.Index
 	if e.Series != "" { // Calibre's own series wins over what the title suggests
 		series, index = e.Series, e.SeriesIndex
@@ -85,41 +87,6 @@ func (s *Store) genresWith(id int64, tags []string) (list, kind, source string) 
 		kind = was.Kind
 	}
 	return genres.Join(genres.Merge(keys, genres.Split(was.HC))), kind, source
-}
-
-// followRename keeps a Calibre entry on the same book when its title or
-// author changes in Calibre: the book is renamed in place. A new name that
-// matches another book, or a book that also has copies elsewhere, is left
-// for the normal matching (the entry then joins the book it now matches).
-func (s *Store) followRename(catalogID int64, extID, title, author string) error {
-	var cur struct {
-		ID     int64  `db:"id"`
-		Key    string `db:"norm_key"`
-		Title  string `db:"title"`
-		Author string `db:"author"`
-	}
-	err := s.DB.Get(&cur, `SELECT b.id, b.norm_key, b.title, b.author FROM books b
-		JOIN catalog_books cb ON cb.book_id = b.id WHERE cb.catalog_id = ? AND cb.external_id = ? LIMIT 1`,
-		catalogID, extID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil // a new entry
-	}
-	author = strings.TrimSpace(author)
-	if err != nil || (cur.Title == title && cur.Author == author) {
-		return err
-	}
-	key := NormKey(title, author)
-	if key != cur.Key {
-		var others int
-		if err := s.DB.Get(&others, `SELECT (SELECT COUNT(*) FROM catalog_books WHERE book_id = ?
-			AND NOT (catalog_id = ? AND external_id = ?)) + (SELECT COUNT(*) FROM books WHERE norm_key = ?)
-			+ (SELECT COUNT(*) FROM book_aliases WHERE norm_key = ?)`,
-			cur.ID, catalogID, extID, key, key); err != nil || others > 0 {
-			return err
-		}
-	}
-	_, err = s.DB.Exec(`UPDATE books SET norm_key = ?, title = ?, author = ? WHERE id = ?`, key, title, author, cur.ID)
-	return err
 }
 
 // CalibreTitled are the library's books that Calibre has under exactly this title, by whoever.

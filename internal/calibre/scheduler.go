@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,8 +60,9 @@ func (s *Syncer) Run() (Result, error) {
 	return res, err
 }
 
-// Due reports whether the polling interval has elapsed. An interval of 0
-// means manual trigger only.
+// Due reports whether the polling interval has elapsed, or NovelCheck was updated
+// since the last sync: a new version may want more from Calibre than the one before.
+// An interval of 0 means manual trigger only.
 func (s *Syncer) Due(now time.Time) bool {
 	hours := s.Store.SettingInt(store.KeyCalibrePollHours)
 	if hours <= 0 {
@@ -70,7 +72,9 @@ func (s *Syncer) Due(now time.Time) bool {
 	if err != nil {
 		return true
 	}
-	return now.Sub(last) >= time.Duration(hours)*time.Hour
+	_, since, _ := strings.Cut(s.Store.Setting(store.KeyVersionSince), "|")
+	updated, _ := time.Parse(time.DateTime, since)
+	return now.Sub(last) >= time.Duration(hours)*time.Hour || last.Before(updated)
 }
 
 // Changed reports whether Calibre's database was written (a book added in Calibre-Web, say)
