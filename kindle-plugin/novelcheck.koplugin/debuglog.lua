@@ -20,7 +20,7 @@ local MAX_BYTES = 120 * 1024
 local SHOW_CHARS = 6000
 
 return function(NovelCheck, ctx)
-    local VERSION, PLUGIN_DIR = ctx.VERSION, ctx.PLUGIN_DIR
+    local VERSION, PLUGIN_DIR, BASE_DIR = ctx.VERSION, ctx.PLUGIN_DIR, ctx.BASE_DIR
     local LOG = DataStorage:getSettingsDir() .. "/novelcheck-debug.log"
     local TEST_PATHS = { "/kosync/plugin/version", "/kosync/plugin/up-next", "/kosync/plugin/names" }
 
@@ -126,6 +126,10 @@ return function(NovelCheck, ctx)
             put("disk: available " .. tostring(du.available) .. ", total " .. tostring(du.total))
         end
         put("plugin folder " .. tostring(PLUGIN_DIR) .. ": " .. listFiles(PLUGIN_DIR))
+        if ctx.Versions then
+            local try, failed = ctx.Versions.trial(BASE_DIR)
+            put("version on trial: " .. tostring(try) .. (failed and " (given up)" or "") .. (PLUGIN_DIR ~= BASE_DIR and "; the plugin was installed in " .. BASE_DIR or ""))
+        end
         if self.load_errors and #self.load_errors > 0 then
             put("LOAD ERRORS: " .. table.concat(self.load_errors, " ; "))
         end

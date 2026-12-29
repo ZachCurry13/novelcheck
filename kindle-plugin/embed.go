@@ -5,7 +5,9 @@ package kindleplugin
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"fmt"
 	"io/fs"
 	"regexp"
 	"strings"
@@ -88,6 +90,16 @@ func UpdatableFiles() []string {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".lua") {
 			out = append(out, e.Name())
 		}
+	}
+	return out
+}
+
+// Sums are the SHA-256 sums of the updatable files: the plugin checks what it fetched against them before it takes it.
+func Sums() map[string]string {
+	out := map[string]string{}
+	for _, n := range UpdatableFiles() {
+		b, _ := File(n)
+		out[n] = fmt.Sprintf("%x", sha256.Sum256(b))
 	}
 	return out
 }

@@ -188,12 +188,12 @@ func cleanDeviceBook(b *store.DeviceBook) {
 }
 
 // handlePluginVersion tells the plugin which version this NovelCheck has and
-// which files make it up, so the plugin can offer to update itself.
+// which files make it up, with their sums, so the plugin can update itself.
 func (s *Server) handlePluginVersion(w http.ResponseWriter, r *http.Request) {
 	if s.kosyncUser(w, r) == nil {
 		return
 	}
-	kosyncJSON(w, http.StatusOK, map[string]any{"version": kindleplugin.Version(), "files": kindleplugin.UpdatableFiles(), "server": version.Version, "home": s.homeAddress()})
+	kosyncJSON(w, http.StatusOK, map[string]any{"version": kindleplugin.Version(), "files": kindleplugin.UpdatableFiles(), "sha256": kindleplugin.Sums(), "server": version.Version, "home": s.homeAddress()})
 }
 
 // handlePluginFile sends one of the plugin's Lua files.

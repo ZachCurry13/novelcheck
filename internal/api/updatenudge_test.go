@@ -50,7 +50,14 @@ func TestNudgeOncePerVersion(t *testing.T) {
 	if n := s.nudgeOnce(); n != 1 {
 		t.Fatalf("the older of two Xteinks: %d", n)
 	}
-	if _, body := nudgeText("xteink", "2.0.0"); !strings.Contains(body, "then tap the button to install it") {
-		t.Fatalf("the way to update: %s", body)
+	st.SaveDeviceInfo(id, "Her KOReader", "1.83.0")
+	st.SaveDeviceInfo(id, "Her other KOReader", selfUpdating)
+	if n := s.nudgeOnce(); n != 1 {
+		t.Fatalf("only the plugin that can't update itself: %d", n)
+	}
+	for _, c := range [][3]string{{"xteink", "1.0.0", "then tap the button to install it"}, {"plugin", "1.83.0", "After that it updates itself"}, {"plugin", selfUpdating, "It installs by itself"}} {
+		if _, body := nudgeText(c[0], c[1], "2.0.0"); !strings.Contains(body, c[2]) {
+			t.Fatalf("the way to update: %s", body)
+		}
 	}
 }

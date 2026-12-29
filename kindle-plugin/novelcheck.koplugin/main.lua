@@ -7,6 +7,18 @@ It signs in the way KOReader's progress sync does: your NovelCheck username
 and the sync code from Kindle -> Setup -> KOReader setup.
 ]]
 
+local VERSION = "1.84.0"
+local PLUGIN_DIR = (debug.getinfo(1, "S").source or ""):match("^@(.*)/[^/]*$") -- the folder this runs from
+-- A newer version that the plugin fetched by itself runs instead of this one (versions.lua). That comes before anything else: what
+-- follows here may not work any more with the KOReader of that day.
+local okVersions, Versions = pcall(dofile, (PLUGIN_DIR or ".") .. "/versions.lua")
+local okStart, newer = pcall(function() return Versions.start(PLUGIN_DIR, VERSION) end)
+if okStart and newer then
+    return newer
+end
+-- The folder the plugin was installed in: this one, or the one that this version's folder is in.
+local BASE_DIR = PLUGIN_DIR and (PLUGIN_DIR:match("^(.*%.koplugin)/") or PLUGIN_DIR)
+
 local DataStorage = require("datastorage")
 local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
@@ -29,7 +41,6 @@ local ConfirmBox = require("ui/widget/confirmbox")
 local load_errors = {}
 -- The plugin's own files are loaded by path: KOReader has modules of its own with plain names
 -- like "search" or "setup", and require() could hand back one of those instead.
-local PLUGIN_DIR = (debug.getinfo(1, "S").source or ""):match("^@(.*)/[^/]*$")
 local function loadOwn(name)
     if PLUGIN_DIR then
         local chunk, err = loadfile(PLUGIN_DIR .. "/" .. name .. ".lua")
@@ -40,18 +51,20 @@ local function loadOwn(name)
     end
     return pcall(require, name)
 end
+if not okVersions then
+    table.insert(load_errors, "versions: " .. tostring(Versions))
+    Versions = nil
+end
 local okDB, DeviceBooks = loadOwn("devicebooks")
 if not okDB then
     table.insert(load_errors, "devicebooks: " .. tostring(DeviceBooks))
     DeviceBooks = { show = function() end, removeFinished = function() end }
 end
 
-local VERSION = "1.83.0"
--- PLUGIN_DIR, the folder this plugin runs from (config.lua from NovelCheck's download sits there), is set above.
-
 local NovelCheck = WidgetContainer:extend{
     name = "novelcheck",
     is_doc_only = false,
+    VERSION = VERSION,
     load_errors = load_errors,
 }
 
@@ -84,6 +97,9 @@ function NovelCheck:init()
         self.settings:flush()
         UIManager:scheduleIn(4, function() self:easySetup() end)
     end
+    if self.sayUpdated then
+        self:sayUpdated()
+    end
     if self:isConnected() and self.settings:readSetting("reported_version") ~= VERSION then
         -- A new plugin version: tell NovelCheck once Wi-Fi is up (it shows the version in Profile).
         UIManager:scheduleIn(10, function()
@@ -97,10 +113,10 @@ end
 -- importConfig connects the plugin from the config.lua that NovelCheck puts in
 -- its download (server, username and sync code), so nothing is typed here.
 function NovelCheck:importConfig()
-    if self:isConnected() or not PLUGIN_DIR then
+    if self:isConnected() or not BASE_DIR then
         return
     end
-    local ok, cfg = pcall(dofile, PLUGIN_DIR .. "/config.lua")
+    local ok, cfg = pcall(dofile, BASE_DIR .. "/config.lua")
     if ok and type(cfg) == "table" and cfg.server and cfg.user and cfg.code then
         self.settings:saveSetting("server", (trim(cfg.server):gsub("/+$", "")))
         self.settings:saveSetting("user", trim(cfg.user))
@@ -161,9 +177,10 @@ function NovelCheck:menuItems()
                 self:autoItem(_("Daily backup (on the charger)"), "auto_backup", true),
                 self:autoItem(_("Delete crash logs"), "auto_crashlogs", true),
                 self:autoItem(_("Ask for stars at the end"), "auto_finish", true),
+                self:autoItem(_("Install updates"), "auto_update", true),
                 self:pausedUntil() and { text = _("Resume now"), callback = function() self:resumeAutomatic() end } or nil,
             } },
-            { text = _("Update"), about = _("Version") .. " " .. VERSION, callback = function() self:checkUpdate(false) end },
+            { text = _("Update"), about = function() return self:updateText() end, callback = function() self:checkUpdate(false) end },
             { text = _("Install the Kindle app"), about = _("NovelCheck without KOReader"), callback = function() self:installKindleApp() end },
             { text = _("Stop current job"), callback = function() self:stopJob() end },
             self:developerMenu(),
@@ -245,7 +262,8 @@ function NovelCheck:onNetworkConnected()
         UIManager:scheduleIn(8, function() pcall(self.runKindleTasks, self, true) end)
     end
     if not (self:autoEnabled("auto_report", true) or self:autoEnabled("auto_download", false) or self:autoEnabled("auto_stats", false)
-        or self:autoEnabled("auto_highlights", true) or self:autoEnabled("auto_backup", true) or self:autoEnabled("auto_crashlogs", true)) then
+        or self:autoEnabled("auto_highlights", true) or self:autoEnabled("auto_backup", true) or self:autoEnabled("auto_crashlogs", true)
+        or self:autoEnabled("auto_update", true)) then
         return
     end
     local now = os.time()
@@ -329,8 +347,11 @@ function NovelCheck:autoRun()
     end)
 end
 
--- KOReader is closed on purpose: jobs that were still running did not freeze it
+-- KOReader is closed on purpose: jobs that were still running did not freeze it, and a version on trial did not either
 function NovelCheck:onExit()
+    if Versions then
+        Versions.closed(BASE_DIR, VERSION)
+    end
     if (tonumber(self.settings:readSetting("auto_inflight")) or 0) > 0 then
         self.settings:saveSetting("auto_inflight", 0)
         self.settings:flush()
@@ -533,7 +554,7 @@ for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidyname
         ok, mod = false, "returned " .. type(mod) .. " instead of a function"
     end
     if ok then
-        ok, mod = pcall(mod, NovelCheck, { VERSION = VERSION, PLUGIN_DIR = PLUGIN_DIR })
+        ok, mod = pcall(mod, NovelCheck, { VERSION = VERSION, PLUGIN_DIR = PLUGIN_DIR, BASE_DIR = BASE_DIR, Versions = Versions })
     end
     if not ok then
         table.insert(load_errors, name .. ": " .. tostring(mod))

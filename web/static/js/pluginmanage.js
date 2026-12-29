@@ -56,7 +56,7 @@ export async function renderPluginCard(host) {
   if (!s) return;
   const devices = s.devices || [];
   const newest = { plugin: s.plugin_latest, app: s.app_latest, xteink: s.xteink_latest };
-  const how = { plugin: "", app: "Open NovelCheck on the Kindle: it updates when it opens (an app before 1.3.2 shows an Update button to tap once)", xteink: "Open NovelCheck on the reader and let it sync, then tap the button to install it" };
+  const how = { plugin: "It fetches updates by itself and starts with them the next time KOReader starts. A plugin before 1.84.0: More > Settings > Update, once", app: "Open NovelCheck on the Kindle: it updates when it opens (an app before 1.3.2 shows an Update button to tap once)", xteink: "Open NovelCheck on the reader and let it sync, then tap the button to install it" };
   const badge = (d) => {
     const k = kindOf(d), v = versionOf(d), name = k === "plugin" ? "plugin" : KIND_NAME[k];
     if (!v) return `<span class="chip-pending">plugin before 1.38</span>`;

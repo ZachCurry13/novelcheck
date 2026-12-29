@@ -30,7 +30,7 @@ func (s *Server) pluginDevices() string {
 	}
 	out := "On your e-readers: " + strings.Join(parts, " · ") + "."
 	if behind {
-		out += " An older app updates, or offers to, when it is opened with Wi-Fi on; the KOReader plugin under More > Settings > Update."
+		out += " An older app updates, or offers to, when it is opened with Wi-Fi on. The KOReader plugin fetches a new version by itself and starts with it the next time KOReader starts; one before " + selfUpdating + " needs More > Settings > Update once."
 	}
 	return out
 }

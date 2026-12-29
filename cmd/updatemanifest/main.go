@@ -8,8 +8,10 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -19,20 +21,22 @@ import (
 )
 
 type manifest struct {
-	Version   string   `json:"version"`
-	MinServer string   `json:"min_server"`
-	Base      string   `json:"base"`
-	Prefix    string   `json:"prefix"`
-	Files     []string `json:"files"`
+	Version   string            `json:"version"`
+	MinServer string            `json:"min_server"`
+	Base      string            `json:"base"`
+	Prefix    string            `json:"prefix"`
+	Files     []string          `json:"files"`
+	Sums      map[string]string `json:"sha256"` // of each file, for the plugin's own check
 }
 
 func write(out, base, kind, version, minServer string, names []string, file func(string) ([]byte, bool)) {
-	m := manifest{Version: version, MinServer: minServer, Base: base, Prefix: kind + "-", Files: names}
+	m := manifest{Version: version, MinServer: minServer, Base: base, Prefix: kind + "-", Files: names, Sums: map[string]string{}}
 	for _, n := range names {
 		data, ok := file(n)
 		if !ok {
 			log.Fatalf("%s: no file %s", kind, n)
 		}
+		m.Sums[n] = fmt.Sprintf("%x", sha256.Sum256(data))
 		if err := os.WriteFile(filepath.Join(out, m.Prefix+n), data, 0o644); err != nil {
 			log.Fatal(err)
 		}

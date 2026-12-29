@@ -21,7 +21,7 @@ var KindleTaskKinds = map[string]bool{"backup": true, "tidy": true, "crashlogs":
 
 // KindleAutoSwitches are the plugin's automatic switches a task may turn on or off.
 var KindleAutoSwitches = map[string]bool{"auto_report": true, "auto_download": true, "auto_stats": true, "auto_highlights": true, "auto_finish": true,
-	"auto_kindle": true, "auto_backup": true, "auto_crashlogs": true}
+	"auto_kindle": true, "auto_backup": true, "auto_crashlogs": true, "auto_update": true}
 
 func (s *Store) CreateKindleTask(userID int64, device, kind, args string) int64 {
 	res, err := s.DB.Exec(`INSERT INTO kindle_tasks (user_id, device, kind, args) VALUES (?, ?, ?, ?)`, userID, device, kind, args)

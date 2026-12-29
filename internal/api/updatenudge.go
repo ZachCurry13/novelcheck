@@ -15,9 +15,13 @@ import (
 )
 
 // Update nudges: when a new Kindle app or KOReader plugin comes out, each person whose Kindle runs an older one gets one phone
-// notice (once per version); an admin can send a reminder from the Health list, which also says how far behind each Kindle is.
+// notice (once per version), but for a plugin that updates itself; an admin can send a reminder from the Health list, which also says
+// how far behind each Kindle is.
 
-const nudgeStale = 60 * 24 * time.Hour // a Kindle that has not reported for two months is not nagged
+const (
+	nudgeStale   = 60 * 24 * time.Hour // a Kindle that has not reported for two months is not nagged
+	selfUpdating = "1.84.0"            // the first KOReader plugin that installs its updates by itself
+)
 
 // kindleTarget says what an e-reader's reported version should be: its kind (store.DeviceKind) and the newest of that kind.
 func kindleTarget(reported string) (kind, current, target string) {
@@ -47,14 +51,16 @@ func versionsBehind(a, b string) int {
 	return b2 - a2
 }
 
-func nudgeText(kind, target string) (title, body string) {
-	switch kind {
-	case "app":
+func nudgeText(kind, current, target string) (title, body string) {
+	switch {
+	case kind == "app":
 		return "📲 A new NovelCheck Kindle app is ready", "Version " + target + ". Open NovelCheck on your Kindle with Wi-Fi on and it updates itself. If it doesn't, open KindleForge once and try again."
-	case "xteink":
+	case kind == "xteink":
 		return "📲 A new NovelCheck app for your Xteink is ready", "Version " + target + ". Open NovelCheck on the reader and let it sync, then tap the button to install it. Your settings stay."
+	case !versionOlder(current, selfUpdating):
+		return "📲 A new NovelCheck KOReader plugin is ready", "Version " + target + ". It installs by itself: open KOReader with Wi-Fi on, and the next time KOReader starts it is there."
 	}
-	return "📲 A new NovelCheck KOReader plugin is ready", "Version " + target + ". Open KOReader with Wi-Fi on and tap NovelCheck's icon, then More > Settings > Update."
+	return "📲 A new NovelCheck KOReader plugin is ready", "Version " + target + ". Open KOReader with Wi-Fi on and tap NovelCheck's icon, then More > Settings > Update. After that it updates itself."
 }
 
 func nudgeKey(userID int64, device, kind string) string {
@@ -83,13 +89,16 @@ func (s *Server) nudgeOnce() int {
 		if !versionOlder(cur, target) || time.Since(time.Unix(d.Reported, 0)) > nudgeStale {
 			continue
 		}
+		if kind == "plugin" && !versionOlder(cur, selfUpdating) {
+			continue // it installs its updates by itself, or says so on the e-reader
+		}
 		key := nudgeKey(d.UserID, d.Device, kind)
 		if s.Store.Setting(key) == target {
 			continue // told about this version already
 		}
 		_ = s.Store.SetSetting(key, target)
 		if s.Push != nil {
-			title, body := nudgeText(kind, target)
+			title, body := nudgeText(kind, cur, target)
 			s.Push.ToUser(d.UserID, push.Message{Title: title, Body: body, URL: "/#/kindle", Tag: "update-" + kind, Kind: "kindle"})
 		}
 		sent++
@@ -119,7 +128,7 @@ func (s *Server) handleRemindDevice(w http.ResponseWriter, r *http.Request) {
 		}
 		subs, _ := s.Store.UserPushSubs(body.UserID)
 		if s.Push != nil && len(subs) > 0 {
-			title, text := nudgeText(kind, target)
+			title, text := nudgeText(kind, cur, target)
 			s.Push.ToUser(body.UserID, push.Message{Title: "Reminder: " + strings.TrimPrefix(title, "📲 "), Body: text, URL: "/#/kindle", Tag: "update-" + kind})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"sent": s.Push != nil && len(subs) > 0})

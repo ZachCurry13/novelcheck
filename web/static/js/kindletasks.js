@@ -11,7 +11,7 @@ const KIND = { backup: "Back up", tidy: "Tidy the books", crashlogs: "Delete cra
 // the plugin's automatic switches (More > Settings > Automatic jobs on the Kindle)
 const SWITCH = { auto_report: "Report books", auto_download: "Download Nightstand", auto_stats: "Reading stats",
   auto_highlights: "Highlights", auto_finish: "Ask for stars at the end", auto_backup: "Daily backup (on the charger)",
-  auto_crashlogs: "Delete crash logs" };
+  auto_crashlogs: "Delete crash logs", auto_update: "Install updates" };
 const BUTTONS = { plugin: ["backup", "tidy", "crashlogs", "report", "highlights", "stats", "download_nightstand", "tidy_names", "selftest", "update_plugin", "stop", "resume_auto"],
   app: ["backup", "crashlogs", "download_nightstand", "selftest"], xteink: ["backup", "report", "download_nightstand", "selftest"] };
 const mb = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);

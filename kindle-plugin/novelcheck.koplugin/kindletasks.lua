@@ -126,16 +126,22 @@ return function(NovelCheck)
         local ok, err = self:uploadLog("Asked for from NovelCheck")
         return ok and "done" or "failed", ok and "the self-test and log were sent" or tostring(err)
     end
-    DO.update_plugin = function(self)
-        local info = self:latestVersion()
-        if not info then return "failed", "could not ask NovelCheck for the plugin" end
-        self:installUpdate(info) -- asks to restart KOReader on the Kindle
-        return "done", "plugin " .. tostring(info.version) .. " downloaded; it works after KOReader restarts"
+    DO.update_plugin = function(self, _args, report)
+        self:fetchUpdate(true, true, function(word, version, wrong)
+            if word == "ready" then
+                report("done", "plugin " .. version .. " is on the device; it starts when KOReader starts again")
+            elseif word == "none" then
+                report("done", "plugin " .. version .. " is the newest")
+            else
+                report("failed", word and "plugin " .. version .. ": " .. wrong or "could not ask NovelCheck for the plugin")
+            end
+        end)
+        return nil -- the answer comes later
     end
     DO.stop = function(self) self:stopJob(); return "done", "stopped what was running" end
     DO.resume_auto = function(self) self:resumeAutomatic(); return "done", "the automatic jobs are on again" end
     local SWITCHES = { auto_report = true, auto_download = true, auto_stats = true, auto_highlights = true, auto_finish = true,
-        auto_kindle = true, auto_backup = true, auto_crashlogs = true }
+        auto_kindle = true, auto_backup = true, auto_crashlogs = true, auto_update = true }
     DO.set_auto = function(self, args)
         if not SWITCHES[tostring(args.switch)] then return "skipped", "unknown switch" end
         self.settings:saveSetting(args.switch, args.on == true)

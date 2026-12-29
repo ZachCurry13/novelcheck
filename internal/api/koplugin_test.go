@@ -4,8 +4,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -205,8 +207,12 @@ func TestKOReaderPluginUpdate(t *testing.T) {
 	if code != 200 || !strings.Contains(body, `"version":"`+v+`"`) || !strings.Contains(body, "main.lua") || !strings.Contains(body, "devicebooks.lua") || strings.Contains(body, "config.lua") {
 		t.Fatalf("version: %d %s", code, body)
 	}
-	if code, lua := get("/kosync/plugin/file/main.lua", key); code != 200 || !strings.Contains(lua, `local VERSION = "`+v+`"`) {
+	code, lua := get("/kosync/plugin/file/main.lua", key)
+	if code != 200 || !strings.Contains(lua, `local VERSION = "`+v+`"`) {
 		t.Fatalf("main.lua: %d", code)
+	}
+	if want := fmt.Sprintf(`"main.lua":"%x"`, sha256.Sum256([]byte(lua))); !strings.Contains(body, want) {
+		t.Fatalf("the sum of main.lua: no %s in %s", want, body)
 	}
 	for _, bad := range []string{"config.lua", "..%2Fmain.lua", "nothing.lua"} {
 		if code, _ := get("/kosync/plugin/file/"+bad, key); code != 404 {
