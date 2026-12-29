@@ -60,3 +60,9 @@ func subtitled(long, short string) bool {
 	}
 	return false
 }
+
+// sameEntry says whether the Content server's book with this number is the one NovelCheck means: it has the book's title or,
+// where entries with different titles were joined into one book, the title that number has in the library folder.
+func (s *Server) sameEntry(id int, title, ours string) bool {
+	return sameCalibreTitle(title, ours) || sameCalibreTitle(title, s.Syncer.TitleNow(id))
+}

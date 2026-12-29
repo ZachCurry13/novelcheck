@@ -167,7 +167,7 @@ func (s *Server) pushTitles(w http.ResponseWriter, r *http.Request, pushes []tit
 	// is left alone and the rest go ahead; when more than one in five differ, it is the wrong library: nothing changes.
 	odd := map[int]bool{}
 	for _, cid := range all {
-		if title, found := have[cid]; found && !sameCalibreTitle(title, want[cid]) {
+		if title, found := have[cid]; found && !s.sameEntry(cid, title, want[cid]) {
 			odd[cid] = true
 		}
 	}

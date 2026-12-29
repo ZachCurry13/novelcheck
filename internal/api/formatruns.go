@@ -54,7 +54,7 @@ func (s *Server) checkTitles(c *calibresrv.Client, want map[int]string) (map[int
 	}
 	var odd []int
 	for id, title := range want {
-		if b, ok := have[id]; ok && !sameCalibreTitle(b.Title, title) {
+		if b, ok := have[id]; ok && !s.sameEntry(id, b.Title, title) {
 			odd = append(odd, id)
 		}
 	}

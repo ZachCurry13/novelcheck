@@ -159,7 +159,7 @@ func (s *Server) removeFromCalibre(w http.ResponseWriter, r *http.Request, ids [
 			continue
 		}
 		// Compare like NovelCheck matches books: ignoring case, punctuation and a subtitle on one side.
-		if !sameCalibreTitle(title, want[id]) {
+		if !s.sameEntry(id, title, want[id]) {
 			odd = append(odd, id)
 			continue
 		}
