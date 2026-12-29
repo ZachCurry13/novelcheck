@@ -1,5 +1,5 @@
-// Package genrefill asks the AI for the genres of library books Calibre has
-// no tags for, 25 books per call, when an admin starts it. It stays within
+// Package genrefill asks the AI for the genres of library books that have none
+// from Calibre or Hardcover, 25 books per call, when an admin starts it. It stays within
 // the hourly token cap and can be stopped at any time.
 package genrefill
 
@@ -32,28 +32,6 @@ type Filler struct {
 	lastErr string
 	ended   time.Time // when the last run ended
 	cancel  context.CancelFunc
-}
-
-// Loop fills in genres for new books by itself, checking every ten minutes. allowed says
-// whether background AI work is wanted now (the same switch and hours as automatic rating).
-// After a run that stopped on an error it waits an hour before trying again.
-func (f *Filler) Loop(ctx context.Context, allowed func() bool) {
-	t := time.NewTicker(10 * time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		f.mu.Lock()
-		backoff := f.lastErr != "" && time.Since(f.ended) < time.Hour
-		f.mu.Unlock()
-		if backoff || !allowed() || len(f.Store.AIConfigs()) == 0 || f.Store.CountMissingGenres() == 0 {
-			continue
-		}
-		_ = f.Start()
-	}
 }
 
 // Status is what the Admin page shows.

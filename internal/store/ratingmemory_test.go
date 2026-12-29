@@ -26,6 +26,7 @@ func TestRatingComesBackWithTheBook(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = d.Exec(`UPDATE books SET approved = 1, approved_by = 'mum' WHERE id = ?`, id)
+	st.SetHCGenres(id, []string{"Romance"})
 	pending, _ := st.UpsertBook("Never Rated", "Pat Free", "", "")
 
 	// Both books leave everything and are deleted.
@@ -48,6 +49,10 @@ func TestRatingComesBackWithTheBook(t *testing.T) {
 	}
 	if again == id {
 		t.Fatal("a new row, not the old one")
+	}
+	var hc string
+	if _ = d.Get(&hc, `SELECT hc_genres FROM books WHERE id = ?`, again); hc != ",romance," {
+		t.Fatalf("Hardcover's genres come back too, for the next look at Calibre: %q", hc)
 	}
 	if prev := st.PreviousBookIDs(again); len(prev) != 1 || prev[0] != id {
 		t.Fatalf("the old id is known (its cover is stored under it): %v", prev)

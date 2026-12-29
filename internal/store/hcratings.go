@@ -112,19 +112,15 @@ func (s *Store) RecheckHardcover() {
 	_, _ = s.DB.Exec(`UPDATE books SET hc_rated_at = 0 WHERE hc_rated_at > 0`)
 }
 
-// RecheckGenreless asks Hardcover again about every book that has no genre yet (their last look was before Hardcover
-// genres were kept).
-func (s *Store) RecheckGenreless() {
-	_, _ = s.DB.Exec(`UPDATE books SET hc_rated_at = 0 WHERE genre_source = '' AND hc_rated_at > 0`)
+// RecheckGenres asks Hardcover again about the library's books that have no genre or only the AI's guess, and with all about the
+// others after them.
+func (s *Store) RecheckGenres(all bool) {
+	_, _ = s.DB.Exec(`UPDATE books AS b SET hc_rated_at = CASE WHEN genre_source IN ('', 'ai') THEN 0 ELSE 1 END
+		WHERE hc_rated_at > 1 AND (? OR genre_source IN ('', 'ai')) AND `+ownedCond, all)
 }
 
-// RecheckAIGenres asks Hardcover again about every book whose genres the AI made (2.1.10): Hardcover's replace them where
-// it has some, and the AI's stay where it doesn't.
-func (s *Store) RecheckAIGenres() {
-	_, _ = s.DB.Exec(`UPDATE books SET hc_rated_at = 0 WHERE genre_source = 'ai' AND hc_rated_at > 0`)
-}
-
-// GenreSources counts the library's books by where their genres came from ("calibre", "hardcover", "ai", "" = none).
+// GenreSources counts the library's books by where their genres came from ("calibre", "hardcover", "ai", "" = none), and the ones
+// with Hardcover's, alone or beside Calibre's ("readers").
 func (s *Store) GenreSources() map[string]int {
 	rows := []struct {
 		Src string `db:"src"`
@@ -135,6 +131,9 @@ func (s *Store) GenreSources() map[string]int {
 	for _, r := range rows {
 		out[r.Src] = r.N
 	}
+	var n int
+	_ = s.DB.Get(&n, `SELECT COUNT(*) FROM books b WHERE (hc_genres != '' OR genre_source = 'hardcover') AND `+ownedCond)
+	out["readers"] = n
 	return out
 }
 

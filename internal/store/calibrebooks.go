@@ -55,16 +55,36 @@ func (s *Store) UpsertCalibreBook(catalogID int64, e CalibreEntry) (int64, error
 	if t.Title != strings.Join(strings.Fields(e.Title), " ") {
 		fix = e.Title
 	}
-	// Categories from Calibre's tags; without any, genres Hardcover or the AI filled in stay.
-	keys, kind := genres.FromTags(e.Tags)
-	g := genres.Join(keys)
-	_, err = s.DB.Exec(`UPDATE books SET series = ?, series_index = ?, published = ?, title_fix = ?, tags = ?,
-		genres = CASE WHEN ? != '' OR genre_source NOT IN ('ai', 'hardcover') THEN ? ELSE genres END,
-		kind = CASE WHEN ? != '' OR genre_source NOT IN ('ai', 'hardcover') THEN ? ELSE kind END,
-		genre_source = CASE WHEN ? != '' THEN 'calibre' WHEN genre_source IN ('ai', 'hardcover') THEN genre_source ELSE '' END,
+	g, kind, source := s.genresWith(id, e.Tags)
+	_, err = s.DB.Exec(`UPDATE books SET series = ?, series_index = ?, published = ?, title_fix = ?, tags = ?, genres = ?, kind = ?, genre_source = ?,
 		calibre_added = CASE WHEN ? != '' AND (calibre_added = '' OR ? < calibre_added) THEN ? ELSE calibre_added END
-		WHERE id = ?`, series, index, e.Published, fix, strings.Join(e.Tags, ", "), g, g, g, kind, g, e.Added, e.Added, e.Added, id)
+		WHERE id = ?`, series, index, e.Published, fix, strings.Join(e.Tags, ", "), g, kind, source, e.Added, e.Added, e.Added, id)
 	return id, err
+}
+
+// genresWith are a book's categories from its tags in Calibre, with the ones Hardcover's readers add. Without a tag that is a
+// category, what Hardcover or the AI filled in stays.
+func (s *Store) genresWith(id int64, tags []string) (list, kind, source string) {
+	var was struct {
+		Genres string `db:"genres"`
+		HC     string `db:"hc_genres"`
+		Kind   string `db:"kind"`
+		Source string `db:"genre_source"`
+	}
+	_ = s.DB.Get(&was, `SELECT genres, hc_genres, kind, genre_source FROM books WHERE id = ?`, id)
+	keys, kind := genres.FromTags(tags)
+	switch {
+	case len(keys) > 0:
+		source = "calibre"
+	case was.Source == "ai" || was.Source == "hardcover":
+		return was.Genres, was.Kind, was.Source
+	case was.HC != "":
+		source = "hardcover"
+	}
+	if kind == "" && was.HC != "" {
+		kind = was.Kind
+	}
+	return genres.Join(genres.Merge(keys, genres.Split(was.HC))), kind, source
 }
 
 // followRename keeps a Calibre entry on the same book when its title or

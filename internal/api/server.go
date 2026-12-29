@@ -47,7 +47,7 @@ type Server struct {
 	Opds        *opdsclient.Client   // OPDS catalogs an admin added (nil = the real client)
 	Free        *freebooks.Client    // Project Gutenberg through Gutendex (nil = the real one)
 	Covers      covers.Cache         // shrunk book covers under /data/covers
-	Genres      *genrefill.Filler    // AI genres for books without Calibre tags
+	Genres      *genrefill.Filler    // AI genres for books without one
 	Suggest     *suggest.Service     // Suggested Reads under Nightstand
 	Discover    *discover.Service    // the Discover tab's lists; nil in tests that don't need it
 	Collections *collections.Service // AI-filled collections and weekly ideas

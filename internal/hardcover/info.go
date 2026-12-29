@@ -19,7 +19,9 @@ type BookInfo struct {
 	Position    float64 // 0 = not numbered
 	Year        int
 	Description string
-	Tags        []string // the genres Hardcover's readers gave it, most used first
+	Tags        []string // the genres Hardcover's readers gave it, most used first: the first six
+	Genres      []string // all of them
+	Loose       []string // the readers' own words for it, for a book that has no genre
 	Image       string
 	ISBN13      string
 	ISBN10      string
@@ -82,21 +84,16 @@ func (r rawBook) info() BookInfo {
 		Tag string `json:"tag"`
 	}
 	if json.Unmarshal(r.Tags, &tags) == nil {
-		for _, t := range tags["Genre"] {
-			if len(b.Tags) < 6 && strings.TrimSpace(t.Tag) != "" {
-				b.Tags = append(b.Tags, strings.TrimSpace(t.Tag))
+		first := func(kind string, most int) (out []string) {
+			for _, t := range tags[kind] {
+				if n := strings.TrimSpace(t.Tag); n != "" && len(out) < most {
+					out = append(out, n)
+				}
 			}
+			return out
 		}
-		for _, t := range tags["Content Warning"] {
-			if len(b.Warnings) < 10 && strings.TrimSpace(t.Tag) != "" {
-				b.Warnings = append(b.Warnings, strings.TrimSpace(t.Tag))
-			}
-		}
-		for _, t := range tags["Mood"] {
-			if len(b.Moods) < 5 && strings.TrimSpace(t.Tag) != "" {
-				b.Moods = append(b.Moods, strings.TrimSpace(t.Tag))
-			}
-		}
+		b.Tags, b.Genres, b.Loose = first("Genre", 6), first("Genre", 60), first("Tag", 60)
+		b.Warnings, b.Moods = first("Content Warning", 10), first("Mood", 5)
 	}
 	if len(r.Editions) > 0 {
 		b.ISBN13, b.ISBN10, b.Pages = r.Editions[0].ISBN13, r.Editions[0].ISBN10, r.Editions[0].Pages

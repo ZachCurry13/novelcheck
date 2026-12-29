@@ -116,7 +116,7 @@ export async function renderAdmin(view, state) {
     } else if (act === "genres-hardcover") {
       await attempt(() => post("/api/admin/genres/hardcover"), "Looking the books up on Hardcover in the background");
     } else if (act === "genres-fill" || act === "genres-stop") {
-      if (act === "genres-fill" && !confirm("Fill in genres for books with no Calibre tags? It runs in the background and can be stopped.")) return;
+      if (act === "genres-fill" && !confirm("Have the AI guess the genres of books that have none? It runs in the background and can be stopped.")) return;
       await attempt(() => post(`/api/admin/genres/${act === "genres-fill" ? "fill" : "stop"}`), act === "genres-fill" ? "Filling in genres…" : "Stopping after the current batch");
     } else if (act === "box-sets") {
       import("./boxsets.js").then((m) => m.openBoxSets(undefined, 0, state));

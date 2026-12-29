@@ -89,9 +89,9 @@ func (s *Server) healthItems() []healthItem {
 		g := s.Store.GenreSources()
 		switch {
 		case g[""] > 100:
-			add("genres", "warn", fmt.Sprintf("%d books have no genre", g[""]), fmt.Sprintf("Genres come from Calibre's tags, then Hardcover. %d have the AI's from before; Hardcover's replace them as each book is looked up.", g["ai"]), "Look them up now from the banner on Admin.", "#/admin")
+			add("genres", "warn", fmt.Sprintf("%d books have no genre", g[""]), fmt.Sprintf("Calibre's tags and Hardcover's readers count together; Hardcover has genres for %d of your books. %d have only the AI's guess.", g["readers"], g["ai"]), "Look them up now from the banner on Admin.", "#/admin")
 		case g["ai"] > 0 || g[""] > 0:
-			add("genres", "ok", "Genres", fmt.Sprintf("From Calibre %d · Hardcover %d · the AI's %d (being replaced by Hardcover's) · none %d.", g["calibre"], g["hardcover"], g["ai"], g[""]), "", "")
+			add("genres", "ok", "Genres", fmt.Sprintf("Calibre's tags and Hardcover's readers count together. Hardcover has genres for %d of your books; %d have only the AI's guess, %d none.", g["readers"], g["ai"], g[""]), "", "")
 		}
 	}
 	// covers: what is still without one, and what the finder gave up on

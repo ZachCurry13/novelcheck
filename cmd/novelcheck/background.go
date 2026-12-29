@@ -13,7 +13,6 @@ import (
 	"github.com/zachcurry13/novelcheck/internal/deepread"
 	"github.com/zachcurry13/novelcheck/internal/discover"
 	"github.com/zachcurry13/novelcheck/internal/events"
-	"github.com/zachcurry13/novelcheck/internal/genrefill"
 	"github.com/zachcurry13/novelcheck/internal/hardcover"
 	"github.com/zachcurry13/novelcheck/internal/llm"
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -29,7 +28,6 @@ type background struct {
 	syncer      *calibre.Syncer
 	deep        *deepread.Runner
 	discover    *discover.Service
-	genres      *genrefill.Filler
 }
 
 func (b *background) start(ctx context.Context) {

@@ -158,21 +158,31 @@ func (s *Store) CountMissingGenres() int {
 	return n
 }
 
-// SetAIGenres saves the AI's categories for a book (never over ones from
-// Calibre's tags). Empty keys still mark the book as done.
+// SetAIGenres saves the AI's categories for a book (never over Calibre's or
+// Hardcover's). Empty keys still mark the book as done.
 func (s *Store) SetAIGenres(id int64, keys []string, kind string) error {
 	_, err := s.DB.Exec(`UPDATE books SET genres = ?, kind = CASE WHEN ? != '' THEN ? ELSE kind END, genre_source = 'ai'
 		WHERE id = ? AND genre_source NOT IN ('calibre', 'hardcover')`, genres.Join(keys), kind, kind, id)
 	return err
 }
 
-// SetHCGenres saves the categories Hardcover's genre tags point to, over ones the AI made but never over Calibre's.
-// No matching category changes nothing (the AI still fills the book in).
-func (s *Store) SetHCGenres(id int64, tags []string) {
-	keys, kind := genres.FromTags(tags)
+// SetHCGenres keeps the categories Hardcover's readers give a book: they count beside Calibre's and take the place of the AI's
+// guess. False: none of the tags is a category, and nothing changes.
+func (s *Store) SetHCGenres(id int64, tags []string) bool {
+	keys, kind := genres.FromReaders(tags)
 	if len(keys) == 0 {
-		return
+		return false
 	}
-	_, _ = s.DB.Exec(`UPDATE books SET genres = ?, kind = CASE WHEN ? != '' THEN ? ELSE kind END, genre_source = 'hardcover'
-		WHERE id = ? AND genre_source != 'calibre'`, genres.Join(keys), kind, kind, id)
+	var was struct {
+		Genres string `db:"genres"`
+		Source string `db:"genre_source"`
+	}
+	_ = s.DB.Get(&was, `SELECT genres, genre_source FROM books WHERE id = ?`, id)
+	all := keys
+	if was.Source == "calibre" {
+		all = genres.Merge(genres.Split(was.Genres), keys)
+	}
+	_, _ = s.DB.Exec(`UPDATE books SET hc_genres = ?, genres = ?, kind = CASE WHEN ? != '' AND (kind = '' OR genre_source != 'calibre') THEN ? ELSE kind END,
+		genre_source = CASE genre_source WHEN 'calibre' THEN 'calibre' ELSE 'hardcover' END WHERE id = ?`, genres.Join(keys), genres.Join(all), kind, kind, id)
+	return true
 }

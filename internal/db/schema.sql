@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS books (
     genres           TEXT NOT NULL DEFAULT '',     -- categories (package genres) as ",fantasy,romance,"
     kind             TEXT NOT NULL DEFAULT '',     -- fiction, nonfiction or '' (unknown)
     genre_source     TEXT NOT NULL DEFAULT '',     -- calibre (from tags), hardcover or ai; '' = none yet
+    hc_genres        TEXT NOT NULL DEFAULT '',     -- the categories Hardcover's readers give it (they are in genres too, beside Calibre's)
     cover_url        TEXT NOT NULL DEFAULT '',     -- a cover address kept with a book that has no file (from a series lookup)
     calibre_added    TEXT NOT NULL DEFAULT '',     -- when Calibre says the book was added to its library (the earliest entry); '' = unknown
     age_set_by       TEXT NOT NULL DEFAULT '',
@@ -897,6 +898,7 @@ CREATE TABLE IF NOT EXISTS rating_memory (
     hc_rated_at      INTEGER NOT NULL DEFAULT 0,
     hc_warnings      TEXT NOT NULL DEFAULT '',
     hc_moods         TEXT NOT NULL DEFAULT '',
+    hc_genres        TEXT NOT NULL DEFAULT '',
     hc_id            INTEGER NOT NULL DEFAULT 0,
     big_rules        INTEGER NOT NULL DEFAULT 0,
     analysis_model   TEXT NOT NULL DEFAULT '',

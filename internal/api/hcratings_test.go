@@ -24,13 +24,14 @@ func TestHardcoverReaderRatings(t *testing.T) {
 		switch {
 		case strings.Contains(q.Query, "editions(where"):
 			io.WriteString(w, `{"data": {"editions": [{"isbn_13": "9780000000011", "isbn_10": "", "pages": 300, "book": {"id": 1, "title": "Good Book",
-				"rating": 3.9, "ratings_count": 120, "contributions": [{"author": {"name": "Ann Author"}}]}}]}}`)
+				"rating": 3.9, "ratings_count": 120, "cached_tags": {"Genre": [{"tag": "Fiction"}, {"tag": "Adult"}, {"tag": "Audiobook"}, {"tag": "Family"},
+					{"tag": "Friendship"}, {"tag": "Book Club"}, {"tag": "Mystery"}, {"tag": "Humor"}], "Mood": [{"tag": "funny"}]}, "contributions": [{"author": {"name": "Ann Author"}}]}}]}}`)
 		case strings.Contains(q.Query, `search(query: "Great Book Ann Author"`):
 			io.WriteString(w, `{"data": {"search": {"ids": [2]}}}`)
 		case strings.Contains(q.Query, "search("):
 			io.WriteString(w, `{"data": {"search": {"ids": []}}}`)
 		case strings.Contains(q.Query, "_in: [2]"):
-			io.WriteString(w, `{"data": {"books": [{"id": 2, "title": "Great Book", "rating": 4.6, "ratings_count": 900,
+			io.WriteString(w, `{"data": {"books": [{"id": 2, "title": "Great Book", "rating": 4.6, "ratings_count": 900, "cached_tags": {"Tag": [{"tag": "owned"}, {"tag": "cozy mystery"}]},
 				"contributions": [{"author": {"name": "Ann Author"}}], "editions": [{"pages": 300, "isbn_13": "9780000000028", "isbn_10": ""}]}]}}`)
 		default:
 			io.WriteString(w, `{"data": {"me": [{"id": 7, "username": "reader7"}]}}`)
@@ -66,8 +67,11 @@ func TestHardcoverReaderRatings(t *testing.T) {
 	for _, b := range out["books"].([]any) {
 		m := b.(map[string]any)
 		got = append(got, m["title"].(string))
-		if m["title"] == "Great Book" && (m["hc_rating"] != 4.6 || m["hc_ratings"] != 900.0) {
-			t.Fatalf("kept on the book: %v", m)
+		if m["title"] == "Great Book" && (m["hc_rating"] != 4.6 || m["hc_ratings"] != 900.0 || m["genres"] != ",mystery,") {
+			t.Fatalf("kept on the book, with a genre from the readers' own words: %v", m)
+		}
+		if m["title"] == "Good Book" && (m["genres"] != ",mystery,humor," || m["kind"] != "fiction" || m["hc_moods"] != "funny") {
+			t.Fatalf("all of Hardcover's genres count, not only the first six: %v", m)
 		}
 	}
 	if strings.Join(got, ",") != "Great Book,Good Book,Unknown Book" {

@@ -1,7 +1,7 @@
 package api
 
-// Filling in genres with the AI for library books Calibre has no tags for
-// (admins; it spends AI tokens, so it only runs when started here).
+// Filling in genres with the AI for library books that have none from Calibre
+// or Hardcover (admins; it spends AI tokens, so it only runs when started here).
 
 import (
 	"context"
@@ -40,8 +40,7 @@ func (s *Server) handleGenreHardcover(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "Hardcover is already being looked at; give it a few minutes")
 		return
 	}
-	s.Store.RecheckGenreless()
-	s.Store.RecheckAIGenres()
+	s.Store.RecheckGenres(false)
 	go func() {
 		defer s.ratingBusy.Store(false)
 		s.FillRatings(context.Background(), 800)

@@ -1,8 +1,11 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,10 +31,14 @@ func (s *Server) FillRatings(ctx context.Context, limit int) int {
 		return 0
 	}
 	hc := &hardcover.Client{Token: token, URL: hardcoverURL}
-	found, renamed := 0, 0
+	found, renamed, bare, words := 0, 0, 0, map[string]int{}
 	defer func() {
 		if renamed > 0 {
 			log.Printf("hardcover: %d books got their true title", renamed)
+		}
+		if bare > 0 { // which of Hardcover's names for a genre don't lead to one of ours
+			most := slices.SortedFunc(maps.Keys(words), func(a, b string) int { return cmp.Or(words[b]-words[a], strings.Compare(a, b)) })
+			log.Printf("hardcover: %d of %d books it knows got no genre from it. Its genres for them: %s", bare, len(books), strings.Join(most[:min(len(most), 15)], ", "))
 		}
 	}()
 	keep := func(b store.RatingToCheck, info hardcover.BookInfo) {
@@ -41,7 +48,12 @@ func (s *Server) FillRatings(ctx context.Context, limit int) int {
 		if t := hcTrueTitle(b.Title, b.Author, info); t != "" && s.applyTrueTitle(ctx, b.ID, b.Author, t) {
 			renamed++
 		}
-		s.Store.SetHCGenres(b.ID, info.Tags)
+		if !s.Store.SetHCGenres(b.ID, info.Genres) && !s.Store.SetHCGenres(b.ID, info.Loose) && info.ID > 0 {
+			bare++
+			for _, g := range info.Genres {
+				words[g]++
+			}
+		}
 		s.Store.SaveHCTags(b.ID, strings.Join(info.Warnings, ", "), strings.Join(info.Moods, ", "))
 		if info.Rating > 0 {
 			found++
@@ -127,10 +139,9 @@ func (s *Server) RatingLoop(ctx context.Context) {
 			s.Store.RecheckHardcover()
 			_ = s.Store.SetSetting(hcPagesKey, "1")
 		}
-		if s.Store.Setting(hcGenresKey) != "2" { // genres from Hardcover (2.1.4, 2.1.10): the books without one, and the ones the AI made, are looked at again
-			s.Store.RecheckGenreless()
-			s.Store.RecheckAIGenres()
-			_ = s.Store.SetSetting(hcGenresKey, "2")
+		if s.Store.Setting(hcGenresKey) != "3" { // all of Hardcover's genres, beside Calibre's (2.1.111): the library's books are looked at again
+			s.Store.RecheckGenres(true)
+			_ = s.Store.SetSetting(hcGenresKey, "3")
 		}
 		if n := s.FillRatings(ctx, 800); n > 0 {
 			log.Printf("hardcover ratings: %d books rated", n)

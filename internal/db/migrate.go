@@ -71,6 +71,8 @@ func migrate(d *sqlx.DB) error {
 		{"books", "genres", "TEXT NOT NULL DEFAULT ''"},
 		{"books", "kind", "TEXT NOT NULL DEFAULT ''"},
 		{"books", "genre_source", "TEXT NOT NULL DEFAULT ''"},
+		{"books", "hc_genres", "TEXT NOT NULL DEFAULT ''"},
+		{"rating_memory", "hc_genres", "TEXT NOT NULL DEFAULT ''"},
 		{"books", "calibre_added", "TEXT NOT NULL DEFAULT ''"},
 		{"books", "cover_url", "TEXT NOT NULL DEFAULT ''"},
 		{"suggestion_votes", "reason", "TEXT NOT NULL DEFAULT ''"},

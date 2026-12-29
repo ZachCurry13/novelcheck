@@ -51,9 +51,9 @@ export function renderStats(view, s) {
   banner($("#rerate", view), rerate !== "", rerate);
   const g = s.genres || {};
   const gs = s.genre_sources || {};
-  banner($("#genres-banner", view), canHere("ai") && (g.missing || gs.ai), `<b>${fmtNum(g.missing)}</b> library book${g.missing === 1 ? " has" : "s have"} no genre yet; ${fmtNum(gs.ai || 0)} still have the AI's, which Hardcover's replace as it looks each book up. (From Calibre: ${fmtNum(gs.calibre || 0)}, from Hardcover: ${fmtNum(gs.hardcover || 0)}.)
+  banner($("#genres-banner", view), canHere("ai") && (g.missing || gs.ai), `<b>${fmtNum(g.missing)}</b> library book${g.missing === 1 ? " has" : "s have"} no genre yet; ${fmtNum(gs.ai || 0)} have only the AI's guess. Hardcover has genres for ${fmtNum(gs.readers || 0)} of your books so far.
     <button data-act="genres-hardcover" class="btn-secondary ml-2 py-1">Look them up on Hardcover now</button>
-    <span class="block text-xs text-slate-400">Genres come from Calibre's tags first, then from Hardcover as it looks each book up (a few hundred every few hours, by itself). The AI doesn't make genres any more. Tags you add in Calibre always win.</span>`);
+    <span class="block text-xs text-slate-400">Calibre's tags and what Hardcover's readers say count together. NovelCheck looks each book up by itself, a few hundred every few hours. The AI's guess only stands where neither has a genre.</span>`);
 
   const w = s.worker;
   const sync = s.calibre_last_sync;

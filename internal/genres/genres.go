@@ -5,6 +5,7 @@ package genres
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,13 +30,13 @@ func g(key, label string, kind int, words, not string) Genre {
 
 // All lists the categories in the order the filters show them.
 var All = []Genre{
-	g("fantasy", "Fantasy", 1, `fantasy|fantasies|magic|dragon|fairy ?tale|sword and sorcery|mythology|mythic`, ""),
-	g("scifi", "Science Fiction", 1, `science fiction|sci-?fi|sf|space opera|dystopia|dystopian|cyberpunk|time travel|post-apocalyptic|alternate history|alternative history`, ""),
-	g("romance", "Romance", 1, `romance|romantic|love stor(?:y|ies)|romcom|rom-com`, ""),
+	g("fantasy", "Fantasy", 1, `fantasy|fantasies|romantasy|magic|dragon|fairy ?tale|sword and sorcery|mythology|mythic`, ""),
+	g("scifi", "Science Fiction", 1, `science fiction|sci ?fi|sf|space opera|dystopia|dystopian|cyberpunk|time travel|post ?apocalyptic|alternate history|alternative history`, ""),
+	g("romance", "Romance", 1, `romance|romantic|romantasy|love stor(?:y|ies)|rom ?com`, ""),
 	g("mystery", "Mystery & Thriller", 1, `myster(?:y|ies)|thriller|suspense|crime|detective|whodunn?it|cozy|cosy|espionage|spy`, `true crime`),
 	g("horror", "Horror", 1, `horror|ghost|zombie|haunted|haunting`, ""),
 	g("historical", "Historical Fiction", 1, `historical`, ""),
-	g("literary", "Literary & Contemporary", 1, `literary|contemporary|general fiction|women's fiction|family saga|coming of age`, ""),
+	g("literary", "Literary & Contemporary", 1, `literary|contemporary|general fiction|women'?s fiction|chick ?lit|family saga|family life|coming of age`, ""),
 	g("classics", "Classics", 1, `classic`, ""),
 	g("adventure", "Adventure", 1, `adventure|action`, ""),
 	g("humor", "Humor", 0, `humou?r|comedy|comedic|satire|funny`, ""),
@@ -47,7 +48,7 @@ var All = []Genre{
 	g("biography", "Biography & Memoir", -1, `biograph(?:y|ies)|memoir|autobiograph(?:y|ies)`, ""),
 	g("history", "History", -1, `history|histories`, `alternate history|alternative history`),
 	g("truecrime", "True Crime", -1, `true crime`, ""),
-	g("selfhelp", "Self-help & Wellbeing", -1, `self-?help|personal development|personal growth|motivational|psychology|health|wellness|parenting|mindfulness`, ""),
+	g("selfhelp", "Self-help & Wellbeing", -1, `self ?help|personal development|personal growth|motivational|psychology|health|wellness|parenting|mindfulness`, ""),
 	g("science", "Science & Nature", -1, `science|nature|physics|biology|astronomy|mathematics|chemistry|environment`, `science fiction`),
 	g("business", "Business & Money", -1, `business|economics|finance|money|investing|management|leadership|entrepreneurship`, ""),
 	g("cooking", "Cooking & Food", -1, `cooking|cookbook|cookery|recipe|baking|food`, ""),
@@ -76,17 +77,44 @@ func Label(key string) string { return byKey[key].Label }
 func FromTags(tags []string) ([]string, string) {
 	var keys []string
 	for _, x := range All {
-		for _, t := range tags {
-			if x.match.MatchString(t) && (x.not == nil || !x.not.MatchString(t)) {
-				keys = append(keys, x.Key)
-				break
-			}
-		}
-		if len(keys) == 4 {
-			break
+		if len(keys) < 4 && slices.ContainsFunc(tags, x.in) {
+			keys = append(keys, x.Key)
 		}
 	}
 	return keys, Kind(tags, keys)
+}
+
+// FromReaders is FromTags for a site's tags, which come most used first: the first five categories, in that order (a popular book
+// has dozens of tags, the last ones from a reader or two).
+func FromReaders(tags []string) ([]string, string) {
+	var keys []string
+	for _, t := range tags {
+		for _, x := range All {
+			if len(keys) < 5 && x.in(t) && !slices.Contains(keys, x.Key) {
+				keys = append(keys, x.Key)
+			}
+		}
+	}
+	return keys, Kind(tags[:min(len(tags), 6)], keys)
+}
+
+// Merge adds b's categories to a's, at most six in all.
+func Merge(a, b []string) []string {
+	out := slices.Clone(a)
+	for _, k := range b {
+		if len(out) < 6 && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// spaced writes a tag the way the patterns do ("sci-fi", "self_help" and "women’s" differ from site to site).
+var spaced = strings.NewReplacer("-", " ", "_", " ", "’", "'")
+
+func (x Genre) in(tag string) bool {
+	tag = spaced.Replace(tag)
+	return x.match.MatchString(tag) && (x.not == nil || !x.not.MatchString(tag))
 }
 
 // Kind is "fiction" or "nonfiction" from the tags (a "Nonfiction" or

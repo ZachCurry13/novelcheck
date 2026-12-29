@@ -18,7 +18,7 @@ import "github.com/jmoiron/sqlx"
 func ratingMemory(d *sqlx.DB) error {
 	const cols = `classification, nudity, solo_acts, heavy_innuendo, playful_fantasy, dark_occult, demonic_presence, summary_verdict,
 		confidence, premise, approved, approved_by, age_level, age_set_by, spice_level, spice_reason, rules_version, flags_version,
-		content_version, content_amounts, genres, kind, genre_source, hc_rating, hc_ratings, hc_rated_at, hc_warnings, hc_moods, hc_id,
+		content_version, content_amounts, genres, kind, genre_source, hc_rating, hc_ratings, hc_rated_at, hc_warnings, hc_moods, hc_genres, hc_id,
 		big_rules, analysis_model, analyzed_at`
 	// Both triggers do nothing when the admin turned remembering off (Admin → Library → Remembered ratings and covers).
 	const on = `COALESCE((SELECT value FROM settings WHERE key = 'remember_ratings'), 'true') != 'false'`
@@ -28,7 +28,7 @@ BEGIN
   VALUES (OLD.norm_key, OLD.id, OLD.classification, OLD.nudity, OLD.solo_acts, OLD.heavy_innuendo, OLD.playful_fantasy, OLD.dark_occult,
     OLD.demonic_presence, OLD.summary_verdict, OLD.confidence, OLD.premise, OLD.approved, OLD.approved_by, OLD.age_level, OLD.age_set_by,
     OLD.spice_level, OLD.spice_reason, OLD.rules_version, OLD.flags_version, OLD.content_version, OLD.content_amounts, OLD.genres, OLD.kind,
-    OLD.genre_source, OLD.hc_rating, OLD.hc_ratings, OLD.hc_rated_at, OLD.hc_warnings, OLD.hc_moods, OLD.hc_id, OLD.big_rules,
+    OLD.genre_source, OLD.hc_rating, OLD.hc_ratings, OLD.hc_rated_at, OLD.hc_warnings, OLD.hc_moods, OLD.hc_genres, OLD.hc_id, OLD.big_rules,
     OLD.analysis_model, OLD.analyzed_at, CAST(strftime('%s', 'now') AS INTEGER));
   DELETE FROM content_memory WHERE norm_key = OLD.norm_key;
   INSERT OR IGNORE INTO content_memory (norm_key, key, source) SELECT OLD.norm_key, key, source FROM book_content WHERE book_id = OLD.id;
@@ -46,7 +46,7 @@ BEGIN
     spice_reason = m.spice_reason, rules_version = m.rules_version, flags_version = m.flags_version,
     content_version = m.content_version, content_amounts = m.content_amounts, genres = m.genres, kind = m.kind,
     genre_source = m.genre_source, hc_rating = m.hc_rating, hc_ratings = m.hc_ratings, hc_rated_at = m.hc_rated_at,
-    hc_warnings = m.hc_warnings, hc_moods = m.hc_moods, hc_id = m.hc_id, big_rules = m.big_rules,
+    hc_warnings = m.hc_warnings, hc_moods = m.hc_moods, hc_genres = m.hc_genres, hc_id = m.hc_id, big_rules = m.big_rules,
     analysis_model = m.analysis_model, analyzed_at = m.analyzed_at
   FROM rating_memory m WHERE m.norm_key = NEW.norm_key AND books.id = NEW.id;
   INSERT OR IGNORE INTO book_content (book_id, key, source) SELECT NEW.id, key, source FROM content_memory WHERE norm_key = NEW.norm_key;

@@ -1,12 +1,15 @@
 package store_test
 
 import (
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
-// A book whose genres the AI made is asked about on Hardcover again (2.1.10), so Hardcover's can replace them.
-func TestRecheckAIGenres(t *testing.T) {
+// A book with only the AI's guess is asked about on Hardcover again before the others, so Hardcover's genres can take its place.
+func TestRecheckGenres(t *testing.T) {
 	st := newStore(t)
 	cal, _ := st.EnsureCatalog("Calibre Main", "calibre")
 	id, _ := st.UpsertBook("Genre Book", "Someone", "", "")
@@ -17,11 +20,26 @@ func TestRecheckAIGenres(t *testing.T) {
 	if g := st.GenreSources(); g["ai"] != 1 {
 		t.Fatalf("sources: %v", g)
 	}
-	st.RecheckAIGenres()
-	var at int64
-	_ = st.DB.Get(&at, `SELECT hc_rated_at FROM books WHERE id = ?`, id)
-	if at != 0 {
-		t.Fatalf("asked again: %d", at)
+	tagged, _ := st.UpsertCalibreBook(cal, store.CalibreEntry{ExtID: "2", Title: "Low Water", Authors: "Mara Ellison", Tags: []string{"Fantasy"}})
+	_ = st.AddCopy(cal, tagged, "/c/l/low.epub", "epub", "2")
+	now := time.Now().Unix()
+	_, _ = st.DB.Exec(`UPDATE books SET hc_rated_at = ?`, now)
+	next := func() (ids []int64) {
+		due, _ := st.RatingsToCheck(10)
+		for _, b := range due {
+			ids = append(ids, b.ID)
+		}
+		return ids
+	}
+	if st.RecheckGenres(false); !slices.Equal(next(), []int64{id}) {
+		t.Fatalf("only the AI's guess is looked up again: %v", next())
+	}
+	if st.RecheckGenres(true); !slices.Equal(next(), []int64{id, tagged}) {
+		t.Fatalf("then all, the guesses first: %v", next())
+	}
+	st.SetHCGenres(tagged, []string{"Romance"})
+	if g := st.GenreSources(); g["ai"] != 1 || g["calibre"] != 1 || g["readers"] != 1 {
+		t.Fatalf("one of them has Hardcover's too: %v", g)
 	}
 }
 
