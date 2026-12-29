@@ -17,13 +17,15 @@ import (
 // Hardcover ratings: found by ISBN and by title, kept on the book, shown in the list, and "Highest rated" puts
 // the favorite first and the unrated last.
 func TestHardcoverReaderRatings(t *testing.T) {
+	const english = "When the tide goes out, the keeper of the low lighthouse finds what the sea has hidden from her town for a hundred years."
+	const foreign = "Als das Wasser zurückgeht, findet die Wärterin des Leuchtturms, was das Meer der Stadt seit hundert Jahren verborgen hat."
 	hc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		var q struct{ Query string }
 		_ = json.Unmarshal(raw, &q)
 		switch {
 		case strings.Contains(q.Query, "editions(where"):
-			io.WriteString(w, `{"data": {"editions": [{"isbn_13": "9780000000011", "isbn_10": "", "pages": 300, "book": {"id": 1, "title": "Good Book",
+			io.WriteString(w, `{"data": {"editions": [{"isbn_13": "9780000000011", "isbn_10": "", "pages": 300, "book": {"id": 1, "title": "Good Book", "description": "`+english+`",
 				"rating": 3.9, "ratings_count": 120, "cached_tags": {"Genre": [{"tag": "Fiction"}, {"tag": "Adult"}, {"tag": "Audiobook"}, {"tag": "Family"},
 					{"tag": "Friendship"}, {"tag": "Book Club"}, {"tag": "Mystery"}, {"tag": "Humor"}], "Mood": [{"tag": "funny"}]}, "contributions": [{"author": {"name": "Ann Author"}}]}}]}}`)
 		case strings.Contains(q.Query, `search(query: "Great Book Ann Author"`):
@@ -45,7 +47,7 @@ func TestHardcoverReaderRatings(t *testing.T) {
 		server = s
 		s.Worker.NewEnricher = func() *enrich.Client { // Open Library, asked for the book Hardcover doesn't know: nothing
 			c := enrich.New("")
-			c.OpenLibraryURL, c.GoogleBooksURL = hc.URL, hc.URL
+			c.OpenLibraryURL, c.GoogleBooksURL, c.English = hc.URL, hc.URL, true
 			return c
 		}
 	})
@@ -79,6 +81,17 @@ func TestHardcoverReaderRatings(t *testing.T) {
 	}
 	if n := server.FillRatings(context.Background(), 10); n != 0 {
 		t.Fatalf("looked again only after a month: %d", n)
+	}
+	// A description in another language gives way to Hardcover's, and only the books that have one are asked for again.
+	_, _ = st.DB.Exec(`UPDATE books SET blurb = CASE title WHEN 'Good Book' THEN ? ELSE ? END`, foreign, "Another text: "+english)
+	st.RecheckBlurbs(func(blurb string) bool { return blurb == foreign })
+	if n := server.FillRatings(context.Background(), 10); n != 1 {
+		t.Fatalf("asked again: %d", n)
+	}
+	var blurbs []string
+	_ = st.DB.Select(&blurbs, `SELECT blurb FROM books ORDER BY id`)
+	if blurbs[0] != english || blurbs[1] != "Another text: "+english {
+		t.Fatalf("descriptions: %q", blurbs)
 	}
 	// The book with no ISBN got Hardcover's; the one nobody knows still has none.
 	var isbns []string

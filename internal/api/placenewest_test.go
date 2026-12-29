@@ -14,7 +14,8 @@ import (
 )
 
 // twoReaders is a server with one book that a Kindle with KOReader and an Xteink hold too. step is one sync: "x 0.194" is the
-// Xteink saying where it is, "x? 0.194" the place it must be given when it asks, "k" the Kindle. An hour passes after each.
+// Xteink saying where it is, "x? 0.194" the place it must be given when it asks ("x?1" by the other address it knows), "k" the Kindle, "k'" the Kindle with another
+// name for that page, and "k*" the page at 0.3 after its letters were made larger. An hour passes after each.
 func twoReaders(t *testing.T) (st *store.Store, me *store.User, book int64, doc string, step func(string)) {
 	t.Helper()
 	lib := t.TempDir()
@@ -32,16 +33,24 @@ func twoReaders(t *testing.T) (st *store.Store, me *store.User, book int64, doc 
 		var who string
 		var pct float64
 		_, _ = fmt.Sscanf(what, "%s %f", &who, &pct)
-		method, path, body, agent := "GET", "/"+doc, "", "lua-Spore"
+		method, path, body, agent := "GET", "/syncs/progress/"+doc, "", "lua-Spore"
 		p := map[string]any{"document": doc, "progress": placeAt(pct), "percentage": pct, "device": "KindlePaperWhite5", "device_id": "K1"}
 		if who[0] == 'x' {
 			agent, p["device"], p["device_id"] = "ESP32 HTTP Client/1.0", "GanCao", ""
 		}
-		if !strings.HasSuffix(who, "?") {
-			raw, _ := json.Marshal(p)
-			method, path, body = "PUT", "", string(raw)
+		switch who[1:] {
+		case "'":
+			p["progress"] = placeAt(pct) + "0"
+		case "*":
+			p["progress"] = placeAt(0.3)
 		}
-		req, _ := http.NewRequest(method, srv.URL+"/kosync/syncs/progress"+path, strings.NewReader(body))
+		if !strings.Contains(who, "?") {
+			raw, _ := json.Marshal(p)
+			method, path, body = "PUT", "/syncs/progress", string(raw)
+		} else if who == "x?1" {
+			path = "/api/v1/progress/" + doc
+		}
+		req, _ := http.NewRequest(method, srv.URL+"/kosync"+path, strings.NewReader(body))
 		req.Header.Set("x-auth-user", "admin")
 		req.Header.Set("x-auth-key", code["code"].(string))
 		req.Header.Set("User-Agent", agent)
@@ -52,6 +61,9 @@ func twoReaders(t *testing.T) (st *store.Store, me *store.User, book int64, doc 
 		defer res.Body.Close()
 		out := map[string]any{}
 		_ = json.NewDecoder(res.Body).Decode(&out)
+		if list, _ := out["devices"].([]any); len(list) > 0 {
+			out = list[0].(map[string]any)
+		}
 		if method == "GET" && out["percentage"] != pct {
 			t.Fatalf("%q: given %v", what, out)
 		}
@@ -77,12 +89,19 @@ func TestOldPlaceNeverWins(t *testing.T) {
 		"the same place again":                      "k 0.162, x? 0.162, x 0.194, k 0.162, k 0.162, x? 0.194",
 		"a few pages at the old place":              "k 0.162, x? 0.162, x 0.194, k? 0.194, k 0.162, k 0.17, x? 0.194, k 0.178, x? 0.194",
 		"read on there after all":                   "k 0.162, x? 0.162, x 0.194, k? 0.194, k 0.17, k 0.183, x? 0.183, x 0.183, x 0.19, k? 0.19",
-		"a longer read offline, before that":        "k 0.1, x 0.194, k 0.15, k 0.17, x? 0.194, k? 0.194",
+		"a longer read offline, before that":        "k 0.1, x 0.194, k 0.15, k 0.17, x? 0.194, k? 0.194, k 0.172, x? 0.194",
 		"back on purpose, at the newest place":      "x 0.194, x 0.12, k? 0.12",
 		"back on purpose, after following":          "x 0.194, k? 0.194, k 0.192, k 0.12, x? 0.12",
 		"a new copy that was only opened":           "x 0.194, k 0.001, x? 0.194, k? 0.194, k 0.001, x? 0.194, k 0.193, k 0.15, x? 0.15",
 		"a look at the map":                         "x 0.194, k 0.1, k? 0.194, k 0.004, x? 0.194, k? 0.194",
 		"told of an older one only":                 "x 0.194, k? 0.194, x 0.4, k 0.25, x? 0.4",
+		"told by the other address":                 "k 0.3, x?1 0.3, x 0.12, x 0.15, k? 0.15",
+		"a page back":                               "x 0.194, k? 0.194, k 0.192, x? 0.192",
+		"a little behind, before the question":      "x 0.194, k 0.19, x? 0.194",
+		"told, and the same sent twice there":       "x 0.3, k? 0.3, x 0.3, k 0.298, k 0.2, x? 0.2",
+		"an old place further on":                   "k 0.3, x? 0.3, x 0.12, x 0.15, k 0.3, k* 0.304, k' 0.304, x? 0.15",
+		"only the other one was told":               "x 0.1, k 0.3, k? 0.3, x 0.12, x 0.15, k? 0.3",
+		"finished there, an old place from here":    "k 0.1, x 0.99, k 0.15, x? 0.99",
 		"finished there, read again here":           "x 0.3, k 0.1, x 0.99, k? 0.99, k 0.005, k? 0.005, k 0.03, x? 0.03",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -91,7 +110,7 @@ func TestOldPlaceNeverWins(t *testing.T) {
 				step(one)
 			}
 			// NovelCheck shows the place the last one was given, also when KOReader's statistics say the book was opened just now.
-			_, _ = st.SaveKOReaderBooks(me.ID, []store.KOReaderBook{{Title: "The Quiet Harbor", MD5: doc, Percent: 0.0005, LastOpen: time.Now().Unix()}})
+			_, _ = st.SaveKOReaderBooks(me.ID, []store.KOReaderBook{{Title: "The Quiet Harbor", MD5: doc, Percent: 0.025, LastOpen: time.Now().Unix()}})
 			var want float64
 			_, _ = fmt.Sscanf(steps[strings.LastIndex(steps, " ")+1:], "%f", &want)
 			if got := st.ReadingProgress(me.ID)[book].Percent; got != want {
@@ -133,8 +152,16 @@ func TestOldPlaceInAnotherCopy(t *testing.T) {
 	if p, ok := st.Kosync(me.ID, other.Document); !ok || p.Percentage != 0.1 {
 		t.Fatalf("its own place: %v", p)
 	}
+	third := other
+	third.DeviceID, third.Progress, third.Percentage = "K2", placeAt(0.05), 0.05
+	if _, taken, err := st.TakePlace(me.ID, book, third, false); err != nil || taken {
+		t.Fatalf("a third reader with that copy: %v %v", taken, err)
+	}
+	if p, _ := st.Kosync(me.ID, other.Document); p.Percentage != 0.1 || p.DeviceID != "K1" {
+		t.Errorf("one reader's place under another one's name: %+v", p)
+	}
 	step("x? 0.194")
-	web := store.KosyncProgress{Document: doc, Progress: placeAt(0.15), Percentage: 0.15, Device: "NovelCheck reader", DeviceID: store.ReaderDeviceID, Timestamp: time.Now().Unix() - 90000}
+	web := store.KosyncProgress{Document: doc, Progress: placeAt(0.25), Percentage: 0.25, Device: "NovelCheck reader", DeviceID: store.ReaderDeviceID, Timestamp: time.Now().Unix() - 90000}
 	if _, taken, _ := st.TakePlace(me.ID, book, web, false); taken {
 		t.Error("read offline the day before")
 	}

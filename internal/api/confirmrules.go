@@ -20,7 +20,7 @@ func (c *bookCheck) compare(b *store.Book, is store.Identity, info hardcover.Boo
 	c.Same = deepread.SameTitleWords(b.Title, is.Title) && (!writer || authorUnknown(b.Author))
 	// "Low Water: A Tale" can be the "Low Water" that is here, or another book of a series called that.
 	other := !c.Same && (writer || !within(b.Title, is.Title) || sure && info.ID != b.HCID)
-	if !c.Same || sure && b.Title != is.Title {
+	if b.Title != is.Title && (sure || !c.Same) {
 		add("title", b.Title, is.Title, 0, c.Same || other)
 	}
 	if writer {

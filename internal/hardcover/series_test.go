@@ -13,7 +13,8 @@ import (
 // A series' books come under their English titles, whichever language the most read edition is in.
 func TestSeriesInEnglish(t *testing.T) {
 	second := `{"data": {"series": [{"id": 7, "name": "Tidewater: The Lost Logs", "book_series": [
-		{"position": 1, "book": {"title": "Salt Letters", "cached_image": {"url": "https://img.example/salt.jpg"}, "english": [{"title": "Tidewater, The Lost Logs: Salt Letters"}, {"title": "Salt Letters"}], "foreign": [{"title": "Cartas de sal"}]}},
+		{"position": 1, "book": {"title": "Salt Letters", "cached_image": {"url": "https://img.example/salt.jpg"}, "english": [{"title": "Tidewater, The Lost Logs: Salt Letters"}], "foreign": [{"title": "Cartas de sal"}]}},
+		{"position": 1, "book": {"title": "Salt Letters, a Workbook", "english": [{"title": "Salt Letters, a Workbook"}], "foreign": []}},
 		{"position": 2, "book": {"title": "A balsa da noite", "release_date": "2014-03-04", "cached_image": {"url": "https://img.example/balsa.jpg"},
 			"english": [{"title": "Night Ferry", "cached_image": {"url": "https://img.example/ferry.jpg"}}, {"title": "The Night Ferry"}], "foreign": [{"title": "Die Nachtfähre"}]}},
 		{"position": 3, "book": {"title": "Maré viva", "english": [], "foreign": [{"title": "Maré Viva"}]}},

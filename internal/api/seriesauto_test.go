@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/api"
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -97,6 +98,7 @@ func TestSeriesCompletedByItself(t *testing.T) {
 	const own = "1 The Glass Harbor, 2 The Iron Quay, 3 Salt Letters, 5 Low Water"
 	want("nobody connected Hardcover yet", "", own)
 	_ = st.SetHardcoverToken(u.ID, "tok")
+	st.SeriesDue("fill: tidewater", time.Now()) // looked up before 2.1.114, with titles in any language: not good for a week
 	want("Hardcover is down: one request is enough to see it", "Tidewater", own)
 	down = false
 	_, _ = st.DB.Exec(`DELETE FROM series_checked`)

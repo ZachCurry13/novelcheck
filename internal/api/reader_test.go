@@ -23,6 +23,14 @@ func TestReaderPosition(t *testing.T) {
 	if res, _ := admin.do("PUT", path, map[string]any{"cfi": "epubcfi(/6/4!/4/2/1:0)", "fraction": 0.25}, true); res.StatusCode != 200 {
 		t.Fatalf("save: %d", res.StatusCode)
 	}
+	for at, stays := range map[string]bool{time.Now().Add(-time.Hour).Format(time.RFC3339): true, time.Now().Add(48 * time.Hour).Format(time.RFC3339): false} {
+		admin.do("PUT", path, map[string]any{"cfi": "epubcfi(/6/2!/4/2/1:0)", "fraction": 0.1, "at": at}, true)
+		p, _ := st.ReaderPositionOf(1, id)
+		if (p.Fraction == 0.25) != stays || p.UpdatedAt > time.Now().Unix() {
+			t.Errorf("read offline at %s: %+v", at, p)
+		}
+		admin.do("PUT", path, map[string]any{"cfi": "epubcfi(/6/4!/4/2/1:0)", "fraction": 0.25}, true)
+	}
 	st.SetDocBook("doc-1", id)
 	if err := st.SaveKosync(1, store.KosyncProgress{Document: "doc-1", Progress: "/body", Percentage: 0.6, Device: "Kindle", Timestamp: time.Now().Unix()}); err != nil {
 		t.Fatal(err)

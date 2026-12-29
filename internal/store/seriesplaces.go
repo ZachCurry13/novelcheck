@@ -6,8 +6,8 @@ import (
 )
 
 // SettleSeries goes over what someone else's list of a series (from Hardcover) says of the books that are here, before the
-// missing ones are added. It remembers where a book of the library stands in the series when Calibre has it in another one, and
-// a book that was only looked up gets its English title, or becomes the library's when it is that one.
+// missing ones are added. It remembers where a book stands in the series when it is filed in another one, and a book that was only
+// looked up gets its English title, or is joined with the one that has it.
 func (s *Store) SettleSeries(series, author string, entries []SeriesFill) {
 	if len(entries) == 0 {
 		return
@@ -19,16 +19,16 @@ func (s *Store) SettleSeries(series, author string, entries []SeriesFill) {
 			own = s.MatchBook(e.Title, author)
 		}
 		b, err := s.BookByID(own, nil)
-		if err != nil || !s.Owned(own) || author != "" && squash(lastName(b.Author)) != squash(lastName(author)) {
+		if err != nil || author != "" && squash(lastName(b.Author)) != squash(lastName(author)) {
 			own = 0
-		} else if !slices.Equal(seriesKey(b.Series), seriesKey(series)) {
+		} else if (b.Series != "" || s.Owned(own)) && !slices.Equal(seriesKey(b.Series), seriesKey(series)) { // AddSeriesBooks fills in the rest
 			_, _ = s.DB.Exec(`INSERT OR IGNORE INTO series_places (series, book_id, series_index) VALUES (?, ?, ?)`, series, own, e.Position)
 		}
 		s.settleLooked(series, e, own)
 	}
 }
 
-// settleLooked puts right the books that were looked up for a place of a series; own is the library's book there (0: none).
+// settleLooked puts right the books that were looked up for a place of a series; own is the book with its English title (0: none).
 func (s *Store) settleLooked(series string, e SeriesFill, own int64) {
 	var looked []struct {
 		ID     int64  `db:"id"`
@@ -43,7 +43,7 @@ func (s *Store) settleLooked(series string, e SeriesFill, own int64) {
 		is := func(title string) bool { return NormKey(title, "") == NormKey(l.Title, "") }
 		switch english := is(e.Title); {
 		case !english && !slices.ContainsFunc(e.Foreign, is): // another book, or named by hand
-		case own > 0:
+		case own > 0 && own != l.ID:
 			_, _ = s.MergeKeeping(own, l.ID, own)
 		case english:
 		case e.Title != "":

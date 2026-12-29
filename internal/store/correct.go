@@ -25,7 +25,7 @@ func (s *Store) CorrectBook(was *Book, now Book) (id int64, apart bool, err erro
 			}
 		}
 		// A book that really has the old name must not become this one, or get its rating.
-		for _, q := range []string{`DELETE FROM book_aliases WHERE norm_key = ?`, `DELETE FROM rating_memory WHERE norm_key = ?`, `DELETE FROM content_memory WHERE norm_key = ?`} {
+		for _, q := range []string{`DELETE FROM book_aliases WHERE norm_key = ?`, `DELETE FROM rating_memory WHERE norm_key = ?`} {
 			if _, err := s.DB.Exec(q, was.NormKey); err != nil {
 				return id, false, err
 			}

@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/zachcurry13/novelcheck/internal/analyzer"
+	"github.com/zachcurry13/novelcheck/internal/covers"
 	"github.com/zachcurry13/novelcheck/internal/db"
 	"github.com/zachcurry13/novelcheck/internal/deepread"
 	"github.com/zachcurry13/novelcheck/internal/enrich"
@@ -55,7 +56,7 @@ func newConfirmBench(t *testing.T) *confirmBench {
 		case strings.Contains(string(raw), "editions(where"):
 			_, _ = io.WriteString(w, `{"data": {"editions": [`+b.hc+`]}}`)
 		case r.URL.Path == "/search.json" && b.about != "":
-			_, _ = io.WriteString(w, `{"docs": [{"key": "/works/1", "title": "Low Water"}]}`)
+			_, _ = io.WriteString(w, `{"docs": [{"key": "/works/1", "title": "Low Water", "author_name": ["Orin Castle"]}]}`)
 		case r.URL.Path == "/works/1.json":
 			_ = json.NewEncoder(w).Encode(map[string]string{"description": b.about})
 		case strings.Contains(string(raw), "search("):
@@ -82,6 +83,7 @@ func newConfirmBench(t *testing.T) *confirmBench {
 		c.OpenLibraryURL, c.GoogleBooksURL, c.English = out.URL, out.URL, true
 		return c
 	}
+	b.s.Covers = covers.Cache{OpenLibraryURL: out.URL, SearchURL: out.URL, GoogleURL: out.URL, AmazonURL: out.URL} // a test that sets Dir has covers
 	b.cat, _ = st.EnsureCatalog(store.CalibreCatalogName, "calibre")
 	mux := chi.NewRouter()
 	mux.Post("/{id}", b.s.handleConfirmBook)
@@ -212,6 +214,11 @@ func TestConfirmAWrongBook(t *testing.T) {
 	st.SaveHCRating(id, 4.5, 100)
 	two := 2
 	_ = st.SaveAnalysis(id, store.Analysis{SpiceLevel: &two, Nudity: true, SummaryVerdict: "kisses", Premise: "two brothers", Model: "m", Content: []string{"murder"}, ContentSource: store.SourceAI})
+	b.hc = strings.Replace(strings.Replace(lowWater, aboutWater, auslaendisch, 1), `"id": 5, "title": "Low Water"`, `"id": 5, "title": "Ebbe"`, 1)
+	if c := b.look(id); c.Title != "Low Water" || c.By != "" || !strings.HasSuffix(said(c), " | +description=") {
+		t.Errorf("the edition's own title counts, and a description in another language is not offered: %+v", c)
+	}
+	b.hc = lowWater
 	c := b.look(id)
 	if c.Title != "Low Water" || c.Author != "Mara Ellison" || c.By != "" || c.Same || !c.Again || c.CalibreID != 1 || !c.Server || c.Here != "" {
 		t.Fatalf("%+v", c)
@@ -233,6 +240,9 @@ func TestConfirmAWrongBook(t *testing.T) {
 	if x.SpiceLevel != nil || x.Classification != nil || x.Nudity || x.Premise != "" || x.SummaryVerdict != "" || x.Content != "" {
 		t.Errorf("the other book's rating is still there: %+v", x)
 	}
+	if is, _ := st.IdentityOf(id); is.Title != "Low Water" || is.ISBN != "9780141439518" {
+		t.Errorf("its pages would be read again by themselves: %+v", is)
+	}
 	if b.s.saveTitleInCalibre(t.Context(), id, "The Far Shore") {
 		t.Error("a name a person confirmed was changed by itself")
 	}
@@ -246,6 +256,7 @@ func TestConfirmABookThatIsThere(t *testing.T) {
 	b := newConfirmBench(t)
 	there := b.have("Low Water", "Mara Ellison", "9780141439518", "Tidewater", 1, "", "")
 	id := b.have("Lost logs 12", "Mara Ellison", "", "Tidewater", 5.7, "Tidewater: The Lost Logs: Low Water<br/>Mara Ellison", "")
+	_ = b.s.Store.SetBlurb(there, aboutWater)
 	b.answer = `{"title": "The Lost Logs: Low Water", "author": "Mara Ellison", "certain": true}`
 	c := b.look(id)
 	if c.Title != "Low Water" || c.By == "" || c.Here != "Low Water" || said(c) != "+title=Low Water | +series=Tidewater #1 | -description=" {
@@ -254,7 +265,7 @@ func TestConfirmABookThatIsThere(t *testing.T) {
 	if strings.Contains(b.asked, "Lost logs 12") {
 		t.Error("the AI was told the very name that is in doubt")
 	}
-	if code, now, _ := b.save(id, c); code != 200 || now.ID != there || now.SeriesIndex != 1 || now.ISBN == "" {
+	if code, now, _ := b.save(id, c); code != 200 || now.ID != there || now.SeriesIndex != 1 || now.ISBN == "" || now.Blurb != aboutWater {
 		t.Fatalf("%d %+v", code, now)
 	}
 	if ids := b.s.Store.CalibreIDs(there); len(ids) != 2 {
@@ -276,6 +287,10 @@ func TestConfirmSaysWhatItCannotTell(t *testing.T) {
 	if c := b.look(wrong); !strings.Contains(c.Why, "No AI") {
 		t.Errorf("no AI: %+v", c)
 	}
+	b.answer = `{"title": "Low Water", "author": "Mara Ellison", "certain": false}`
+	if c := b.look(wrong); !strings.Contains(c.Why, "don't say") || len(c.Changes) > 0 {
+		t.Errorf("the AI isn't certain: %+v", c)
+	}
 	b.answer = `{"title": "Night Ferry", "author": "Mara Ellison", "certain": true}`
 	if c := b.look(wrong); !strings.Contains(c.Why, "don't say") || len(c.Changes) > 0 {
 		t.Errorf("a title that isn't printed there: %+v", c)
@@ -288,8 +303,15 @@ func TestConfirmSaysWhatItCannotTell(t *testing.T) {
 	if c := b.look(wrong); !strings.HasSuffix(said(c), " | +description=When the tide goes o…") {
 		t.Errorf("a description Hardcover doesn't have: %s", said(c))
 	}
+	b.about = auslaendisch
+	if c := b.look(wrong); !strings.HasSuffix(said(c), " | -description=") {
+		t.Errorf("a description in another language: %s", said(c))
+	}
 	b.about = ""
 	b.answer = `{"title": "Low Water", "author": "Mara Ellison", "certain": true}`
+	if c := b.look(b.have("Night Ferry", "Lena Voss", "", "", 0, "", "Low Water. Copyright 2019 by Mara Ellison.")); c.Title != "Low Water" || strings.Contains(b.asked, "Night Ferry") {
+		t.Errorf("without a title page the AI was told what the file calls itself: %+v", c)
+	}
 	if c := b.look(wrong); !strings.HasSuffix(said(c), " | +description=") {
 		t.Errorf("the description of someone else's book stays: %s", said(c))
 	}
@@ -312,6 +334,8 @@ func TestConfirmTheRightBook(t *testing.T) {
 	b.answer = `{"title": "LOW WATER", "author": "MARA ELLISON", "certain": true}`
 	_ = b.s.Store.SetSetting(store.KeyCalibreSrvURL, "")
 	_ = b.s.Store.SetBlurb(id, auslaendisch)
+	two := 2
+	_ = b.s.Store.SaveAnalysis(id, store.Analysis{SpiceLevel: &two, Model: "m"})
 	c := b.look(id)
 	if !c.Same || len(c.Changes) > 0 || !c.Foreign || !c.Again || c.Server {
 		t.Fatalf("%+v", c)
@@ -319,8 +343,36 @@ func TestConfirmTheRightBook(t *testing.T) {
 	if code, now, _ := b.save(id, c); code != 200 || now.Title != "Low water" {
 		t.Fatalf("%d %+v", code, now)
 	}
-	if x := b.waitFor(id, func(x *store.Book) bool { return x.Status == "queued" }); x.Blurb != aboutShore { // Calibre's own
-		t.Errorf("%q", x.Blurb)
+	if x := b.waitFor(id, func(x *store.Book) bool { return x.Status == "queued" }); x.Blurb != aboutShore || x.SpiceLevel == nil { // Calibre's own; its rating stays until there is a new one
+		t.Errorf("%q %v", x.Blurb, x.SpiceLevel)
+	}
+	_ = b.s.Store.SetBlurb(id, auslaendisch)
+	_ = b.s.Store.SaveAnalysis(id, store.Analysis{SpiceLevel: &two, Model: store.DeepModelPrefix + "m"})
+	b.save(id, c)
+	b.waitFor(id, func(x *store.Book) bool { return x.Blurb == aboutShore })
+	time.Sleep(50 * time.Millisecond)
+	if x, _ := b.s.Store.BookByID(id, nil); x.Status != "analyzed" {
+		t.Errorf("a Deep Scan is made again: %s", x.Status)
+	}
+}
+
+// A cover that was found for the other name goes, and looking for the right one doesn't doubt the name a person confirmed, near as
+// it may be to another of the author's titles.
+func TestConfirmLooksForTheCoverAgain(t *testing.T) {
+	b := newConfirmBench(t)
+	b.s.Covers.Dir = t.TempDir()
+	id := b.have("The Far Shore", "Tomas Reed", "", "", 0, "LOW WATERS<br/>Orin Castle", "")
+	b.s.Covers.Keep(b.s.coverName(id), bytes.Repeat([]byte("x"), 200))
+	b.about, b.answer = aboutWater, `{"title": "Low Waters", "author": "Orin Castle", "certain": true}`
+	if code, now, _ := b.save(id, b.look(id)); code != 200 || now.Title != "Low Waters" {
+		t.Fatalf("%d %+v", code, now)
+	}
+	b.waitFor(id, func(x *store.Book) bool { return x.Status == "queued" })
+	if _, _, ok := b.s.Covers.Stored(b.s.coverName(id)); ok {
+		t.Error("it still has the other book's cover")
+	}
+	if sug := b.s.Store.TitleSuggestion(id); sug != "" {
+		t.Errorf("another title is suggested: %q", sug)
 	}
 }
 
@@ -353,16 +405,34 @@ func TestConfirmSavesOnlyWhatFits(t *testing.T) {
 // Two of Calibre's books under one name here, and only one of them is another book: it gets a page of its own.
 func TestConfirmOneOfTwoCopies(t *testing.T) {
 	b := newConfirmBench(t)
-	id := b.have("The Far Shore", "Tomas Reed", "9780141439518", "", 0, "LOW WATER<br/>Mara Ellison", "ISBN 978-0-14-143951-8")
+	id := b.have("The Far Shore", "Tomas Reed", "0141439513", "", 0, "LOW WATER<br/>Mara Ellison", "ISBN 978-0-14-143951-8")
 	if again := b.have("The Far Shore", "Tomas Reed", "", "", 0, "THE FAR SHORE", ""); again != id {
 		t.Fatal("two books")
 	}
 	b.answer = `{"title": "Low Water", "author": "Mara Ellison", "certain": true}`
 	c := b.look(id)
+	if strings.Contains(said(c), "isbn") {
+		t.Errorf("Calibre has that ISBN, written the old way: %s", said(c))
+	}
 	if code, now, apart := b.save(id, c); code != 200 || !apart || now.Title != "The Far Shore" || now.ISBN != "" {
 		t.Fatalf("%d %v %+v", code, apart, now)
 	}
 	if b.shelf.books[0]["title"] != "Low Water" || b.shelf.books[1]["title"] != "The Far Shore" {
 		t.Errorf("%v", b.shelf.books)
+	}
+}
+
+// A page that asks again while the book is still being read gets that reading, not a second one.
+func TestConfirmReadsOnce(t *testing.T) {
+	b := newConfirmBench(t)
+	id := b.have("The Far Shore", "Tomas Reed", "", "", 0, "", "")
+	begun := &bookLook{done: make(chan struct{}), out: &bookCheck{Title: "Low Water"}}
+	close(begun.done)
+	b.s.looks.Store(id, begun)
+	if c := b.look(id); c.Title != "Low Water" {
+		t.Errorf("read a second time: %+v", c)
+	}
+	if c := b.look(id); c.Title != "" {
+		t.Errorf("the next press reads it afresh: %+v", c)
 	}
 }

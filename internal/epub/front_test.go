@@ -67,6 +67,7 @@ func TestFrontReadsAPictureAndTheLastPages(t *testing.T) {
 	section := func(name, body string) string {
 		return `<html><head><title>` + name + `</title></head><body>` + body + `</body></html>`
 	}
+	var marked, chapter string
 	read := func(ownTitle, pageName string) FrontMatter {
 		files := map[string]string{"META-INF/container.xml": container1}
 		var manifest, spine strings.Builder
@@ -79,20 +80,25 @@ func TestFrontReadsAPictureAndTheLastPages(t *testing.T) {
 		add("s_Titlepage", section(pageName, `<img src="t.jpg" alt="image"/>`))
 		add("s_list", section(pageName, `<h1>Contents</h1><p>`+strings.Repeat("Chapter One. ", 20)+`</p>`))
 		for i := range 20 {
-			add("s_"+string(rune('a'+i)), section(pageName, `<p>`+strings.Repeat("The tide came in over the logs. ", 20)+`</p>`))
+			add("s_"+string(rune('a'+i)), section(pageName, `<p>`+chapter+`</p>`))
+			if i == 15 {
+				add("s_middle", section(pageName, `<p>An advertisement. All rights reserved. ISBN 978-0-306-40615-7</p>`))
+			}
 		}
-		add("s_next", section(pageName, `<p>Read on for Salt Letters. Copyright © 2020 by Mara Ellison. All rights reserved.</p>`))
+		add("s_next_titlepage", section(pageName, `<p>Salt Letters. `+strings.Repeat("The first pages of the next book. ", 20)+`</p>`))
+		add("s_next_copyright", section(pageName, `<p>Read on for Salt Letters. Copyright © 2020 by Mara Ellison. All rights reserved.</p>`))
 		add("s_author", section(pageName, `<p>Photo © Tomas Reed</p>`))
 		add("s_last", section(pageName, `<p>THE LOST LOGS: LOW WATER. Copyright © 2019 by Mara Ellison. All rights reserved. EPub Edition ISBN: 9780141439518 10 9 8 7 6 5 4 3 2 1</p>`))
 		add("s_publisher", section(pageName, `<p>About the publisher</p>`))
 		files["OEBPS/c.opf"] = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>` + ownTitle +
-			`</dc:title></metadata><manifest>` + manifest.String() + `</manifest><spine>` + spine.String() + `</spine></package>`
+			`</dc:title></metadata><manifest>` + manifest.String() + `</manifest><spine>` + spine.String() + `</spine><guide>` + marked + `</guide></package>`
 		fm, err := Front(writeEPUB(t, files))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return fm
 	}
+	chapter = strings.Repeat("The tide came in over the logs. ", 20)
 	fm := read("The Lost Logs # 5", "Tidewater: The Lost Logs: Low Water")
 	if fm.TitlePage != "Tidewater: The Lost Logs: Low Water" || !strings.HasPrefix(fm.CopyrightPage, "THE LOST LOGS: LOW WATER") || !strings.HasPrefix(fm.Opening, "The tide came in") {
 		t.Fatalf("%+v", fm)
@@ -100,7 +106,20 @@ func TestFrontReadsAPictureAndTheLastPages(t *testing.T) {
 	if len(fm.ISBNs) != 1 || fm.ISBNs[0] != "9780141439518" {
 		t.Errorf("the ISBN before the number line: %v", fm.ISBNs)
 	}
-	if fm := read("The Far Shore", "The Far Shore"); fm.TitlePage != "" {
-		t.Errorf("the file's own title taken for a title page: %q", fm.TitlePage)
+	chapter = "Nothing but pictures"
+	if fm := read("The Far Shore", "The Far Shore"); fm.TitlePage != "" || fm.Opening != "" {
+		t.Errorf("the file's own title taken for a title page, or the next book for this one: %+v", fm)
+	}
+	marked = `<reference type="copyright-page" href="s_middle.xhtml"/>`
+	if fm := read("The Far Shore", ""); !strings.HasPrefix(fm.CopyrightPage, "An advertisement") {
+		t.Errorf("where the book says it is, however far in: %q", fm.CopyrightPage)
+	}
+}
+
+func TestISBNsBeforeTheNumberLine(t *testing.T) {
+	for in, want := range map[string]string{"ISBN 0-14-143951-3 10 9 8 7 6": "0141439513", "978-0-14-143951-8 10 9 8 7 6": "9780141439518", "ISBN: 9780141439518 10 9 8": "9780141439518", "9780141439518 10 9 8 7 6": "9780141439518"} {
+		if got := ISBNsIn(in); len(got) != 1 || got[0] != want {
+			t.Errorf("%q: %q", in, got)
+		}
 	}
 }

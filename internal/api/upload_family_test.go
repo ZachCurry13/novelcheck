@@ -8,6 +8,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"testing"
+
+	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 func uploadStatus(t *testing.T, c *client) int {
@@ -95,5 +97,27 @@ func TestUploadIsCheckedWithHardcover(t *testing.T) {
 	g, _ := r["guess"].(map[string]any)
 	if r["status"] != "unsure" || g["title"] != "Cinder" || cal.book["title"] != "Some Other Book" {
 		t.Fatalf("a different book behind the ISBN must only be a guess: %v", r)
+	}
+}
+
+// A file that only calls itself by its place in a series gets its title from its name, and the series as the library writes it.
+func TestUploadNamedByTheFilesName(t *testing.T) {
+	cal := &fakeCalibreDetails{book: map[string]any{"title": "The Lost Logs # 10", "authors": "Mara Ellison", "series": "", "series_index": 1.0,
+		"tags": []string{}, "comments": "", "identifiers": map[string]string{}}}
+	cs := cal.serve(t)
+	srv, st := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	admin.do("PUT", "/api/admin/calibre/server", map[string]string{"url": cs.URL}, true)
+	cat, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	if _, err := st.UpsertCalibreBook(cat, store.CalibreEntry{ExtID: "9", Title: "Salt Letters", Authors: "Mara Ellison", Series: "Tidewater: The Lost Logs", SeriesIndex: 1}); err != nil {
+		t.Fatal(err)
+	}
+	body, ct := multipartBody(nil, [][2]string{{"Tidewater_The_Lost_Logs_10_Low_Water_-_Mara_Ellison.epub", "PK"}})
+	code, out := postForm(t, admin, "/api/upload/ebook", body, ct)
+	if code != 200 || out["status"] != "named" || out["title"] != "Low Water" {
+		t.Errorf("%d %v", code, out)
+	}
+	if b := cal.book; b["title"] != "Low Water" || b["series"] != "Tidewater: The Lost Logs" || b["series_index"] != 10.0 {
+		t.Errorf("in Calibre: %v", b)
 	}
 }

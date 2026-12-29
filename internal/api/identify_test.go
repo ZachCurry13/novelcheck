@@ -147,7 +147,8 @@ func TestIdentifyNeedsNoAIWhenTheFileBearsItselfOut(t *testing.T) {
 }
 
 // Two entries of the library with the same text are one book, whatever they are called; it keeps the title of the one with an ISBN.
-// Two different books at one number of a series stay apart, and aren't read again and again.
+// So are two editions whose pages name the same book. Two different books at one number of a series stay apart, and aren't read
+// again and again: the next ones get their turn.
 func TestIdentifyJoinsTheSameText(t *testing.T) {
 	d, err := db.Open(t.TempDir())
 	if err != nil {
@@ -168,14 +169,23 @@ func TestIdentifyJoinsTheSameText(t *testing.T) {
 		_ = st.AddCopy(cat, id, file, "epub", ext)
 		return id
 	}
+	low, tide := have("3", "Low Water", "", 5, 2), have("4", "Spring Tide", "", 5, 3)
 	short, keeper := have("1", "Lost logs 12", "", 5.7, 1), have("2", "The Lantern Keeper", "9780000000019", 5.7, 1)
-	low, tide := have("3", "Low Water", "", 6, 2), have("4", "Spring Tide", "", 6, 3)
+	draft, ferry := have("5", "Crossing", "", 6, 4), have("6", "Night Ferry", "", 6, 5)
+	st.SaveIdentity(draft, "Night Ferry", "Mara Ellison", "")
+	st.SaveIdentity(ferry, "The Night Ferry", "Mara Ellison", "")
 	st.SaveIdentity(low, "", "", "") // the pages of these two were read before, and don't say what they are
 	st.SaveIdentity(tide, "", "", "")
-	s.identifyOnce(context.Background(), 0, 10)
+	for range 3 {
+		s.identifyOnce(context.Background(), 0, 1)
+	}
 	b, _ := st.BookByID(keeper, nil)
 	if other, _ := st.BookByID(short, nil); b == nil || other != nil || b.Title != "The Lantern Keeper" || b.CalibreCopies != 2 {
 		t.Errorf("one text, one book: %+v", b)
+	}
+	a, _ := st.BookByID(draft, nil)
+	if b, _ := st.BookByID(ferry, nil); (a == nil) == (b == nil) {
+		t.Errorf("their pages name one book: %+v and %+v", a, b)
 	}
 	for _, id := range []int64{low, tide} {
 		if b, _ := st.BookByID(id, nil); b == nil {

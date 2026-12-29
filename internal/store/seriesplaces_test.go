@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,9 +39,12 @@ func TestSettleSeries(t *testing.T) {
 	tide := add(looked, "Maré Viva", logs, 3)
 	guard := add(looked, "O Guarda do Farol", logs, 4)
 	wanted := add(looked, "Só em Português", logs, 6)
-	add(looked, "Outra Coisa", logs, 7)      // named by hand, or another book: left alone
-	gone := add(looked, "Verão", logs, 8)    // there is no such book in English
-	add(looked, "Nine Summers", "Other", 12) // another series' number is no concern of this one
+	add(looked, "Outra Coisa", logs, 7)              // named by hand, or another book: left alone
+	gone := add(looked, "Verão", logs, 8)            // there is no such book in English
+	nine := add(looked, "Nine Summers", "Other", 12) // only looked up as well, for another series
+	loose := add(looked, "The Paper Orchard", "", 0) // checked once, by its title
+	checked := add(looked, "Neun Sommer", logs, 6.5) // a person checked it under that title
+	_, _ = st.DB.Exec(`UPDATE catalog_books SET path = 'checked' WHERE book_id = ?`, checked)
 	_ = st.Enqueue(u.ID, tide)
 	_ = st.Enqueue(u.ID, wanted)
 
@@ -51,6 +55,9 @@ func TestSettleSeries(t *testing.T) {
 		{Position: 4, Title: "The Lantern Keeper", Foreign: []string{"O Guarda do Farol"}},
 		{Position: 5, Title: "Winter at Fallow House"},
 		{Position: 6, Foreign: []string{"Só em Português"}},
+		{Position: 6.5, Title: "Nine Summers at Sea", Foreign: []string{"Neun Sommer"}},
+		{Position: 6.6, Title: "The Paper Orchard"},
+		{Position: 6.7, Title: "Nine Summers"},
 		{Position: 7, Title: "The Breakwater", Foreign: []string{"O quebra-mar"}},
 		{Position: 8, Foreign: []string{"Verão"}},
 	}
@@ -66,7 +73,8 @@ func TestSettleSeries(t *testing.T) {
 		}
 		want := "Tidewater #1 = The Glass Harbor, Tidewater #2 = The Iron Quay, The Lost Logs #1 = Salt Letters, The Lost Logs #2 = Night Ferry, " +
 			"The Lost Logs #3 = Spring Tide, The Lost Logs #4 = The lantern keeper, The Lost Logs #5 = Winter at Fallow House, " +
-			"The Lost Logs #6 = Só em Português, The Lost Logs #7 = Outra Coisa"
+			"The Lost Logs #6 = Só em Português, The Lost Logs #6.5 = Neun Sommer, The Lost Logs #6.6 = The Paper Orchard, " +
+			"The Lost Logs #6.7 = Nine Summers, The Lost Logs #7 = Outra Coisa"
 		if s := strings.Join(got, ", "); err != nil || s != want {
 			t.Fatalf("%v\n%s\nwant\n%s", err, s, want)
 		}
@@ -87,15 +95,34 @@ func TestSettleSeries(t *testing.T) {
 	if b, _ := st.BookByID(alone, u); b == nil || b.Series != "" {
 		t.Errorf("Calibre has no series for it: %+v", b)
 	}
+	if b, _ := st.BookByID(nine, u); b == nil || b.Series != "Other" || b.SeriesIndex != 12 {
+		t.Errorf("the other series lost it: %+v", b)
+	}
+	if b, _ := st.BookByID(loose, u); b == nil || b.Series != logs || b.SeriesIndex != 6.6 {
+		t.Errorf("a book nobody has a series for gets this one: %+v", b)
+	}
 	for what, id := range map[string]int64{"joined with the library's": guard, "only in another language": gone} {
 		if b, _ := st.BookByID(id, u); b != nil {
 			t.Errorf("%s: %q is still there", what, b.Title)
 		}
 	}
+	st.ReleasedInSeries(logs, []store.SeriesFill{{Position: 4, Released: "2015-07-14"}})
+	var day string
+	if _ = st.DB.Get(&day, `SELECT hc_released FROM books WHERE id = ?`, keeper); day != "2015-07-14" {
+		t.Errorf("the day the novella came out: %q", day)
+	}
+	if as := st.SeriesSpelled("tidewater - the lost logs"); as != logs {
+		t.Errorf("a series' name as the library writes it: %q", as)
+	}
 	// Hardcover had nothing to say this time: what it said before stays.
 	st.SettleSeries(logs, me, nil)
-	if _, books, _ := st.SeriesInOrder(logs, u); len(books) != 9 || books[5].ID != keeper {
+	if _, books, _ := st.SeriesInOrder(logs, u); len(books) != 12 || books[5].ID != keeper {
 		t.Errorf("no answer: %d books", len(books))
+	}
+	// Later its list counts the novella another way.
+	st.SettleSeries(logs, me, []store.SeriesFill{{Position: 4.5, Title: "The Lantern Keeper"}})
+	if books, _ := st.SeriesBooks(logs, u); !slices.ContainsFunc(books, func(b store.SeriesBook) bool { return b.ID == keeper && b.SeriesIndex == 4.5 }) {
+		t.Errorf("not at its new number: %+v", books)
 	}
 	// Someone else's book of the same title isn't it.
 	st.SettleSeries("Night Harbor", "Orin Castle", []store.SeriesFill{{Position: 1, Title: "The Glass Harbor"}})
@@ -104,5 +131,27 @@ func TestSettleSeries(t *testing.T) {
 	}
 	if books, _ := st.SeriesBooks("", u); len(books) != 0 {
 		t.Errorf("no series: %d books", len(books))
+	}
+}
+
+// Two titles at one number of a series are one book only when more than the number says so.
+func TestPairsAtOneNumber(t *testing.T) {
+	st := newStore(t)
+	cat, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	const keeper, ferry = "The keeper of the lantern has a secret, and the harbor town finds out what it is before the winter storms begin to blow.",
+		"Every night a ferry leaves without passengers, until two sisters hide on board and learn who has been paying for the crossing."
+	for i, b := range [][2]string{{"Lost Logs 12", keeper}, {"The Lantern Keeper", keeper}, {"Night Ferry", ferry}, {"Spring Tide", ""}} {
+		ext := fmt.Sprint(i + 1)
+		id, err := st.UpsertCalibreBook(cat, store.CalibreEntry{ExtID: ext, Title: b[0], Authors: "Mara Ellison", Series: "Tidewater", SeriesIndex: 5.7, Description: b[1]})
+		if err != nil || st.AddCopy(cat, id, "/c/"+ext, "epub", ext) != nil {
+			t.Fatal(err)
+		}
+	}
+	pairs, _ := st.SamePairs()
+	if len(pairs) != 1 || pairs[0].Kind != "number" || pairs[0].Confidence == "sure" || pairs[0].A.Title+pairs[0].B.Title != "Lost Logs 12The Lantern Keeper" && pairs[0].A.Title+pairs[0].B.Title != "The Lantern KeeperLost Logs 12" {
+		t.Fatalf("%+v", pairs)
+	}
+	if !strings.Contains(fmt.Sprint(pairs[0].Reasons), "The titles are different") {
+		t.Errorf("a person is not told: %v", pairs[0].Reasons)
 	}
 }

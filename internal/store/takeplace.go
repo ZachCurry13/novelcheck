@@ -35,8 +35,6 @@ func (s *Store) TakePlace(userID, book int64, p KosyncProgress, xteink bool) (ne
 		base = last.Base
 	}
 	switch {
-	case newest.Timestamp == 0:
-		taken = true
 	case p.Timestamp < newest.Timestamp: // NovelCheck's reader says when a place read offline is from
 	case newest.Document == p.Document && cmp.Or(newest.DeviceID, newest.Device) == reader:
 		taken = !heard || last.Progress != p.Progress

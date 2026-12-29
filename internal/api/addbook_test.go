@@ -102,6 +102,9 @@ func (c *shelfCalibre) serve(t *testing.T) *calibresrv.Client {
 			_ = json.Unmarshal(raw, &args)
 			_, _ = json.Unmarshal(args[1], &id), json.Unmarshal(args[2], &fields)
 			for _, f := range fields {
+				if f[0] == "series_index" && c.books[id-1]["series"] == "" {
+					continue // as calibre does it: a number needs its series first
+				}
 				c.books[id-1][f[0].(string)] = f[1]
 			}
 			answer["result"] = map[string]any{"ok": true}
