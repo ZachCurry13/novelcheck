@@ -64,7 +64,7 @@ var fileFormats = map[string]bool{"epub": true, "azw3": true, "azw": true, "mobi
 
 var formatConds = map[string]string{
 	"multi": "(SELECT COUNT(DISTINCT LOWER(fm.format)) FROM catalog_books fm WHERE fm.book_id = b.id AND fm.format NOT IN ('', 'list', 'paper')) > 1",
-	"none":  "NOT EXISTS (SELECT 1 FROM catalog_books fn WHERE fn.book_id = b.id AND fn.format NOT IN ('', 'list', 'paper'))",
+	"none":  "NOT " + hasCopy("x.format NOT IN ('', 'list', 'paper')"),
 	"dupes": `(SELECT COUNT(DISTINCT dd.external_id) FROM catalog_books dd JOIN catalogs dk ON dk.id = dd.catalog_id
 		AND dk.source = 'calibre' WHERE dd.book_id = b.id) > 1`,
 }
@@ -222,11 +222,10 @@ func filterCond(f BookFilter, viewer *User) (string, []any) {
 		args = append(args, "%"+word+"%", "%"+plain+"%", "%"+word+"%", "%"+word+"%", "%"+word+"%")
 	}
 	if f.CatalogID > 0 {
-		where = append(where, "EXISTS (SELECT 1 FROM catalog_books x WHERE x.book_id = b.id AND x.catalog_id = ?)")
-		args = append(args, f.CatalogID)
+		where = append(where, hasCopy("x.catalog_id = "+strconv.FormatInt(f.CatalogID, 10)))
 	}
 	if len(f.Catalogs) > 1 {
-		where = append(where, "EXISTS (SELECT 1 FROM catalog_books x WHERE x.book_id = b.id AND x.catalog_id IN ("+idList(f.Catalogs)+"))")
+		where = append(where, hasCopy("x.catalog_id IN ("+idList(f.Catalogs)+")"))
 	}
 	if f.Collection > 0 {
 		where = append(where, "EXISTS (SELECT 1 FROM collection_books fc WHERE fc.book_id = b.id AND fc.collection_id = ?)")
@@ -307,15 +306,14 @@ func filterCond(f BookFilter, viewer *User) (string, []any) {
 	}
 	switch f.Medium {
 	case "digital":
-		where = append(where, "EXISTS (SELECT 1 FROM catalog_books md WHERE md.book_id = b.id AND md.format NOT IN ('', 'list', 'paper'))")
+		where = append(where, hasCopy("x.format NOT IN ('', 'list', 'paper')"))
 	case "physical":
-		where = append(where, "EXISTS (SELECT 1 FROM catalog_books mp WHERE mp.book_id = b.id AND mp.format = 'paper')")
+		where = append(where, hasCopy("x.format = 'paper'"))
 	}
 	if c, ok := formatConds[f.Format]; ok {
 		where = append(where, c)
 	} else if fileFormats[f.Format] {
-		where = append(where, "EXISTS (SELECT 1 FROM catalog_books fx WHERE fx.book_id = b.id AND LOWER(fx.format) = ?)")
-		args = append(args, f.Format)
+		where = append(where, hasCopy("LOWER(x.format) = '"+f.Format+"'")) // one of fileFormats
 	}
 	if f.Status != "" {
 		where = append(where, "b.status = ?")
@@ -384,6 +382,7 @@ func (s *Store) ListBooks(f BookFilter, viewer *User) ([]Book, int, error) {
 		FROM books b WHERE ` + cond + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
 	var books []Book
 	err := s.DB.Select(&books, q, append(args, limit, max(f.Offset, 0))...)
+	s.placeInSets(books)
 	return books, total, err
 }
 

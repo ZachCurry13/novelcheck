@@ -74,7 +74,7 @@ function say(row, name, r) {
       }
     });
   } else {
-    li.innerHTML = `✓ <b>${t}</b> added <span class="text-xs text-slate-400">(Hardcover wasn't asked, so it keeps the file's own details)</span>`;
+    li.innerHTML = `✓ <b>${t}</b> added <span class="text-xs text-slate-400">(not checked with Hardcover; the title comes from the file)</span>`;
   }
 }
 

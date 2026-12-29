@@ -6,6 +6,7 @@ package store
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -69,8 +70,8 @@ func (s *Store) SuggestPool(u *User, catalogID int64) ([]SuggestBook, error) {
 		WHERE `+ownedCond+`
 		AND NOT EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?) AND NOT `+haveRead+`
 		AND NOT EXISTS (SELECT 1 FROM suggestion_votes v WHERE v.user_id = ? AND v.norm_key = b.norm_key)
-		AND (? = 0 OR EXISTS (SELECT 1 FROM catalog_books cx WHERE cx.book_id = b.id AND cx.catalog_id = ?))`+where,
-		append([]any{u.ID, u.ID, u.ID, catalogID, catalogID}, args...)...)
+		AND (? = 0 OR `+hasCopy("x.catalog_id = "+strconv.FormatInt(catalogID, 10))+`)`+where,
+		append([]any{u.ID, u.ID, u.ID, catalogID}, args...)...)
 	return out, err
 }
 
