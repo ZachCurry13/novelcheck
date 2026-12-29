@@ -3,12 +3,9 @@ NovelCheck plugin: reporting the books on this device (names, formats, sizes and
 It adds its functions to the NovelCheck plugin class (see main.lua).
 ]]
 
-local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local LuaSettings = require("luasettings")
 local Device = require("device")
-local InfoMessage = require("ui/widget/infomessage")
-local NetworkMgr = require("ui/network/manager")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
 local json = require("json")
@@ -20,8 +17,7 @@ local function trim(s)
 end
 
 return function(NovelCheck, ctx)
-    local VERSION, PLUGIN_DIR = ctx.VERSION, ctx.PLUGIN_DIR
-    local _unused = { Device, ConfirmBox, NetworkMgr, lfs, util, json, trim, VERSION, PLUGIN_DIR }
+    local VERSION = ctx.VERSION
 
     -- deviceName is what NovelCheck calls this e-reader (the model, unless set).
     function NovelCheck:deviceName()
@@ -44,6 +40,7 @@ return function(NovelCheck, ctx)
                     self.settings:saveSetting("device_name", trim(dialog:getInputText()))
                     self.settings:flush()
                     UIManager:close(dialog)
+                    self:redraw() -- the settings say the name
                 end },
             } },
         }
@@ -54,6 +51,13 @@ return function(NovelCheck, ctx)
     local BOOK_EXT = { epub = true, pdf = true, mobi = true, azw3 = true, azw = true, fb2 = true, cbz = true, txt = true, djvu = true }
     local MAX_BOOKS = 500
 
+    -- propsCache is the small file with what is known of the books here: title and author by fingerprint, and under "files" where
+    -- each file was at the last look, with its title and author.
+    function NovelCheck:propsCache()
+        self.props_cache = self.props_cache or LuaSettings:open(DataStorage:getSettingsDir() .. "/novelcheck_props.lua")
+        return self.props_cache
+    end
+
     -- scanBooks lists the books under dir (without folder names): file name,
     -- format, size and KOReader's fingerprint of the file.
     -- bookProps is a book's own title and author. It asks KOReader's book info
@@ -63,10 +67,7 @@ return function(NovelCheck, ctx)
     local PROPS_OPENS = 100 -- per scan; the scan goes a few books at a time, so the screen stays free
 
     function NovelCheck:bookProps(path, md5)
-        if not self.props_cache then
-            self.props_cache = LuaSettings:open(DataStorage:getSettingsDir() .. "/novelcheck_props.lua")
-        end
-        local cached = md5 ~= "" and self.props_cache:readSetting(md5) or nil
+        local cached = md5 ~= "" and self:propsCache():readSetting(md5) or nil
         if cached then
             return cached.t, cached.a
         end
@@ -150,6 +151,10 @@ return function(NovelCheck, ctx)
         end
         local ptitle, pauthor
         local known = self.book_info and self.book_info[path] -- the cover browser's record of the real title
+        if not known and no_md5 then
+            known = (self:propsCache():readSetting("files") or {})[entry]
+            known = known and known.path == path and known
+        end
         if known then
             ptitle, pauthor = known.t, known.a
         elseif not no_md5 then
@@ -232,6 +237,13 @@ return function(NovelCheck, ctx)
         self:runSteps((opts and opts.label) or _("Reading your books"), found, function(f)
             books[#books + 1] = bookEntry(self, f.path, f.entry, f.attr, false)
         end, { batch = 3, quiet = opts and opts.quiet }, function(info)
+            if not info.stopped then
+                local files = {}
+                for _i, b in ipairs(books) do
+                    files[b.filename] = { path = b.path, t = b.title, a = b.author }
+                end
+                self:propsCache():saveSetting("files", files)
+            end
             done(books, info.stopped)
         end)
     end
@@ -256,7 +268,8 @@ return function(NovelCheck, ctx)
         self:scanBooksAsync(function(books, stopped)
             if stopped then return end
             pcall(function()
-                local code, answer = self:request("/kosync/plugin/device", nil, json.encode{ device = self:deviceName(), plugin_version = VERSION, books = self:withoutPaths(books) })
+                local code, answer = self:request("/kosync/plugin/device", nil, json.encode{ device = self:deviceName(), signs_as = self:signsAs(),
+                    plugin_version = VERSION, books = self:withoutPaths(books) })
                 self:noteReported(code)
                 if code == 200 and self.noteEnds then
                     self:noteEnds(answer) -- where the stories of these books end
@@ -264,63 +277,29 @@ return function(NovelCheck, ctx)
                 if code == 200 and self.askLeft then
                     self:askLeft(answer) -- books that left the device: keep or remove them
                 end
-                if code == 200 and self.refreshNext then
-                    self:refreshNext() -- what is next on the Nightstand, for the launcher card
+                if code == 200 then
+                    self:redraw() -- when it was sent
+                    self:load(self:topScreen() or self:readingScreen()) -- what has changed, also for the next time the window opens
                 end
             end)
         end, { quiet = true })
     end
 
-    -- noteReported remembers which plugin version NovelCheck last heard of, so
+    -- signsAs is the name KOReader's Progress sync gives with every place it sends, so NovelCheck knows a place is from this device.
+    function NovelCheck:signsAs()
+        local live = self.ui and self.ui.kosync
+        local sync = live and live.settings or LuaSettings:open(DataStorage:getSettingsDir() .. "/kosync.lua"):readSetting("settings") or {}
+        return sync.kosync_hostname or Device.model
+    end
+
+    -- noteReported remembers when NovelCheck last heard of this device, and from which plugin version, so
     -- a freshly updated plugin reports again at once (the Profile page shows it).
     function NovelCheck:noteReported(code)
         if code == 200 then
             self.settings:saveSetting("reported_version", VERSION)
+            self.settings:saveSetting("reported_at", os.time())
             self.settings:flush()
         end
-    end
-
-    function NovelCheck:reportDevice()
-        if not self:isConnected() then
-            self:connectDialog()
-            return
-        end
-        NetworkMgr:runWhenOnline(function()
-            UIManager:show(InfoMessage:new{ text = _("Listing the books on this device..."), timeout = 1 })
-            self:scanBooksAsync(function(books, stopped)
-                if stopped then
-                    UIManager:show(InfoMessage:new{ text = _("Stopped. Nothing was reported.") })
-                    return
-                end
-                local body = json.encode{ device = self:deviceName(), plugin_version = VERSION, books = self:withoutPaths(books) }
-                local code, answer = self:request("/kosync/plugin/device", nil, body)
-                self:noteReported(code)
-                if code == 200 then
-                    if self.noteEnds then
-                        self:noteEnds(answer)
-                    end
-                    local good, data = pcall(json.decode, answer)
-                    local text = _("Reported to NovelCheck:") .. " " .. tostring(#books) .. " " .. _("books")
-                    if good and type(data) == "table" and data.matched then
-                        text = text .. "\n" .. tostring(data.matched) .. " " .. _("are in your NovelCheck library.")
-                    end
-                    if good and type(data) == "table" and data.added and data.added > 0 then
-                        text = text .. "\n" .. tostring(data.added) .. " " .. _("added to your Nightstand.")
-                    end
-                    if #books >= MAX_BOOKS then
-                        text = text .. "\n" .. _("(Only the first 500 books are listed.)")
-                    end
-                    UIManager:show(InfoMessage:new{ text = text })
-                    if self.askLeft then
-                        UIManager:scheduleIn(2, function() self:askLeft(answer) end)
-                    end
-                elseif code == 401 then
-                    UIManager:show(InfoMessage:new{ text = _("Wrong username or sync code.") })
-                else
-                    UIManager:show(InfoMessage:new{ text = _("Could not report to NovelCheck.") .. "\n" .. tostring(code or answer) })
-                end
-            end)
-        end)
     end
 
     -- libraryDir is where your books live on this device: KOReader's home folder.

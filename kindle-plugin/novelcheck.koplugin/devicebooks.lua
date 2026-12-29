@@ -1,13 +1,12 @@
 --[[
-NovelCheck plugin: "On this device". Lists the books on this e-reader with how
-far you are in each, and lets you delete one (asking first) or clear all the
-finished ones.
+NovelCheck plugin: "On this Kindle". Lists the books on this e-reader with how
+far you are in each, and lets you open one, delete one (asking first) or clear
+all the finished ones.
 ]]
 
+local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
-local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
-local Menu = require("ui/widget/menu")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
 
@@ -69,61 +68,59 @@ end
 
 local function status(b)
     if b.finished then
-        return _("finished")
+        return _("Finished")
     elseif b.pct then
         return string.format("%d%%", math.floor(b.pct * 100 + 0.5))
     end
-    return _("new")
+    return _("New")
 end
 
--- show opens the list; tapping a book offers to delete it.
-function DeviceBooks.show(plugin)
-    local books = DeviceBooks.list(plugin)
-    if #books == 0 then
-        UIManager:show(InfoMessage:new{ text = _("No books found in the download folder.") })
-        return
+-- show opens the list; tapping a book offers to open or delete it.
+function DeviceBooks.show(plugin, title)
+    local s = plugin:listScreen{ title = title, empty = _("No books found in the library folder.") }
+    local function read()
+        s.books = {}
+        for i, b in ipairs(DeviceBooks.list(plugin)) do
+            s.books[i] = { title = b.title, small = { (b.author ~= "" and b.author .. " · " or "") .. sizeText(b.size) }, side = status(b),
+                tap = function() DeviceBooks.ask(plugin, b, read) end }
+        end
+        plugin:redraw(s)
     end
-    local items = {}
-    for _i, b in ipairs(books) do
-        table.insert(items, {
-            text = b.title,
-            mandatory = status(b) .. "  " .. sizeText(b.size),
-            callback = function()
-                UIManager:show(ConfirmBox:new{
-                    text = _("Delete this book from the device?") .. "\n\n" .. b.title,
-                    ok_text = _("Delete"),
-                    ok_callback = function()
-                        if DeviceBooks.remove(b) then
-                            plugin:reportQuietly()
-                            DeviceBooks.reopen(plugin)
-                        else
-                            UIManager:show(InfoMessage:new{ text = _("Could not delete the file.") })
-                        end
-                    end,
-                })
-            end,
-        })
-    end
-    plugin.devicemenu = Menu:new{
-        title = _("On this e-reader") .. " (" .. tostring(#books) .. ")",
-        item_table = items,
-        is_borderless = true,
-        is_popout = false,
-        covers_fullscreen = true,
-        width = Device.screen:getWidth(),
-        height = Device.screen:getHeight(),
-        close_callback = function() plugin.devicemenu = nil end,
-    }
-    UIManager:show(plugin.devicemenu)
+    s.head = function() return plugin.many(#s.books) end
+    read()
+    plugin:go(s)
 end
 
--- reopen redraws the list after a change.
-function DeviceBooks.reopen(plugin)
-    if plugin.devicemenu then
-        UIManager:close(plugin.devicemenu)
-        plugin.devicemenu = nil
+-- ask says what can be done with a book; changed is called after it was deleted.
+function DeviceBooks.ask(plugin, b, changed)
+    local dialog
+    local function button(text, fn)
+        return { text = text, callback = function()
+            UIManager:close(dialog)
+            if fn then
+                plugin:run(text, fn)
+            end
+        end }
     end
-    UIManager:nextTick(function() DeviceBooks.show(plugin) end)
+    dialog = ButtonDialog:new{ title = b.title, buttons = {
+        { button(_("Open"), function() plugin:openPath(b.path) end) },
+        { button(_("Delete it from this device"), function()
+            UIManager:show(ConfirmBox:new{
+                text = _("Delete this book from the device?") .. "\n\n" .. b.title,
+                ok_text = _("Delete"),
+                ok_callback = function()
+                    if DeviceBooks.remove(b) then
+                        plugin:reportQuietly()
+                        changed()
+                    else
+                        UIManager:show(InfoMessage:new{ text = _("Could not delete the file.") })
+                    end
+                end,
+            })
+        end) },
+        { button(_("Cancel")) },
+    } }
+    UIManager:show(dialog)
 end
 
 -- removeFinished deletes every finished book, after listing them.

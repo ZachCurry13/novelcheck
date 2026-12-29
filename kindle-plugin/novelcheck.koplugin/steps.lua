@@ -70,6 +70,9 @@ return function(NovelCheck)
             self.job_stop = true
             any = true
         end
+        if self:stopGetting() then -- books on their way (background.lua)
+            any = true
+        end
         UIManager:show(InfoMessage:new{ text = any and _("Stopping...") or _("Nothing is running."), timeout = 3 })
     end
 end

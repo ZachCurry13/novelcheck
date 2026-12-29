@@ -1,6 +1,7 @@
 --[[
-NovelCheck plugin for KOReader: connect to your NovelCheck, see your Nightstand
-list, tap a book to download it, and report which books are on this device.
+NovelCheck plugin for KOReader: connect to your NovelCheck, see what you are reading
+and your Nightstand, get books, and report which books are on this device. Its window
+is in window.lua, lists.lua, reading.lua and bookpage.lua.
 
 It signs in the way KOReader's progress sync does: your NovelCheck username
 and the sync code from Settings -> KOReader setup.
@@ -10,14 +11,11 @@ local DataStorage = require("datastorage")
 local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
 local LuaSettings = require("luasettings")
-local Menu = require("ui/widget/menu")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
 local NetworkMgr = require("ui/network/manager")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local _ = require("gettext")
-local json = require("json")
-local lfs = require("libs/libkoreader-lfs")
 local ltn12 = require("ltn12")
 local socket = require("socket")
 local socketutil = require("socketutil")
@@ -48,7 +46,7 @@ if not okDB then
     DeviceBooks = { show = function() end, removeFinished = function() end }
 end
 
-local VERSION = "1.82.0"
+local VERSION = "1.83.0"
 -- PLUGIN_DIR, the folder this plugin runs from (config.lua from NovelCheck's download sits there), is set above.
 
 local NovelCheck = WidgetContainer:extend{
@@ -56,7 +54,6 @@ local NovelCheck = WidgetContainer:extend{
     is_doc_only = false,
     load_errors = load_errors,
 }
-NovelCheck.DeviceBooks = DeviceBooks -- for the launcher card (hub.lua)
 
 -- Until the developer tools load (debuglog.lua), logging does nothing.
 function NovelCheck:dlog() end
@@ -113,39 +110,31 @@ function NovelCheck:importConfig()
     end
 end
 
--- menuItems is the plugin's menu, one level of what to do and two small submenus: it sits in its own tab (tab.lua), or, when
--- the tab cannot be added, in a NovelCheck entry of the Tools tab.
+-- menuItems is all there is to do: in the window under More (more.lua, which says what the fields other than KOReader's mean), and
+-- as KOReader's own list in the plugin's tab (tab.lua), or in a NovelCheck entry of the Tools tab when the tab cannot be added.
 function NovelCheck:menuItems()
+    local here = Device:isKindle() and _("On this Kindle") or _("On this reader")
     return {
-        { text = _("Nightstand"), callback = function() self:showUpNext() end },
-        { text = _("New in the library"), callback = function() self:newInLibrary() end },
-        { text = _("Check a book"), callback = function() self:searchLibrary() end },
-        { text = _("Want to read (Hardcover)"), callback = function() self:showWant() end },
-        { text = _("Free books"), callback = function() self:freeBooks() end },
-        { text = _("Get my Nightstand books"), callback = function() self:downloadAll() end },
-        { text = _("My Kindle"), callback = function() DeviceBooks.show(self) end },
-        { text = _("Finish this book…"), callback = function() if self.finishBookDialog then self:finishBookDialog() end end },
-        { text = _("Sync now"), callback = function() self:syncNow() end },
-        { text = _("Backups"), sub_item_table = {
-            { text = _("Back up now"), callback = function() if self.backupKindle then self:backupKindle(false) end end },
-            { text = _("Restore from NovelCheck…"), callback = function() if self.restoreKindle then self:restoreKindle() end end },
-        } },
-        { text = _("Organize"), sub_item_table = {
-            { text = _("Move my books into one folder…"), callback = function() if self.tidyBooks then self:tidyBooks() end end },
-            { text = _("Show real titles (display only)"), callback = function() self:tidyNames() end },
-            { text = _("Undo the last move"), callback = function() if self.undoTidy then self:undoTidy() end end },
-        } },
-        { text = _("Free up space"), sub_item_table = {
-            { text = _("Delete finished books…"), callback = function() DeviceBooks.removeFinished(self) end },
-            { text = _("Delete crash logs…"), callback = function() if self.cleanCrashLogs then self:cleanCrashLogs() end end },
-        } },
-        { text = _("Settings"), sub_item_table = {
-            { text = _("Set up"), callback = function() self:easySetup() end },
-            { text = _("Connect…"), keep_menu_open = true, callback = function() self:connectDialog() end },
-            { text = _("Device name…"), keep_menu_open = true, callback = function() self:deviceNameDialog() end },
-            { text = _("Update"), callback = function() self:checkUpdate(false) end },
-            { text = _("Install the Kindle app"), callback = function() self:installKindleApp() end },
-            { text = _("Automatic jobs"), sub_item_table = {
+        { text = _("Open NovelCheck"), tab = true, callback = function() self:openWindow() end },
+        { text = _("Nightstand"), tab = true, callback = function() self:openTab("nightstand") end },
+        { text = _("New in the library"), tab = true, callback = function() self:openTab("new") end },
+        { text = _("Search"), tab = true, callback = function() self:openTab("search") end },
+        { text = _("Finish this book…"), about = _("Give it stars, and see what comes next"), reading = true, callback = function() self:finishBookDialog() end },
+        { text = here, about = _("Open or delete your books here"), callback = function() DeviceBooks.show(self, here) end },
+        { text = _("Discover"), about = _("Picked for you from the library"), callback = function() self:showDiscover() end },
+        { text = _("Collections"), about = _("Books that belong together"), callback = function() self:showCollections() end },
+        { text = _("Want to read"), about = _("Your Hardcover shelf"), callback = function() self:showWant() end },
+        { text = _("Free books"), about = _("Classics, free to add"), callback = function() self:showFree("") end },
+        { text = _("Sync now"), about = function() return self:sentText() end, callback = function() self:syncNow() end },
+        { text = _("Back up now"), about = function()
+            local at = tonumber(self.settings:readSetting("last_backup"))
+            return at and _("Last backup:") .. " " .. self:timeText(at) or _("Not backed up yet")
+        end, callback = function() self:backupKindle(false) end },
+        { text = _("Settings"), about = _("Connect, automatic jobs, organize, update"), sub_item_table = {
+            { text = _("Set up"), about = _("Your place and reading statistics go to NovelCheck"), callback = function() self:easySetup() end },
+            { text = _("Connect…"), about = trim(self.settings:readSetting("user")), keep_menu_open = true, callback = function() self:connectDialog() end },
+            { text = _("Device name…"), about = function() return self:deviceName() end, keep_menu_open = true, callback = function() self:deviceNameDialog() end },
+            { text = _("Automatic jobs"), about = _("What it does by itself when it is online"), sub_item_table = {
                 self:autoItem(_("Report books"), "auto_report", true),
                 self:autoItem(_("Download Nightstand"), "auto_download", false),
                 self:autoItem(_("Reading stats"), "auto_stats", false),
@@ -154,8 +143,20 @@ function NovelCheck:menuItems()
                 self:autoItem(_("Delete crash logs"), "auto_crashlogs", true),
                 self:autoItem(_("Ask for stars at the end"), "auto_finish", true),
             } },
-            { text = _("Stop current job"), callback = function() if self.stopJob then self:stopJob() end end },
+            { text = _("Update"), about = _("Version") .. " " .. VERSION, callback = function() self:checkUpdate(false) end },
+            { text = _("Install the Kindle app"), about = _("NovelCheck without KOReader"), callback = function() self:installKindleApp() end },
+            { text = _("Stop current job"), callback = function() self:stopJob() end },
             { text = _("Resume automatic jobs"), callback = function() self:resumeAutomatic() end },
+            { text = _("Restore from NovelCheck…"), about = _("Books from its backup of this device"), callback = function() self:restoreKindle() end },
+            { text = _("Organize"), about = _("One folder, real titles"), sub_item_table = {
+                { text = _("Move my books into one folder…"), callback = function() self:tidyBooks() end },
+                { text = _("Show real titles (display only)"), callback = function() self:tidyNames() end },
+                { text = _("Undo the last move"), callback = function() self:undoTidy() end },
+            } },
+            { text = _("Free up space"), about = _("Finished books, crash logs"), sub_item_table = {
+                { text = _("Delete finished books…"), callback = function() DeviceBooks.removeFinished(self) end },
+                { text = _("Delete crash logs…"), callback = function() self:cleanCrashLogs() end },
+            } },
             self:developerMenu(),
             { text = _("About"), keep_menu_open = true, callback = function() self:showAbout() end },
         } },
@@ -271,7 +272,7 @@ function NovelCheck:autoRun()
         { 20, function() if self:autoEnabled("auto_report", true) then self:reportQuietly() end end },
         { 70, function() if self.sendHighlights and self:autoEnabled("auto_highlights", true) then self:sendHighlights(true) end end },
         { 100, function() if self:autoEnabled("auto_stats", false) then self:syncStats() end end },
-        { 130, function() if self:autoEnabled("auto_download", false) then self:downloadAll(true) end end },
+        { 130, function() if self:autoEnabled("auto_download", false) then self:downloadAll() end end },
         { 160, function()
             local charging = true -- the automatic backup only runs on the charger (a long job)
             pcall(function()
@@ -366,9 +367,15 @@ function NovelCheck:connectDialog()
                 self.settings:saveSetting("server_alt", (trim(f[4]):gsub("/+$", "")))
                 self.settings:saveSetting("server_home", (trim(f[5] or ""):gsub("/+$", "")))
                 self.home_seen = nil
+                self.settings:delSetting("reported_version") -- it may be somebody else now: what is here is sent again, at once
+                self.settings:delSetting("reported_at")
                 self.settings:flush()
+                self:forgetKept()
                 UIManager:close(dialog)
-                UIManager:show(InfoMessage:new{ text = _("Saved. Open NovelCheck icon > Nightstand to try it.") })
+                self:openTab("reading")
+                if NetworkMgr:isConnected() then
+                    self:onNetworkConnected()
+                end
             end },
         } },
     }
@@ -444,154 +451,47 @@ function NovelCheck:requestAt(base, path, file, post_body)
     return code, text
 end
 
-function NovelCheck:showUpNext()
-    if not self:isConnected() then
-        self:connectDialog()
-        return
-    end
-    NetworkMgr:runWhenOnline(function()
-        local code, body = self:request("/kosync/plugin/up-next")
-        if code == 401 then
-            UIManager:show(InfoMessage:new{ text = _("Wrong username or sync code. Check Connect to NovelCheck.") })
-            return
-        elseif code ~= 200 then
-            UIManager:show(InfoMessage:new{ text = _("Could not reach NovelCheck.") .. "\n" .. tostring(code or body) })
-            return
-        end
-        local ok, data = pcall(json.decode, body)
-        if not ok or type(data) ~= "table" or type(data.books) ~= "table" then
-            UIManager:show(InfoMessage:new{ text = _("NovelCheck answered something unexpected.") })
-            return
-        end
-        if self.rememberNext then
-            self:rememberNext(data.books)
-        end
-        if #data.books == 0 then
-            UIManager:show(InfoMessage:new{ text = _("Nothing to download: your Nightstand has no books with a file.") })
-            return
-        end
-        local items = {}
-        for _i, b in ipairs(data.books) do
-            local line = b.title
-            if b.author and b.author ~= "" then
-                line = line .. " - " .. b.author
-            end
-            table.insert(items, {
-                text = line,
-                mandatory = (b.status == "reading") and _("reading") or nil,
-                callback = function() self:download(b) end,
-            })
-        end
-        self.menu = Menu:new{
-            title = _("NovelCheck: Nightstand"),
-            item_table = items,
-            is_borderless = true,
-            is_popout = false,
-            covers_fullscreen = true,
-            width = Device.screen:getWidth(),
-            height = Device.screen:getHeight(),
-            close_callback = function() self.menu = nil end,
-        }
-        if self.addBack then
-            self:addBack(self.menu)
-        end
-        UIManager:show(self.menu)
-    end)
-end
-
--- bookPath is where a book from your Nightstand is saved on this device.
-function NovelCheck:bookPath(book)
-    local name = book.url:match("([^/]+)$") or ("book-" .. tostring(book.id) .. "." .. tostring(book.format))
-    return self:downloadDir() .. "/" .. name
-end
-
 -- fetchBook downloads one book; it returns true, or false and the HTTP code.
 function NovelCheck:fetchBook(book)
     local path = self:bookPath(book)
-    local code = self:request(book.url, path)
-    if code == 200 then
+    local code = self:request(book.url, path .. ".part") -- under its own name only when all of it is here
+    if code == 200 and os.rename(path .. ".part", path) then
         return true
     end
-    os.remove(path)
+    os.remove(path .. ".part")
     return false, code
 end
 
-function NovelCheck:download(book)
-    local path = self:bookPath(book)
-    if lfs.attributes(path, "mode") == "file" then
-        UIManager:show(InfoMessage:new{ text = _("Already on this device:") .. "\n" .. path })
-        return
-    end
-    UIManager:show(InfoMessage:new{ text = _("Downloading..."), timeout = 1 })
-    UIManager:nextTick(function()
-        local ok, code = self:fetchBook(book)
-        if ok then
-            UIManager:show(InfoMessage:new{ text = _("Downloaded to:") .. "\n" .. path })
-        else
-            UIManager:show(InfoMessage:new{ text = _("The download failed.") .. "\n" .. tostring(code) })
-        end
-    end)
-end
-
--- downloadAll gets every book on your Nightstand that is not on this device yet.
-function NovelCheck:downloadAll(quiet)
+-- downloadAll gets every book on your Nightstand that is not on this device yet: the automatic job. In the window it is getBook.
+function NovelCheck:downloadAll()
     if not self:isConnected() then
-        if not quiet then
-            self:connectDialog()
-        end
         return
     end
     NetworkMgr:runWhenOnline(function()
-        local code, body = self:request("/kosync/plugin/up-next")
-        local ok, data = pcall(json.decode, body or "")
-        if code ~= 200 or not ok or type(data) ~= "table" or type(data.books) ~= "table" then
-            if not quiet then
-                UIManager:show(InfoMessage:new{ text = _("Could not read your Nightstand list.") .. "\n" .. tostring(code) })
-            end
-            return
-        end
-        if self.rememberNext then
-            self:rememberNext(data.books)
-        end
-        local todo = {}
-        for _i, b in ipairs(data.books) do
-            if lfs.attributes(self:bookPath(b), "mode") ~= "file" then
+        local data = self:answer(self:request("/kosync/plugin/up-next"))
+        local todo, got = {}, 0
+        for _i, b in ipairs(data and data.books or {}) do
+            if not b.on_device and not self:pathOf(b) then
                 table.insert(todo, b)
             end
         end
         if #todo == 0 then
-            if not quiet then
-                UIManager:show(InfoMessage:new{ text = _("Everything on your Nightstand is already on this device.") })
-            end
             return
         end
-        if not quiet then
-            UIManager:show(InfoMessage:new{ text = _("Downloading") .. " " .. tostring(#todo) .. " " .. _("books..."), timeout = 2 })
-        end
-        local got, failed = 0, 0
         self:runSteps(_("Downloading"), todo, function(b)
-            if self:fetchBook(b) then
-                got = got + 1
-            else
-                failed = failed + 1
-            end
-        end, { batch = 1, quiet = quiet }, function(info)
-            self:reportQuietly()
-            local text = tostring(got) .. " " .. _("books downloaded.") .. "\n" .. _("Saved in:") .. " " .. self:downloadDir()
-            if failed > 0 then
-                text = text .. "\n" .. tostring(failed) .. " " .. _("failed.")
-            end
-            if info.stopped then
-                text = text .. "\n" .. _("Stopped early.")
-            end
-            if not quiet or got > 0 then
-                UIManager:show(InfoMessage:new{ text = text })
+            got = got + (self:fetchBook(b) and 1 or 0)
+        end, { quiet = true }, function()
+            if got > 0 then
+                self:reportQuietly()
+                UIManager:show(InfoMessage:new{ text = tostring(got) .. " " .. _("books downloaded.") .. "\n" .. _("Saved in:") .. " " .. self:downloadDir() })
             end
         end)
     end)
 end
 
-for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidynames", "search", "lookup", "updater", "devicereport", "bookshelfsrc", "highlights", "finishbook", "series", "backupnote", "kindlecopy", "tidybooks", "crashlogs", "kindletasks", "steps", "locked", "homeaddr", "freebooks", "leftbooks", "restore", "installapp", "hub", "tab" } do
+for _i, name in ipairs{ "debuglog", "debugsend", "setup", "synccheck", "tidynames", "updater", "devicereport", "bookshelfsrc", "highlights", "finishbook", "backupnote", "kindlecopy",
+    "tidybooks", "crashlogs", "kindletasks", "steps", "locked", "homeaddr", "leftbooks", "restore", "installapp",
+    "background", "place", "pieces", "window", "screens", "lists", "library", "reading", "series", "bookpage", "lookup", "more", "tab" } do
     local ok, mod = loadOwn(name)
     if ok and type(mod) ~= "function" then
         ok, mod = false, "returned " .. type(mod) .. " instead of a function"

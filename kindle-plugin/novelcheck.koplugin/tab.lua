@@ -72,7 +72,7 @@ return function(NovelCheck)
         end
     end
 
-    -- addTab puts items in the tab; true when it did. Tapping the icon opens the launcher card (hub.lua); if that fails the
+    -- addTab puts items in the tab; true when it did. Tapping the icon opens NovelCheck's window (window.lua); if that fails the
     -- menu stays open, and the tab shows the list of items.
     function NovelCheck:addTab(menu_items, items)
         local ok, done = pcall(function()
@@ -101,8 +101,11 @@ return function(NovelCheck)
                 icon = "novelcheck",
                 remember = false,
                 callback = function()
-                    if self.showHub and pcall(self.showHub, self) then
+                    local ok, err = pcall(self.openWindow, self)
+                    if ok then
                         pcall(closeMenu, self.ui)
+                    else
+                        self:dlog("error", "the window did not open: " .. tostring(err))
                     end
                 end,
             }

@@ -5,38 +5,20 @@ It adds its functions to the NovelCheck plugin class (see main.lua).
 ]]
 
 local ConfirmBox = require("ui/widget/confirmbox")
-local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
-local Menu = require("ui/widget/menu")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
-local lfs = require("libs/libkoreader-lfs")
-local util = require("util")
 
 return function(NovelCheck)
-    local function given(s)
-        return type(s) == "string" and s ~= ""
-    end
+    local given = NovelCheck.given
 
-    -- pathOf is where a book NovelCheck names is on this device: under the name of its download, or of the file reported from here.
-    function NovelCheck:pathOf(book)
-        local paths = {}
-        if given(book.url) then
-            paths[1] = self:bookPath(book)
-        end
-        if given(book.filename) then
-            paths[#paths + 1] = self:downloadDir() .. "/" .. book.filename
-            paths[#paths + 1] = self:libraryDir() .. "/" .. book.filename
-        end
-        for _i, path in ipairs(paths) do
-            if lfs.attributes(path, "mode") == "file" then
-                return path
-            end
-        end
-    end
-
+    -- openPath opens a book on this device, unless it is the one that is open already.
     function NovelCheck:openPath(path)
-        if self.ui.document and self.ui.switchDocument then
+        self:closeWindow()
+        local open = self.ui.document
+        if open and open.file == path then
+            return
+        elseif open and self.ui.switchDocument then
             self.ui:switchDocument(path)
         else
             require("apps/reader/readerui"):showReader(path)
@@ -71,50 +53,25 @@ return function(NovelCheck)
         end
     end
 
-    -- showSeries lists the series of a book, with the numbers nobody knows a book for (gaps). The list opens at the next one to
-    -- read; a tap shows a book's page.
+    -- showSeries lists the series of a book in the order to read it, with the numbers nobody knows a book for (gaps), open at the next
+    -- one to read.
     function NovelCheck:showSeries(id)
-        local data, err = self:getJSON("/kosync/plugin/series/" .. tostring(id) .. "?device=" .. util.urlEncode(self:deviceName()))
-        if not data then
-            UIManager:show(InfoMessage:new{ text = err })
-            return
-        end
-        local list, items = data.books or {}, {}
-        for _i, g in ipairs(data.gaps or {}) do
-            table.insert(list, math.min(g.at, #list + 1), g)
-        end
-        for i, b in ipairs(list) do
-            local next_one = b.id == data.next
-            if next_one then
-                items.current = i -- marked, on the page that shows first
-            end
-            table.insert(items, {
-                text = b.order .. "  " .. (b.short or b.title or b.place) .. (given(b.also) and ("  ·  " .. b.also) or ""),
-                mandatory = b.mine == "finished" and _("read") or b.mine == "reading" and _("reading") or b.missing or next_one and _("read next")
-                    or b.on_device and _("on this device") or b.no_file and _("no file") or nil,
-                dim = b.missing ~= nil,
-                callback = function()
-                    if b.id then
-                        self:showBookInfo(b)
-                    else
-                        UIManager:show(InfoMessage:new{ text = _("Look for it in NovelCheck on your phone or computer.") })
+        self:go(self:listScreen{ title = _("The series in order"), path = "/kosync/plugin/series/" .. id, keep = "series-" .. id .. ".json",
+            empty = _("No books found."),
+            take = function(s, data)
+                local list, read = data.books or {}, 0
+                for _i, g in ipairs(data.gaps or {}) do
+                    table.insert(list, math.min(g.at, #list + 1), { title = g.place, order = g.order, missing = g.missing })
+                end
+                for i, b in ipairs(list) do
+                    read = read + (b.mine == "finished" and 1 or 0)
+                    b.is_next = b.id ~= nil and b.id == data.next
+                    if b.is_next and not s.books[1] then
+                        s.start = i
                     end
-                end,
-            })
-        end
-        self.seriesmenu = Menu:new{
-            title = data.name,
-            item_table = items,
-            is_borderless = true,
-            is_popout = false,
-            covers_fullscreen = true,
-            width = Device.screen:getWidth(),
-            height = Device.screen:getHeight(),
-            close_callback = function() self.seriesmenu = nil end,
-        }
-        if self.addBack then
-            self:addBack(self.seriesmenu)
-        end
-        UIManager:show(self.seriesmenu)
+                end
+                s.books = list
+                s.head = function() return data.name, read .. " " .. _("of") .. " " .. #list .. " " .. _("read") end
+            end })
     end
 end

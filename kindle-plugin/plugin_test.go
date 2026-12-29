@@ -6,7 +6,10 @@ import (
 )
 
 // The plugin asks for stars where a story ends, although a sample of another book follows, and offers the next one of the series.
-func TestFinishAndSeries(t *testing.T) { runLua(t, "finish.lua") }
+func TestFinishAndNext(t *testing.T) { runLua(t, "finish.lua") }
+
+// Every module loads, and the window shows what it should: the books being read, the lists, a series in order, a book's page.
+func TestWindow(t *testing.T) { runLua(t, "window.lua") }
 
 // A backup asks only about what is new or changed since the last one.
 func TestBackupNote(t *testing.T) { runLua(t, "backup.lua") }

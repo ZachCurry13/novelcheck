@@ -2,7 +2,7 @@
 NovelCheck plugin: tasks from the app. In NovelCheck (Admin → Library → Kindle tasks) the admin can ask this Kindle
 to back itself up, tidy its books, delete its crash logs, delete books (only ones NovelCheck holds a copy of, and only
 while the file is still the same size as the copy), move books into a folder under Books, or download library books.
-At each check-in (and NovelCheck > Sync now) the plugin asks for the waiting tasks, does them
+At each check-in (and NovelCheck icon > More > Sync now) the plugin asks for the waiting tasks, does them
 and reports each one back. Only these kinds exist; anything else is reported as skipped. A deleted book's reading data
 goes with it; nothing is overwritten.
 It adds its functions to the NovelCheck plugin class (see main.lua).
@@ -116,7 +116,7 @@ return function(NovelCheck)
         return "done", "sending highlights"
     end
     DO.stats = function(self) self:syncStats(); return "done", "syncing the reading statistics" end
-    DO.download_nightstand = function(self) self:downloadAll(true); return "done", "downloading the Nightstand" end
+    DO.download_nightstand = function(self) self:downloadAll(); return "done", "downloading the Nightstand" end
     DO.tidy_names = function(self)
         if not self.tidyNames then return "skipped", "this plugin can't tidy names" end
         self:tidyNames(true)

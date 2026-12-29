@@ -131,7 +131,7 @@ return function(NovelCheck, ctx)
                 table.insert(lines, "[ ] " .. _("Reading statistics sync:") .. " " .. tostring(why))
             end
             local text = table.concat(lines, "\n") .. "\n\n"
-                .. _("Next: NovelCheck > Sync now.") .. "\n"
+                .. _("Next: NovelCheck icon > More > Sync now.") .. "\n"
                 .. _("If progress sync doesn't start, restart KOReader.")
             UIManager:show(InfoMessage:new{ text = text })
         end)

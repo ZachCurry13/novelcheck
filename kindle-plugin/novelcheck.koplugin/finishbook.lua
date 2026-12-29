@@ -1,6 +1,6 @@
 --[[
 NovelCheck plugin: finishing a book. At the end of a book (or of its story, when a sample of another book follows, or from
-NovelCheck > Finish this book...) a small window asks for stars (they go to your NovelCheck, and from there to Hardcover),
+NovelCheck icon > More > Finish this book…) a small window asks for stars (they go to your NovelCheck, and from there to Hardcover),
 marks the book finished in NovelCheck and in KOReader, and offers the next book of the series (series.lua).
 It adds its functions to the NovelCheck plugin class (see main.lua).
 ]]
@@ -110,7 +110,7 @@ return function(NovelCheck, ctx)
         end)
     end
 
-    -- askAtEnd shows the stars window by itself (switch it off under NovelCheck > Automatic). A book is asked about once a day
+    -- askAtEnd shows the stars window by itself (switch it off under NovelCheck icon > More > Settings > Automatic jobs). A book is asked about once a day
     -- at most, so paging back and forth near the end doesn't ask again.
     function NovelCheck:askAtEnd()
         if not (self:isConnected() and self:autoEnabled("auto_finish", true)) then
