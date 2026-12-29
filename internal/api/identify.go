@@ -17,8 +17,8 @@ import (
 // Hardcover does not know) or unsure is a duplicate of another is read: the first pages of its EPUB go to the AI, which says
 // what the title page prints. The answer only counts when that title really is in the text. Then:
 //   - a wrongly named book is renamed in Calibre (and its author set when it had none), with the old name in the cleanup log;
-//   - two entries that are probably one book are joined when both say the same title and author, and marked as different
-//     books when their pages name different titles. Anything less certain is left for a person.
+//   - two entries that are probably one book are joined when their files hold the same text, or both say the same title and
+//     author, and marked as different books when their pages name different titles. Anything less certain is left for a person.
 
 const keyIdentify = "identify_auto" // "off" turns it off
 
@@ -182,27 +182,34 @@ func (s *Server) identifyOnce(ctx context.Context, books, pairs int) {
 	merged, differ, looked := 0, 0, 0
 	list, _ := s.Store.SamePairs()
 	for _, p := range list {
-		if p.Confidence == "sure" || looked >= pairs || ctx.Err() != nil {
+		pair := [2]int64{p.A.ID, p.B.ID}
+		if _, done := s.compared.Load(pair); done || p.Confidence == "sure" || looked >= pairs || ctx.Err() != nil {
 			continue
 		}
 		looked++
+		join := func(why string) {
+			keep := map[string]int64{"a": p.A.ID, "b": p.B.ID}[p.Suggest]
+			if _, err := s.Store.MergeKeeping(p.A.ID, p.B.ID, keep); err == nil {
+				merged++
+				s.cleanupNote("Identified from the first pages", fmt.Sprintf("Joined “%s” and “%s”: %s.", p.A.Title, p.B.Title, why))
+			}
+		}
+		if s.sameFiles(p.A.ID, p.B.ID) {
+			join("their files hold the same text")
+			continue
+		}
 		ia, oka := s.identifyBook(ctx, p.A.ID)
 		ib, okb := s.identifyBook(ctx, p.B.ID)
+		_, readA := s.Store.IdentityOf(p.A.ID)
+		if _, readB := s.Store.IdentityOf(p.B.ID); readA && readB {
+			s.compared.Store(pair, true)
+		}
 		if !oka || !okb {
 			continue
 		}
 		switch decidePair(ia, ib) {
 		case "merge":
-			keep := int64(0)
-			if p.Suggest == "a" {
-				keep = p.A.ID
-			} else if p.Suggest == "b" {
-				keep = p.B.ID
-			}
-			if _, err := s.Store.MergeKeeping(p.A.ID, p.B.ID, keep); err == nil {
-				merged++
-				s.cleanupNote("Identified from the first pages", fmt.Sprintf("Joined “%s” and “%s”: both pages say “%s” by %s.", p.A.Title, p.B.Title, ia.Title, ia.Author))
-			}
+			join(fmt.Sprintf("both pages say “%s” by %s", ia.Title, ia.Author))
 		case "differ":
 			if s.Store.IgnoreSame(p.A.ID, p.B.ID) == nil {
 				differ++

@@ -18,7 +18,6 @@ func WithoutSeries(title, series string, index float64) string {
 	if series == "" {
 		return title
 	}
-	bare := func(s string) string { return noLetters.ReplaceAllString(SortTitle(s), "") }
 	names := map[string]bool{bare(series): index > 1}
 	for _, rest := cutPart(series); rest != ""; _, rest = cutPart(rest) {
 		names[bare(rest)] = true
@@ -30,6 +29,15 @@ func WithoutSeries(title, series string, index float64) string {
 		}
 	}
 	return short
+}
+
+// bare is a name in small letters without an article in front, spaces and signs.
+func bare(s string) string { return noLetters.ReplaceAllString(SortTitle(s), "") }
+
+// OnlyPlace says whether a title is no more than a place in a series: "The Lost Logs # 10" in "Tidewater: The Lost Logs".
+func OnlyPlace(title, series string, number float64) bool {
+	m := inSeries.FindStringSubmatch(strings.TrimSpace(title))
+	return m != nil && m[3] == "" && toNumber(m[2]) == number && strings.HasSuffix(bare(series), bare(m[1]))
 }
 
 // cutPart cuts a title behind its first colon or dash (rest "" when it has none).

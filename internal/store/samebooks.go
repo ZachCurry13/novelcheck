@@ -209,6 +209,16 @@ func (s *Store) likelyPairs(withWords bool) ([]*judged, error) {
 			}
 		}
 	}
+	byPlace := map[string][]*sameRow{}
+	for _, r := range rows { // the same number of a series under another title ("Lost Logs 12"): maybe filed twice
+		if r.Owned && r.Series != "" && r.SeriesIndex > 0 {
+			k := fmt.Sprint(boil(r.Series), " ", r.SeriesIndex)
+			for _, o := range byPlace[k] {
+				add(r, o, "number")
+			}
+			byPlace[k] = append(byPlace[k], r)
+		}
+	}
 	if withWords {
 		var library []wordBook
 		byID := map[int64]*sameRow{}

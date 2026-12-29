@@ -74,6 +74,7 @@ type Server struct {
 	covers      coverJob        // the cover finder (coverfinder.go)
 	syncSeen    syncTrace       // what the e-readers' own sync asked for (synctrace.go)
 	agentAsked  sync.Map        // book id -> an AI app was given the rules to rate it (agentrate.go)
+	compared    sync.Map        // two book ids -> their files say no more about whether they are one book (identify.go)
 	trash       trashCache      // Calibre's recycle bin, read in the background (caltrash_cache.go)
 	titleMu     sync.Mutex      // one title save at a time
 	dav         davState        // KOReader statistics folders

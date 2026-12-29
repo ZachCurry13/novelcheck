@@ -123,6 +123,16 @@ func (s *Server) sameBook(file string, id int64) (same, known bool) {
 	return same, err == nil
 }
 
+// sameFiles says whether the library's EPUBs of two books hold the same text.
+func (s *Server) sameFiles(a, b int64) bool {
+	if s.Deep == nil {
+		return false
+	}
+	file, _ := s.Deep.EPUBFor(a)
+	same, _ := s.sameBook(file, b)
+	return same
+}
+
 // readings are the books a file may be: what it calls itself, then what its name says, each title once. When the file gives its
 // writer, only that writer's part of the name counts; without one "Mara Ellison - Low Water" is read both ways.
 func readings(name, title, author string) (out []titles.Guess) {

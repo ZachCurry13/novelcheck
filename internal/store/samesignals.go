@@ -69,9 +69,9 @@ const minDesc = 40 // a description shorter than this says too little to compare
 
 // judge weighs a pair. kind is "exact" (the same title once tidied, alternate or generic
 // subtitle ignored), "subtitle" (one title is the other plus a subtitle), "prefix" (a series
-// name in front), "words" (an entry named after a file, whose words are all the library book's:
-// wordmatch.go) or "extra" (the same with more words). It returns nil when the evidence says
-// they are different books.
+// name in front), "number" (other titles at the same place of a series), "words" (an entry named
+// after a file, whose words are all the library book's: wordmatch.go) or "extra" (the same with
+// more words). It returns nil when the evidence says they are different books.
 func (s *Store) judge(a, b *sameRow, kind string) *judged {
 	var rs []Reason
 	good := func(t string) { rs = append(rs, Reason{t, true}) }
@@ -161,6 +161,9 @@ func (s *Store) judge(a, b *sameRow, kind string) *judged {
 	default:
 		warn("Neither has a description to compare")
 	}
+	if kind == "number" && !descSame && !isbn {
+		return nil // nothing but the number says that they are one
+	}
 	longer := a
 	if len(b.Title) > len(a.Title) {
 		longer = b
@@ -170,6 +173,8 @@ func (s *Store) judge(a, b *sameRow, kind string) *judged {
 		good("Same title once tidied")
 	case "prefix":
 		warn("One title has a series name in front of the other: “" + longer.Title + "”")
+	case "number":
+		warn("The titles are different: “" + a.Title + "” and “" + b.Title + "”")
 	case "words", "extra":
 		loose := a
 		if a.Owned {
@@ -211,8 +216,8 @@ func day(t string) string {
 }
 
 // suggestKeep says which of two entries is best to keep as the book's face, and why: the one in a
-// library, then the one whose file changed more recently in Calibre (a newer edition or re-issue),
-// then the one more people use. It says nothing when none stands out.
+// library, then the one with an ISBN, then the one whose file changed more recently in Calibre (a
+// newer edition or re-issue), then the one more people use. It says nothing when none stands out.
 func suggestKeep(a, b *sameRow) (string, string) {
 	pick := func(aWins bool, why string) (string, string) {
 		if aWins {
@@ -225,6 +230,9 @@ func suggestKeep(a, b *sameRow) (string, string) {
 	}
 	if af, bf := a.Formats != "", b.Formats != ""; af != bf {
 		return pick(af, "it has a file of its own; the other is only on a list or inside a box set")
+	}
+	if ai, bi := a.ISBN != "", b.ISBN != ""; ai != bi {
+		return pick(ai, "it has an ISBN and the other doesn't")
 	}
 	if am, bm := day(a.Modified), day(b.Modified); am != "" && bm != "" && am != bm {
 		return pick(am > bm, fmt.Sprintf("its file was changed more recently in Calibre (%s, the other %s)", max(am, bm), min(am, bm)))

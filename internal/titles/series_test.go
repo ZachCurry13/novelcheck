@@ -28,3 +28,24 @@ func TestWithoutSeries(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyPlace(t *testing.T) {
+	for _, c := range []struct {
+		title, series string
+		n             float64
+		want          bool
+	}{
+		{"The Lost Logs # 10", "Tidewater The Lost Logs", 10, true},
+		{"Lost logs 05", "Tidewater: The Lost Logs", 5, true},
+		{"Tidewater 5.7", "Tidewater", 5.7, true},
+		{"The Lost Logs # 10", "Tidewater The Lost Logs", 11, false},
+		{"Low Water 10", "Tidewater: The Lost Logs", 10, false},
+		{"The Lost Logs 10: Low Water", "Tidewater: The Lost Logs", 10, false},
+		{"The Lost Logs", "Tidewater: The Lost Logs", 10, false},
+		{"", "", 0, false},
+	} {
+		if got := OnlyPlace(c.title, c.series, c.n); got != c.want {
+			t.Errorf("%q in %q #%g: %v", c.title, c.series, c.n, got)
+		}
+	}
+}

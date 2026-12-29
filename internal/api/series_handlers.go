@@ -102,7 +102,7 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "add a Hardcover token in Settings → Connections first: the list of a series' books comes from Hardcover")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 	defer cancel()
 	defer s.rcache.bump()
 	c, found, added := &hardcover.Client{Token: token, URL: hardcoverURL}, 0, 0
@@ -113,12 +113,14 @@ func (s *Server) handleSeriesFill(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadGateway, err.Error())
 			return
 		}
-		more, err := s.Store.AddSeriesBooks(n, author, seriesFills(entries))
+		fills := seriesFills(entries)
+		s.Store.SettleSeries(n, author, fills)
+		more, err := s.Store.AddSeriesBooks(n, author, fills)
 		if err != nil {
 			writeStoreErr(w, err)
 			return
 		}
-		s.Store.ReleasedInSeries(n, seriesFills(entries))
+		s.Store.ReleasedInSeries(n, fills)
 		found, added = found+len(entries), added+more
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"found": found, "added": added})
@@ -144,7 +146,6 @@ func (s *Server) FillSeries(ctx context.Context) {
 	c, added := &hardcover.Client{Token: token, URL: hardcoverURL}, 0
 	defer func() {
 		if added > 0 {
-			s.rcache.bump()
 			log.Printf("hardcover: %d missing books found for the series on the Nightstands", added)
 		}
 	}()
@@ -154,7 +155,7 @@ func (s *Server) FillSeries(ctx context.Context) {
 			continue
 		}
 		for _, n := range seriesNames(books) {
-			if !s.Store.SeriesDue("fill: "+strings.ToLower(n), time.Now()) {
+			if !s.Store.SeriesDue("list: "+strings.ToLower(n), time.Now()) {
 				continue
 			}
 			author := s.Store.SeriesAuthor(n)
@@ -164,8 +165,10 @@ func (s *Server) FillSeries(ctx context.Context) {
 				return
 			}
 			fills := seriesFills(entries)
+			s.Store.SettleSeries(n, author, fills)
 			more, _ := s.Store.AddSeriesBooks(n, author, store.Lacking(n, fills, books))
 			s.Store.ReleasedInSeries(n, fills)
+			s.rcache.bump()
 			added += more
 		}
 	}
@@ -175,7 +178,7 @@ func (s *Server) FillSeries(ctx context.Context) {
 func seriesFills(entries []hardcover.SeriesEntry) []store.SeriesFill {
 	out := make([]store.SeriesFill, len(entries))
 	for i, e := range entries {
-		out[i] = store.SeriesFill{Position: e.Position, Title: e.Title, Author: e.Author, CoverURL: e.CoverURL, Released: e.Released}
+		out[i] = store.SeriesFill{Position: e.Position, Title: e.Title, Author: e.Author, CoverURL: e.CoverURL, Released: e.Released, Foreign: e.Foreign}
 		if e.Released == "" && e.Year > 0 {
 			out[i].Released = strconv.Itoa(e.Year)
 		}

@@ -145,3 +145,44 @@ func TestIdentifyNeedsNoAIWhenTheFileBearsItselfOut(t *testing.T) {
 		t.Fatalf("identity: %+v %v", got, ok)
 	}
 }
+
+// Two entries of the library with the same text are one book, whatever they are called; it keeps the title of the one with an ISBN.
+// Two different books at one number of a series stay apart, and aren't read again and again.
+func TestIdentifyJoinsTheSameText(t *testing.T) {
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := t.TempDir()
+	st := store.New(d)
+	s := &Server{Store: st, Deep: deepread.New(st, dir)}
+	cat, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	have := func(ext, title, isbn string, n float64, text uint64) int64 {
+		id, _ := st.UpsertCalibreBook(cat, store.CalibreEntry{ExtID: ext, Title: title, Authors: "Mara Ellison", ISBN: isbn, Series: "Tidewater", SeriesIndex: n,
+			Description: "The keeper of the lantern has a secret, and the harbor town finds out what it is before the winter storms begin."})
+		file := filepath.Join(dir, ext+".epub")
+		if err := os.WriteFile(file, bookFile("", "", wordsOf(text)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = st.AddCopy(cat, id, file, "epub", ext)
+		return id
+	}
+	short, keeper := have("1", "Lost logs 12", "", 5.7, 1), have("2", "The Lantern Keeper", "9780000000019", 5.7, 1)
+	low, tide := have("3", "Low Water", "", 6, 2), have("4", "Spring Tide", "", 6, 3)
+	st.SaveIdentity(low, "", "", "") // the pages of these two were read before, and don't say what they are
+	st.SaveIdentity(tide, "", "", "")
+	s.identifyOnce(context.Background(), 0, 10)
+	b, _ := st.BookByID(keeper, nil)
+	if other, _ := st.BookByID(short, nil); b == nil || other != nil || b.Title != "The Lantern Keeper" || b.CalibreCopies != 2 {
+		t.Errorf("one text, one book: %+v", b)
+	}
+	for _, id := range []int64{low, tide} {
+		if b, _ := st.BookByID(id, nil); b == nil {
+			t.Error("two texts are two books")
+		}
+	}
+	if _, done := s.compared.Load([2]int64{low, tide}); !done {
+		t.Error("their files say no more: they needn't be read again")
+	}
+}

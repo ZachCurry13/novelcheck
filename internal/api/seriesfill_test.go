@@ -29,6 +29,9 @@ func TestSeriesFill(t *testing.T) {
 		case strings.Contains(string(q), "search("):
 			fmt.Fprint(w, `{"data":{"search":{"ids":["9","8","7"]}}}`)
 			return
+		case strings.Contains(string(q), "id: {_in: [8]}"): // the languages of that one's books: this server can't say
+			fmt.Fprint(w, `{"errors":[{"message":"field 'editions' not found in type: 'books'"}]}`)
+			return
 		case !strings.Contains(string(q), "id: {_in: [9, 8, 7]}"):
 			t.Errorf("asked: %s", q)
 		}
@@ -39,7 +42,7 @@ func TestSeriesFill(t *testing.T) {
 		 {"name":"The Lunar Chronicles","book_series":[
 		 {"position":1,"book":{"title":"A"}},{"position":2,"book":{"title":"B"}},{"position":3,"book":{"title":"C"}},{"position":4,"book":{"title":"D"}},
 		 {"position":5,"book":{"title":"E"}},{"position":6,"book":{"title":"F","cached_contributors":[{"author":{"name":"Somebody Else"}}]}}]},
-		 {"name":"The Lunar Chronicles","book_series":[
+		 {"id":8,"name":"The Lunar Chronicles","book_series":[
 		 {"position":1,"book":{"title":"Cinder","release_year":2012,"release_date":"2012-01-03","cached_image":{"url":"https://img.example/cinder.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
 		 {"position":2,"book":{"title":"Scarlet","release_year":2013,"cached_image":{"url":"https://img.example/scarlet.jpg"},"cached_contributors":[{"author":{"name":"Marissa Meyer"}}]}},
 		 {"position":3,"book":{"title":"Cress","release_year":2014,"cached_image":{},"cached_contributors":[]}},
@@ -104,5 +107,42 @@ func TestSeriesFill(t *testing.T) {
 	}
 	if owned || cover != "https://img.example/scarlet.jpg" {
 		t.Fatalf("Scarlet: owned=%v cover=%q", owned, cover)
+	}
+}
+
+// A book that was looked up under the title of a translation gets its English one, by "Find the missing books" as well.
+func TestSeriesFillInEnglish(t *testing.T) {
+	hc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(q), "search(") {
+			fmt.Fprint(w, `{"data":{"search":{"ids":["7"]}}}`)
+			return
+		}
+		fmt.Fprint(w, `{"data":{"series":[{"id":7,"name":"Tidewater","book_series":[{"position":1,"book":{"title":"Salt Letters"}},
+			{"position":2,"book":{"title":"A Balsa da Noite","english":[{"title":"Night Ferry"}]}}]}]}}`)
+	}))
+	defer hc.Close()
+	api.SetHardcoverURL(hc.URL)
+	t.Cleanup(func() { api.SetHardcoverURL("") })
+	srv, st := setup(t)
+	admin := login(t, srv, "admin", "adminpass1")
+	u, _ := st.UserByName("admin")
+	_ = st.SetHardcoverToken(u.ID, "tok")
+	for i, title := range []string{"Salt Letters", "A Balsa da Noite"} {
+		name, source, path := store.CalibreCatalogName, "calibre", "/c/1.epub"
+		if i == 1 {
+			name, source, path = store.LookedUpCatalog, "custom", "series:"+title
+		}
+		cat, _ := st.EnsureCatalog(name, source)
+		id, _ := st.UpsertBook(title, "", "", "")
+		_ = st.AddCopy(cat, id, path, "epub", title)
+		st.DB.MustExec(`UPDATE books SET series = 'Tidewater', series_index = ? WHERE id = ?`, i+1, id)
+	}
+	if res, out := admin.do("POST", "/api/series/fill?name=Tidewater", map[string]string{}, true); res.StatusCode != 200 || out["added"] != 0.0 {
+		t.Fatalf("fill: %d %v", res.StatusCode, out)
+	}
+	_, one := admin.do("GET", "/api/series/one?name=Tidewater", nil, false)
+	if books, _ := one["books"].([]any); len(books) != 2 || books[1].(map[string]any)["title"] != "Night Ferry" {
+		t.Errorf("not in English: %d books", len(books))
 	}
 }

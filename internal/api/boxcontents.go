@@ -74,7 +74,7 @@ func (s *Server) setFromSeries(ctx context.Context, box store.BoxSet) []store.Bo
 		}
 		var found []store.BoxEntry
 		for _, b := range list {
-			if last == 0 || b.Position == math.Trunc(b.Position) && b.Position >= float64(first) && b.Position <= float64(last) {
+			if b.Title != "" && (last == 0 || b.Position == math.Trunc(b.Position) && b.Position >= float64(first) && b.Position <= float64(last)) {
 				found = append(found, store.BoxEntry{Title: b.Title, Number: b.Position, Series: name})
 			}
 		}

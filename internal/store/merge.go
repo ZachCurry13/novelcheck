@@ -63,6 +63,7 @@ var bookMoves = []string{
 	`UPDATE OR IGNORE box_sets SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE box_members SET box_id = ? WHERE box_id = ?`,
 	`UPDATE OR IGNORE box_members SET book_id = ? WHERE book_id = ?`,
+	`UPDATE OR IGNORE series_places SET book_id = ? WHERE book_id = ?`,
 	// what the AI read in it: all of it, and only when the kept book has none of its own
 	`UPDATE OR IGNORE book_digests SET book_id = ? WHERE book_id = ?`,
 	`UPDATE OR IGNORE book_facts SET book_id = ? WHERE book_id = ?`,

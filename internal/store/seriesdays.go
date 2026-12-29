@@ -13,8 +13,9 @@ import (
 func (s *Store) ReleasedInSeries(series string, entries []SeriesFill) {
 	for _, e := range entries {
 		if e.Released != "" {
-			_, _ = s.DB.Exec(`UPDATE books SET hc_released = ? WHERE LOWER(series) = LOWER(?) AND series_index = ? AND (LENGTH(hc_released) < 10 OR LENGTH(?) = 10)`,
-				e.Released, series, e.Position, e.Released)
+			_, _ = s.DB.Exec(`UPDATE books SET hc_released = ?1 WHERE (LOWER(series) = LOWER(?2) AND series_index = ?3
+				OR id IN (SELECT book_id FROM series_places WHERE series = ?2 AND series_index = ?3)) AND (LENGTH(hc_released) < 10 OR LENGTH(?1) = 10)`,
+				e.Released, series, e.Position)
 		}
 	}
 }

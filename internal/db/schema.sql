@@ -1310,3 +1310,11 @@ CREATE TABLE IF NOT EXISTS not_read (
     PRIMARY KEY (user_id, book_id)
 );
 CREATE INDEX IF NOT EXISTS idx_reading_sessions_book ON reading_sessions(user_id, book_id, ended_at);
+-- Where a book stands in a series that someone else's list (Hardcover) names it in and Calibre doesn't: number 12 of the
+-- novellas, filed as book 5.7 of the main series.
+CREATE TABLE IF NOT EXISTS series_places (
+    series       TEXT NOT NULL COLLATE NOCASE,
+    book_id      INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    series_index REAL NOT NULL,
+    PRIMARY KEY (series, book_id)
+);

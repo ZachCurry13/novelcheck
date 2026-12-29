@@ -4,7 +4,9 @@ package store
 // order, with what the viewer has read and what comes next.
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -42,7 +44,7 @@ type SeriesBook struct {
 // seriesWhere is the series' books the family has that the viewer may see.
 func seriesWhere(u *User) (string, []any) {
 	vis, args := visibilityClause(u)
-	return ` AND b.series != '' AND NOT ` + splitBoxCond + ` AND ` + ownedCond + vis, args
+	return ` AND NOT ` + splitBoxCond + ` AND ` + ownedCond + vis, args
 }
 
 // SeriesList returns every series the viewer can see, by name; those that belong together are one.
@@ -54,7 +56,7 @@ func (s *Store) SeriesList(u *User) ([]SeriesSummary, error) {
 		SUM(`+haveRead+`) AS read,
 		SUM(EXISTS (SELECT 1 FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ? AND q.status = 'reading')) AS reading,
 		MAX(b.series_index) AS top, GROUP_CONCAT(b.id) AS ids
-		FROM (SELECT b.* FROM books b WHERE 1=1`+where+` ORDER BY b.series_index, b.id) b
+		FROM (SELECT b.* FROM books b WHERE b.series != ''`+where+` ORDER BY b.series_index, b.id) b
 		GROUP BY LOWER(b.series) ORDER BY sort_title(MIN(b.series))`, append([]any{uid, uid}, args...)...)
 	for i := range out {
 		for _, f := range strings.Split(out[i].IDs, ",") {
@@ -105,20 +107,33 @@ func (s *Store) joinFamilies(list []SeriesSummary) []SeriesSummary {
 }
 
 // SeriesBooks returns a series' books in order, with the viewer's status: the books the family has, and the
-// ones filled in from a series lookup (looked-up books, not in a library, that can be requested or borrowed).
+// ones filled in from a series lookup (looked-up books, not in a library, that can be requested or borrowed). A book that only
+// such a list has in this series (SettleSeries) stands where the list has it.
 func (s *Store) SeriesBooks(name string, u *User) ([]SeriesBook, error) {
 	where, args := seriesWhere(u)
 	where = strings.Replace(where, " AND "+ownedCond, " AND ("+ownedCond+" OR EXISTS (SELECT 1 FROM catalog_books lk JOIN catalogs lc ON lc.id = lk.catalog_id WHERE lk.book_id = b.id AND lc.name = '"+LookedUpCatalog+"'))", 1)
+	name = strings.TrimSpace(name)
 	out := []SeriesBook{}
 	err := s.DB.Select(&out, `SELECT `+bookCols+derivedCols+`, '' AS catalogs, b.hc_released AS released, b.published, `+ownedCond+` AS owned,
 		EXISTS (SELECT 1 FROM wishlist w WHERE w.book_id = b.id AND w.user_id = ? AND w.format != 'audio' AND w.status IN ('wanted', 'approved')) AS asked,
 		COALESCE((SELECT IIF(q.status != 'reading' AND `+haveRead+`, 'finished', q.status) FROM queue_items q WHERE q.book_id = b.id AND q.user_id = ?),
 			IIF(`+haveRead+`, 'finished', '')) AS my_status
-		FROM books b WHERE LOWER(b.series) = LOWER(?)`+where+` ORDER BY b.series_index = 0, b.series_index, sort_title(b.title)`,
-		append([]any{viewerID(u), viewerID(u), viewerID(u), viewerID(u), strings.TrimSpace(name)}, args...)...)
+		FROM books b WHERE (b.series != '' AND LOWER(b.series) = LOWER(?) OR b.id IN (SELECT book_id FROM series_places WHERE series = ?))`+where+` ORDER BY sort_title(b.title)`,
+		append([]any{viewerID(u), viewerID(u), viewerID(u), viewerID(u), name, name}, args...)...)
+	placed := s.placesIn(name)
 	for i := range out {
-		out[i].Published = dayOut(out[i].Released, out[i].Published)
+		b := &out[i]
+		b.Published = dayOut(b.Released, b.Published)
+		if at, ok := placed[b.ID]; ok {
+			b.Series, b.SeriesIndex = name, at
+		}
 	}
+	slices.SortStableFunc(out, func(a, b SeriesBook) int { // those without a number last
+		if (a.SeriesIndex == 0) != (b.SeriesIndex == 0) {
+			return cmp.Compare(b.SeriesIndex, a.SeriesIndex)
+		}
+		return cmp.Compare(a.SeriesIndex, b.SeriesIndex)
+	})
 	return out, err
 }
 

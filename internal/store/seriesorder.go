@@ -36,6 +36,17 @@ func seriesKey(name string) []string {
 	return ws
 }
 
+// SeriesSpelled is a series' name as the library writes it, or as it is given when there is no such series here.
+func (s *Store) SeriesSpelled(name string) string {
+	var names []string
+	_ = s.DB.Select(&names, `SELECT MIN(series) FROM books WHERE series != '' GROUP BY LOWER(series) ORDER BY COUNT(*) DESC`)
+	key := seriesKey(name)
+	if i := slices.IndexFunc(names, func(n string) bool { return len(key) > 0 && slices.Equal(seriesKey(n), key) }); i >= 0 {
+		return names[i]
+	}
+	return name
+}
+
 // seriesFamilies finds, for each series' name in small letters, the series that belong with it, itself among them. The first is
 // the one the others are named after. Only series that share an author belong together.
 func (s *Store) seriesFamilies() map[string]*[]string {
@@ -91,12 +102,19 @@ func (s *Store) SeriesInOrder(name string, u *User) (string, []SeriesBook, error
 	}
 	first := ""
 	var lists, loose [][]SeriesBook
-	at := map[string]int{} // two names of one series ("The Tide" and "The Tide Trilogy") have their numbers in common
+	at := map[string]int{}       // two names of one series ("The Tide" and "The Tide Trilogy") have their numbers in common
+	placed := map[int64]string{} // Calibre has it in one of these series, and someone else's list in another
+	for _, n := range names {
+		for id := range s.placesIn(n) {
+			placed[id] = cmp.Or(placed[id], n)
+		}
+	}
 	for _, n := range names {
 		books, err := s.SeriesBooks(n, u)
 		if err != nil {
 			return name, nil, err
 		}
+		books = slices.DeleteFunc(books, func(b SeriesBook) bool { return cmp.Or(placed[b.ID], n) != n })
 		if len(books) == 0 { // nothing of it that the viewer may see: its name isn't told either
 			continue
 		}

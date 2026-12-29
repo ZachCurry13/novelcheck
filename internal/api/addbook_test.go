@@ -150,6 +150,7 @@ func TestAFileIsJudgedByItsText(t *testing.T) {
 	}{
 		{name: "Harbor_Lights_The_Lost_Logs_12_The_Keeper_-_Mara_Ellison.epub", title: "Lost logs 12", author: "Mara Ellison", text: 2, here: keeper, sure: true},
 		{name: "Harbor_Lights_The_Lost_Logs_10_Low_Water_-_Mara_Ellison.epub", title: "The Lost Logs", author: "Mara Ellison", text: 4, as: "Low Water, Harbor Lights: The Lost Logs 10"},
+		{name: "Harbor_Lights_The_Lost_Logs_14_Spring_Tide_-_Mara_Ellison.epub", title: "The Lost Logs # 14", author: "Mara Ellison", text: 7, as: "Spring Tide, Harbor Lights: The Lost Logs 14"},
 		{name: "night.epub", title: "Night Ferry", author: "Mara Ellison", text: 5, as: "Night Ferry,  1"},
 		{name: "scan.epub", title: "The Lost Logs", author: "Mara Ellison", text: 6, here: logs},
 		{name: "scan.epub", title: "The Lost Logs", author: "Mara Ellison", text: 6, anyway: true, as: "The Lost Logs,  1"},

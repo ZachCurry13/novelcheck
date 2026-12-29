@@ -15,10 +15,11 @@ const seriesPath = "series:"
 // SeriesFill is a book of a series that someone else's list says exists (from Hardcover).
 type SeriesFill struct {
 	Position float64
-	Title    string
+	Title    string // "" = it only exists in other languages
 	Author   string
 	CoverURL string
-	Released string // the day it came out, or only the year ("" = unknown)
+	Released string   // the day it came out, or only the year ("" = unknown)
+	Foreign  []string // what it is called in other languages
 }
 
 // SeriesAuthor is the author most of a series' books have here (what the missing ones are filed under).
@@ -84,7 +85,8 @@ func (s *Store) AddSeriesBooks(series, author string, entries []SeriesFill) (int
 	}
 	have := map[float64]bool{}
 	var idx []float64
-	_ = s.DB.Select(&idx, `SELECT series_index FROM books WHERE LOWER(series) = LOWER(?) AND series_index > 0`, series)
+	_ = s.DB.Select(&idx, `SELECT series_index FROM books WHERE LOWER(series) = LOWER(?) AND series_index > 0
+		UNION SELECT series_index FROM series_places WHERE series = ?`, series, series)
 	for _, i := range idx {
 		have[i] = true
 	}
