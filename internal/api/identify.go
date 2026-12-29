@@ -9,13 +9,13 @@ import (
 
 	"github.com/zachcurry13/novelcheck/internal/deepread"
 	"github.com/zachcurry13/novelcheck/internal/epub"
-	"github.com/zachcurry13/novelcheck/internal/llm"
+	"github.com/zachcurry13/novelcheck/internal/hardcover"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
 // Identifying books from their own first pages. A book NovelCheck is unsure of (a title that looks like a file name, a book
-// Hardcover does not know) or unsure is a duplicate of another is read: the first pages of its EPUB go to the AI, which says
-// what the title page prints. The answer only counts when that title really is in the text. Then:
+// Hardcover does not know) or unsure is a duplicate of another is read (frontpages.go): the ISBN printed in its EPUB says what
+// it is, or its first pages go to the AI. The answer only counts when that title really is in the text. Then:
 //   - a wrongly named book is renamed in Calibre (and its author set when it had none), with the old name in the cleanup log;
 //   - two entries that are probably one book are joined when their files hold the same text, or both say the same title and
 //     author, and marked as different books when their pages name different titles. Anything less certain is left for a person.
@@ -64,40 +64,16 @@ func (s *Server) identifyBook(ctx context.Context, bookID int64) (store.Identity
 		return store.Identity{}, false
 	}
 	fm, err := epub.Front(path) // the package's metadata, the title page, the copyright page: where a book says what it is
-	isbn := ""
-	if len(fm.ISBNs) > 0 {
-		isbn = fm.ISBNs[0]
-	}
 	if err != nil {
 		s.Store.SaveIdentity(bookID, "", "", "")
 		return store.Identity{}, false
 	}
-	front := fm.TitlePage + " " + fm.CopyrightPage
-	// 1. The file's own title and author, when its title page or copyright page bears them out: no AI needed.
-	if !looksOff(fm.Title) && !authorUnknown(fm.Author) && printedIn(front, fm.Title) {
-		s.Store.SaveIdentity(bookID, fm.Title, fm.Author, isbn)
-		return store.Identity{Title: fm.Title, Author: fm.Author, ISBN: isbn}, true
-	}
-	// 2. Otherwise the AI reads just the pages that say it.
-	if strings.TrimSpace(front+fm.Opening) == "" {
-		s.Store.SaveIdentity(bookID, "", "", isbn)
-		return store.Identity{}, false
-	}
-	var got llm.Identity
-	if _, err := llm.Ask(ctx, s.Store, s.Store.AIConfigs(), bookID, llm.IdentifySystem,
-		llm.IdentifyUser(fm.Title, fm.Author, fm.Publisher, fm.TitlePage, fm.CopyrightPage, fm.Opening), func(out string) error {
-			var perr error
-			got, perr = llm.ParseIdentity(out)
-			return perr
-		}); err != nil {
+	is, _, _, err := s.pagesSay(ctx, bookID, fm, false)
+	if err != nil {
 		return store.Identity{}, false // the AI did not answer: not kept, so it is asked again next time
 	}
-	if !got.Certain || !printedIn(front+" "+fm.Opening+" "+fm.Title, got.Title) {
-		s.Store.SaveIdentity(bookID, "", "", isbn)
-		return store.Identity{}, false
-	}
-	s.Store.SaveIdentity(bookID, got.Title, got.Author, isbn)
-	return store.Identity{Title: got.Title, Author: got.Author, ISBN: isbn}, true
+	s.Store.SaveIdentity(bookID, is.Title, is.Author, is.ISBN)
+	return is, is.Title != ""
 }
 
 // nameFromPages renames a wrongly named book in Calibre from what its pages say; true when it did.
@@ -113,8 +89,20 @@ func (s *Server) nameFromPages(ctx context.Context, bookID int64) bool {
 	if b.ISBN == "" && ident.ISBN != "" && s.Store.SetMissingISBN(b.ID, ident.ISBN) { // the copyright page's ISBN, for a book with none
 		s.saveISBNInCalibre(ctx, b.ID, ident.ISBN)
 	}
-	if !looksOff(b.Title) && deepread.TitleFits(b.Title, ident.Title) {
-		return false // already named right
+	if !looksOff(b.Title) {
+		if deepread.TitleFits(b.Title, ident.Title) {
+			return false // already named right
+		}
+		if hc := (&hardcover.Client{Token: s.Store.RatingsToken(), URL: hardcoverURL}); hc.Token != "" { // a real title only goes for one Hardcover has too
+			byISBN, _ := hc.InfoByISBN(ctx, []string{ident.ISBN})
+			info, known := byISBN[ident.ISBN]
+			if known = known && hcCalls(info, ident.Title); !known {
+				_, known, _ = hc.InfoByTitle(ctx, ident.Title, ident.Author)
+			}
+			if !known {
+				return false
+			}
+		}
 	}
 	calibreID := 0
 	copies, _ := s.Store.BookCopies(bookID)
@@ -153,6 +141,8 @@ func decidePair(a, b store.Identity) string {
 	return ""
 }
 
+const identifyPagesKey = "identify_pages_pass"
+
 // IdentifyLoop reads unsure books every six hours (a little after start), a few at a time.
 func (s *Server) IdentifyLoop(ctx context.Context) {
 	wait := 20 * time.Minute
@@ -163,6 +153,10 @@ func (s *Server) IdentifyLoop(ctx context.Context) {
 		case <-time.After(wait):
 		}
 		wait = 6 * time.Hour
+		if s.Store.Setting(identifyPagesKey) != "1" { // the pages of many files were missed before (2.1.114)
+			s.Store.ForgetUnsaid()
+			_ = s.Store.SetSetting(identifyPagesKey, "1")
+		}
 		if s.identifyOn() {
 			s.identifyOnce(ctx, 15, 10)
 		}

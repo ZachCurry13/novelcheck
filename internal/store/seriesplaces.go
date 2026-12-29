@@ -48,8 +48,8 @@ func (s *Store) settleLooked(series string, e SeriesFill, own int64) {
 		case english:
 		case e.Title != "":
 			if id, err := s.RenameBook(l.ID, e.Title, l.Author); err == nil { // what was found under the other title is looked for again
-				_, _ = s.DB.Exec(`UPDATE books SET cover_url = CASE WHEN ?1 != '' THEN ?1 ELSE cover_url END, blurb = '', hc_rated_at = 0,
-					status = CASE WHEN analysis_model LIKE 'manual:%' THEN status ELSE 'pending' END WHERE id = ?2`, e.CoverURL, id)
+				_ = s.LookAgain(id, true)
+				_, _ = s.DB.Exec(`UPDATE books SET cover_url = ?1 WHERE id = ?2 AND ?1 != ''`, e.CoverURL, id)
 			}
 		case !l.Wanted:
 			_, _ = s.DB.Exec(`DELETE FROM catalog_books WHERE book_id = ? AND path LIKE '`+seriesPath+`%'`, l.ID)

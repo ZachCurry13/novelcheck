@@ -7,17 +7,19 @@ import "time"
 
 // RatingToCheck is a book whose Hardcover rating is missing or a month old.
 type RatingToCheck struct {
-	ID     int64  `db:"id"`
-	Title  string `db:"title"`
-	Author string `db:"author"`
-	ISBN   string `db:"isbn"`
+	ID          int64  `db:"id"`
+	Title       string `db:"title"`
+	Author      string `db:"author"`
+	ISBN        string `db:"isbn"`
+	Blurb       string `db:"blurb"`
+	Description string `db:"description"`
 }
 
 // RatingsToCheck lists up to limit books in any library, list or event whose rating was never looked up or is
 // over 30 days old, those never looked up first.
 func (s *Store) RatingsToCheck(limit int) ([]RatingToCheck, error) {
 	var out []RatingToCheck
-	err := s.DB.Select(&out, `SELECT b.id, b.title, b.author, b.isbn FROM books b
+	err := s.DB.Select(&out, `SELECT b.id, b.title, b.author, b.isbn, b.blurb, b.description FROM books b
 		WHERE b.hc_rated_at < ? AND EXISTS (SELECT 1 FROM catalog_books cb WHERE cb.book_id = b.id)
 		ORDER BY b.hc_rated_at, b.id DESC LIMIT ?`, time.Now().Add(-30*24*time.Hour).Unix(), limit)
 	return out, err
@@ -110,6 +112,17 @@ func (s *Store) HCIDOf(id int64) int {
 // something new, like the true titles).
 func (s *Store) RecheckHardcover() {
 	_, _ = s.DB.Exec(`UPDATE books SET hc_rated_at = 0 WHERE hc_rated_at > 0`)
+}
+
+// RecheckBlurbs asks Hardcover again about the books with a description that isn't right.
+func (s *Store) RecheckBlurbs(wrong func(blurb string) bool) {
+	var books []RatingToCheck
+	_ = s.DB.Select(&books, `SELECT id, blurb FROM books WHERE blurb != '' AND hc_rated_at > 0`)
+	for _, b := range books {
+		if wrong(b.Blurb) {
+			_, _ = s.DB.Exec(`UPDATE books SET hc_rated_at = 0 WHERE id = ?`, b.ID)
+		}
+	}
 }
 
 // RecheckGenres asks Hardcover again about the library's books that have no genre or only the AI's guess, and with all about the

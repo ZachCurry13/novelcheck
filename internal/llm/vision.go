@@ -47,16 +47,7 @@ func (c *Client) ReadImage(ctx context.Context, model, prompt string, image []by
 		}}},
 		MaxTokens: MaxTokens(model), // a thinking model spends its answer budget on thinking first
 	}
-	// Reading a cover needs no thinking: a local thinking model answers in about a second instead of up to a minute
-	// (and sometimes never). If the server refuses the setting, ask again without it.
-	if Reasoning(model) && IsLocal(c.BaseURL) {
-		req.ReasoningEffort = "none"
-		if out, usage, err := c.send(ctx, req); err == nil && strings.TrimSpace(out) != "" {
-			return out, usage, nil
-		}
-		req.ReasoningEffort = ""
-	}
-	return c.send(ctx, req)
+	return c.sendUnthinking(ctx, req)
 }
 
 // ReadImage asks Claude about a photo.

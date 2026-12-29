@@ -13,7 +13,8 @@ import (
 // BookInfo is what Hardcover knows about a book: used to suggest corrections for a Calibre library.
 type BookInfo struct {
 	ID          int
-	Title       string
+	Title       string // that of its most read edition, in any language
+	Edition     string // that of the edition with the ISBN that was asked for
 	Authors     []string
 	Series      string
 	Position    float64 // 0 = not numbered
@@ -120,19 +121,20 @@ func (c *Client) InfoByISBN(ctx context.Context, isbns []string) (map[string]Boo
 	list := strings.Join(clean, ", ")
 	var d struct {
 		Editions []struct {
+			Title  string  `json:"title"`
 			ISBN13 string  `json:"isbn_13"`
 			ISBN10 string  `json:"isbn_10"`
 			Pages  int     `json:"pages"`
 			Book   rawBook `json:"book"`
 		} `json:"editions"`
 	}
-	q := fmt.Sprintf(`query { editions(where: {_or: [{isbn_13: {_in: [%s]}}, {isbn_10: {_in: [%s]}}]}, limit: 50) { isbn_13 isbn_10 pages book { %s } } }`, list, list, bookFields)
+	q := fmt.Sprintf(`query { editions(where: {_or: [{isbn_13: {_in: [%s]}}, {isbn_10: {_in: [%s]}}]}, limit: 50) { title isbn_13 isbn_10 pages book { %s } } }`, list, list, bookFields)
 	if err := c.do(ctx, q, &d); err != nil {
 		return nil, err
 	}
 	for _, e := range d.Editions {
 		b := e.Book.info()
-		b.ISBN13, b.ISBN10, b.Pages = e.ISBN13, e.ISBN10, e.Pages
+		b.Edition, b.ISBN13, b.ISBN10, b.Pages = strings.TrimSpace(e.Title), e.ISBN13, e.ISBN10, e.Pages
 		for _, k := range []string{e.ISBN13, e.ISBN10} {
 			if k != "" {
 				out[k] = b

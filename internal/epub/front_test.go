@@ -60,3 +60,47 @@ func TestOnlyValidISBNsCount(t *testing.T) {
 		}
 	}
 }
+
+// Many publishers have a picture for a title page, which only its name tells of, and put the copyright page at the very end, after
+// the preview of the next book. The name is worth nothing when it is only the file's own title again.
+func TestFrontReadsAPictureAndTheLastPages(t *testing.T) {
+	section := func(name, body string) string {
+		return `<html><head><title>` + name + `</title></head><body>` + body + `</body></html>`
+	}
+	read := func(ownTitle, pageName string) FrontMatter {
+		files := map[string]string{"META-INF/container.xml": container1}
+		var manifest, spine strings.Builder
+		add := func(id, text string) {
+			files["OEBPS/"+id+".xhtml"] = text
+			manifest.WriteString(`<item id="` + id + `" href="` + id + `.xhtml" media-type="application/xhtml+xml"/>`)
+			spine.WriteString(`<itemref idref="` + id + `"/>`)
+		}
+		add("titlepage", section("Cover", `<img src="c.jpg"/>`)) // what calibre calls the cover it adds
+		add("s_Titlepage", section(pageName, `<img src="t.jpg" alt="image"/>`))
+		add("s_list", section(pageName, `<h1>Contents</h1><p>`+strings.Repeat("Chapter One. ", 20)+`</p>`))
+		for i := range 20 {
+			add("s_"+string(rune('a'+i)), section(pageName, `<p>`+strings.Repeat("The tide came in over the logs. ", 20)+`</p>`))
+		}
+		add("s_next", section(pageName, `<p>Read on for Salt Letters. Copyright © 2020 by Mara Ellison. All rights reserved.</p>`))
+		add("s_author", section(pageName, `<p>Photo © Tomas Reed</p>`))
+		add("s_last", section(pageName, `<p>THE LOST LOGS: LOW WATER. Copyright © 2019 by Mara Ellison. All rights reserved. EPub Edition ISBN: 9780141439518 10 9 8 7 6 5 4 3 2 1</p>`))
+		add("s_publisher", section(pageName, `<p>About the publisher</p>`))
+		files["OEBPS/c.opf"] = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>` + ownTitle +
+			`</dc:title></metadata><manifest>` + manifest.String() + `</manifest><spine>` + spine.String() + `</spine></package>`
+		fm, err := Front(writeEPUB(t, files))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fm
+	}
+	fm := read("The Lost Logs # 5", "Tidewater: The Lost Logs: Low Water")
+	if fm.TitlePage != "Tidewater: The Lost Logs: Low Water" || !strings.HasPrefix(fm.CopyrightPage, "THE LOST LOGS: LOW WATER") || !strings.HasPrefix(fm.Opening, "The tide came in") {
+		t.Fatalf("%+v", fm)
+	}
+	if len(fm.ISBNs) != 1 || fm.ISBNs[0] != "9780141439518" {
+		t.Errorf("the ISBN before the number line: %v", fm.ISBNs)
+	}
+	if fm := read("The Far Shore", "The Far Shore"); fm.TitlePage != "" {
+		t.Errorf("the file's own title taken for a title page: %q", fm.TitlePage)
+	}
+}

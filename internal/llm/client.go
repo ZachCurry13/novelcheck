@@ -60,7 +60,7 @@ type chatRequest struct {
 	Temperature     float64 `json:"temperature"`
 	MaxTokens       int     `json:"max_tokens,omitempty"`
 	ResponseFormat  any     `json:"response_format,omitempty"`
-	ReasoningEffort string  `json:"reasoning_effort,omitempty"` // Gemini only (see send)
+	ReasoningEffort string  `json:"reasoning_effort,omitempty"` // Gemini (see sendOnce) and local thinking models (see sendUnthinking)
 }
 
 // isGemini: Google's OpenAI-compatible endpoint. Its models think before
@@ -88,7 +88,11 @@ func (c *Client) Complete(ctx context.Context, model, system, user string) (stri
 	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(model) == "" {
 		return "", Usage{}, errors.New("LLM base URL and model must be configured")
 	}
-	out, u, err := c.send(ctx, chatRequest{
+	ask := c.send
+	if IsQuick(ctx) {
+		ask = c.sendUnthinking
+	}
+	out, u, err := ask(ctx, chatRequest{
 		Model:       model,
 		Messages:    []any{message{"system", system}, message{"user", user}},
 		Temperature: 0,
@@ -98,6 +102,19 @@ func (c *Client) Complete(ctx context.Context, model, system, user string) (stri
 		err = readWhole(ctx, c.BaseURL, u, system+" "+user)
 	}
 	return out, u, err
+}
+
+// sendUnthinking is send for what needs no thinking or has a person waiting: a local thinking model answers in about a second
+// instead of up to a minute (and sometimes never). If the server refuses the setting, it is asked again without it.
+func (c *Client) sendUnthinking(ctx context.Context, req chatRequest) (string, Usage, error) {
+	if Reasoning(req.Model) && IsLocal(c.BaseURL) {
+		req.ReasoningEffort = "none"
+		if out, usage, err := c.send(ctx, req); err == nil && strings.TrimSpace(out) != "" {
+			return out, usage, nil
+		}
+		req.ReasoningEffort = ""
+	}
+	return c.send(ctx, req)
 }
 
 // errBusy marks an answer of "busy, try again" (429 or 503: Gemini's "high

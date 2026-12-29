@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zachcurry13/novelcheck/internal/calibre"
 	"github.com/zachcurry13/novelcheck/internal/enrich"
 	"github.com/zachcurry13/novelcheck/internal/hardcover"
 	"github.com/zachcurry13/novelcheck/internal/store"
@@ -30,6 +31,10 @@ func (s *Server) FillRatings(ctx context.Context, limit int) int {
 	if err != nil || len(books) == 0 {
 		return 0
 	}
+	return s.fillRatings(ctx, token, books)
+}
+
+func (s *Server) fillRatings(ctx context.Context, token string, books []store.RatingToCheck) int {
 	hc := &hardcover.Client{Token: token, URL: hardcoverURL}
 	found, renamed, bare, words := 0, 0, 0, map[string]int{}
 	defer func() {
@@ -55,6 +60,14 @@ func (s *Server) FillRatings(ctx context.Context, limit int) int {
 			}
 		}
 		s.Store.SaveHCTags(b.ID, strings.Join(info.Warnings, ", "), strings.Join(info.Moods, ", "))
+		if s.foreign(b.Blurb) { // found before English descriptions came first
+			for _, d := range []string{calibre.StripHTML(b.Description), info.Description} {
+				if len(d) >= enrich.MinBlurbLen && enrich.LooksEnglish(d) {
+					_ = s.Store.SetBlurb(b.ID, d)
+					break
+				}
+			}
+		}
 		if info.Rating > 0 {
 			found++
 		}
@@ -120,6 +133,7 @@ func (s *Server) FillRatings(ctx context.Context, limit int) int {
 const hcTitlesKey = "hc_titles_pass"
 const hcGenresKey = "hc_genres_pass"
 const hcPagesKey = "hc_pages_pass"
+const hcBlurbsKey = "hc_blurbs_pass"
 
 // RatingLoop fills ratings 12 minutes after start, then every 6 hours, 800 books a round.
 func (s *Server) RatingLoop(ctx context.Context) {
@@ -142,6 +156,10 @@ func (s *Server) RatingLoop(ctx context.Context) {
 		if s.Store.Setting(hcGenresKey) != "3" { // all of Hardcover's genres, beside Calibre's (2.1.111): the library's books are looked at again
 			s.Store.RecheckGenres(true)
 			_ = s.Store.SetSetting(hcGenresKey, "3")
+		}
+		if s.Store.Setting(hcBlurbsKey) != "1" { // descriptions in another language are replaced (2.1.114)
+			s.Store.RecheckBlurbs(s.foreign)
+			_ = s.Store.SetSetting(hcBlurbsKey, "1")
 		}
 		s.FillSeries(ctx)
 		s.FillDays(ctx)

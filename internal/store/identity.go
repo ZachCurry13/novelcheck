@@ -34,6 +34,9 @@ func (s *Store) IdentityOf(bookID int64) (Identity, bool) {
 	return id, true
 }
 
+// ForgetUnsaid has the books whose pages did not say what they are read again.
+func (s *Store) ForgetUnsaid() { _, _ = s.DB.Exec(`DELETE FROM book_identity WHERE title = ''`) }
+
 // IdentifyCandidates are library books with a title that looks like a file name or junk, or that Hardcover was asked about and
 // does not know, that were not read yet, newest first. The caller keeps those that have an EPUB.
 func (s *Store) IdentifyCandidates(limit int) []int64 {

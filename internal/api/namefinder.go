@@ -125,14 +125,14 @@ func (s *Server) NameLoop(ctx context.Context) {
 const KeyNamesToCalibre = "calibre_names_auto"
 
 // saveTitleInCalibre saves a true title the name finder is sure of in Calibre (through the Content server, the
-// same way Tidy titles does, checking the book first), unless that is turned off or not set up. It says
-// whether Calibre took it.
+// same way Tidy titles does, checking the book first), unless that is turned off or not set up, or a person
+// gave the book its name. It says whether Calibre took it.
 func (s *Server) saveTitleInCalibre(ctx context.Context, bookID int64, title string) bool {
 	if s.Store.Setting(KeyNamesToCalibre) == "off" || s.Store.Setting(store.KeyCalibreSrvURL) == "" {
 		return false
 	}
 	b, err := s.Store.BookByID(bookID, nil)
-	if err != nil {
+	if err != nil || s.Store.NameTyped(bookID) {
 		return false
 	}
 	rec := httptest.NewRecorder()

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -96,13 +97,14 @@ func (c *Client) openLibrary(ctx context.Context, title, author, isbn string) (s
 	}
 	var search struct {
 		Docs []struct {
-			Key string `json:"key"`
+			Key   string `json:"key"`
+			Title string `json:"title"`
 		} `json:"docs"`
 	}
 	if err := c.getJSON(ctx, c.OpenLibraryURL+"/search.json?"+q.Encode(), &search); err != nil {
 		return "", err
 	}
-	if len(search.Docs) == 0 || !strings.HasPrefix(search.Docs[0].Key, "/works/") {
+	if len(search.Docs) == 0 || !strings.HasPrefix(search.Docs[0].Key, "/works/") || otherBook(title, search.Docs[0].Title) {
 		return "", fmt.Errorf("no open library match")
 	}
 	var work struct {
@@ -146,6 +148,7 @@ func (c *Client) googleBooks(ctx context.Context, title, author, isbn string) (s
 	var res struct {
 		Items []struct {
 			VolumeInfo struct {
+				Title       string `json:"title"`
 				Description string `json:"description"`
 			} `json:"volumeInfo"`
 		} `json:"items"`
@@ -154,10 +157,17 @@ func (c *Client) googleBooks(ctx context.Context, title, author, isbn string) (s
 		noteGoogleRefusal(err)
 		return "", err
 	}
-	if len(res.Items) == 0 {
+	if len(res.Items) == 0 || otherBook(title, res.Items[0].VolumeInfo.Title) {
 		return "", fmt.Errorf("no google books match")
 	}
 	return strings.TrimSpace(res.Items[0].VolumeInfo.Description), nil
+}
+
+// otherBook says that a record can't be the book asked for: their titles have no word in common. A search gives its nearest match,
+// whatever that is, and the ISBN in a file or a catalog can be another book's.
+func otherBook(title, found string) bool {
+	ws, fs := words(title), words(found)
+	return len(ws) > 0 && len(fs) > 0 && !slices.ContainsFunc(fs, func(w string) bool { return slices.Contains(ws, w) })
 }
 
 // CheckOpenLibrary confirms Open Library answers a search.

@@ -135,6 +135,8 @@ func (s *Server) adminRoutes(r chi.Router) {
 		r.Get("/admin/title-fixes", s.handleTitleFixes)
 		r.Post("/admin/title-fixes", s.handleFixTitles)
 		r.Post("/books/{id}/calibre-title", s.handleSaveCalibreTitle)
+		r.Post("/books/{id}/confirm", s.handleConfirmBook)
+		r.Post("/books/{id}/confirm/save", s.handleConfirmSave)
 		r.Get("/admin/cover-reports", s.handleCoverReports)
 		r.Post("/admin/cover-reports/{id}/{action}", s.handleCloseCoverReport)
 		r.Get("/admin/delete-requests", s.handleDeleteRequests)

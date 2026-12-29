@@ -36,6 +36,9 @@ import { renderBookHighlights } from "./bookhighlights.js";
 // book) or on a Discover list.
 const HIDDEN_LISTS = ["Looked up", "Discover", "Events"];
 
+// newCover shows the cover as it is now, not the one the browser kept.
+const newCover = (dlg, id) => dlg.querySelector("img")?.setAttribute("src", `/api/books/${id}/cover?size=l&v=${Date.now()}`);
+
 export async function openBook(id, state, onChange) {
   let libbyAnswer = Promise.resolve(null); // the Libby check of this book (set when the window opens), asked again before a wish
   const dlg = $("#book-dialog");
@@ -97,7 +100,7 @@ export async function openBook(id, state, onChange) {
             : `<p class="mt-1 text-sm text-amber-300">Not in your library. It was only looked up (Check a book) or is on a Discover list or a wishlist, so there is no file to read or download.</p>`}
           ${b.hc_rating > 0 ? `<p class="text-sm text-slate-300">★ ${b.hc_rating.toFixed(2)} from ${Number(b.hc_ratings).toLocaleString()} Hardcover readers</p>` : ""}
           ${data.my_progress ? `<p class="mt-1 text-sm text-indigo-300" title="From your e-reader's sync">Your progress: ${progressText(data.my_progress)}</p>` : ""}
-          ${can(state.user, "calibre") && calibreIds.length ? `<p class="mt-1 text-xs ${b.title_fix ? "text-amber-300" : "text-slate-500"}">${b.title_fix ? `In Calibre: “${esc(b.title_fix)}” · ` : ""}<button type="button" data-act="calibre-title" class="underline">${b.title_fix ? "Tidy it in Calibre" : "Edit title in Calibre"}</button></p>` : ""}
+          ${can(state.user, "calibre") && calibreIds.length ? `<p class="mt-1 text-xs ${b.title_fix ? "text-amber-300" : "text-slate-500"}">${b.title_fix ? `In Calibre: “${esc(b.title_fix)}” · ` : ""}<button type="button" data-act="calibre-title" class="underline">${b.title_fix ? "Tidy it in Calibre" : "Edit title in Calibre"}</button> · <button type="button" data-act="confirm-book" class="underline" title="Reads its first pages to see if it is filed as the right book">Confirm book with AI</button></p>` : ""}
           ${manager && !(data.copies || []).some((c) => c.source === "calibre") ? `<p class="mt-1 text-xs text-slate-500"><button type="button" data-act="rename" class="underline">Edit title and author</button></p>` : ""}
         </div>
       </div>
@@ -202,6 +205,13 @@ export async function openBook(id, state, onChange) {
         openBook(id, state, onChange);
         onChange?.();
       }));
+    } else if (act === "confirm-book") {
+      import("./confirmbook.js").then((m) => m.openConfirm(b, cw, async (id) => {
+        dlg.close();
+        await openBook(id, state, onChange);
+        newCover(dlg, id);
+        onChange?.();
+      }));
     } else if (act === "calibre-title") {
       openTitleEdit(b, calibreIds, cw, refresh);
     } else if (act === "remove-from") {
@@ -210,7 +220,7 @@ export async function openBook(id, state, onChange) {
       if (!confirm(`Take "${b.title}" out of ${name}? Nothing is deleted from your device or Calibre.`)) return;
       if (await attempt(() => del(`/api/catalogs/${cat}/books/${b.id}`), `Removed from ${name}`)) refresh();
     } else if (act === "change-cover") {
-      openCoverPicker(b, () => { const img = dlg.querySelector("img"); if (img) img.src = `/api/books/${b.id}/cover?size=l&v=${Date.now()}`; onChange?.(); });
+      openCoverPicker(b, () => { newCover(dlg, b.id); onChange?.(); });
     } else if (act === "wrong-cover") {
       if (await reportCover(b)) e.target.closest("[data-act]").replaceWith(Object.assign(document.createElement("span"),
         { className: "text-xs text-slate-500", textContent: "Cover reported" }));

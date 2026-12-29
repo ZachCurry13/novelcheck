@@ -22,7 +22,7 @@ func (s *Server) findOneCover(ctx context.Context, cv covers.Cache, hc *hardcove
 		ok = s.extraCover(ctx, cv, b, backup)
 	}
 	sug := s.Store.TitleSuggestion(b.ID)
-	if !ok && sug == "" { // a wrong title is the usual reason for no cover: find the true one now
+	if !ok && sug == "" && !s.Store.NameTyped(b.ID) { // a wrong title is the usual reason for no cover: find the true one now
 		if sug = s.closestTitle(ctx, b.Title, b.Author); sug != "" {
 			s.Store.SuggestTitle(b.ID, sug)
 			if len(s.Store.CalibreIDs(b.ID)) > 0 {

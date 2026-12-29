@@ -14,7 +14,7 @@ export function seriesText(b) {
 
 export const seriesLine = (b) => (seriesText(b) ? `<p class="text-sm text-sky-300">${esc(seriesText(b))}</p>` : "");
 
-function dialog(id) {
+export function dialog(id) {
   let d = document.getElementById(id);
   if (!d) {
     d = document.createElement("dialog");
@@ -26,7 +26,7 @@ function dialog(id) {
 }
 
 const cwLink = (cw, id) => (cw && id ? `<a href="${esc(cw)}/book/${id}" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline">Open in Calibre-Web ↗</a>` : "");
-const noServer = (cw) => `<p class="rounded-lg bg-amber-950/40 p-3 text-sm text-amber-200">To save from here, connect the Calibre Content server under <a href="#/admin?tab=delivery" data-close class="underline">Admin → Delivery &amp; Services → Calibre Library</a>.${cw ? " Or change it in Calibre-Web." : ""}</p>`;
+export const noServer = (cw) => `<p class="rounded-lg bg-amber-950/40 p-3 text-sm text-amber-200">To save from here, connect the Calibre Content server under <a href="#/admin?tab=delivery" data-close class="underline">Admin → Delivery &amp; Services → Calibre Library</a>.${cw ? " Or change it in Calibre-Web." : ""}</p>`;
 
 // openTitleEdit edits one book's title and series in Calibre.
 export async function openTitleEdit(b, calibreIds, cw, onSaved) {

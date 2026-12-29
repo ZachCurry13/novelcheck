@@ -7,13 +7,14 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // Front finds where a book says what it is: the package file's metadata (title, author, publisher, identifiers), the title
 // page, and the copyright page with its ISBN. Books mark those pages three ways: the package's <guide> ("title-page",
 // "copyright-page"), the EPUB 3 navigation file's landmarks (epub:type="titlepage"), and, failing both, their file names
 // ("titlepage.xhtml", "copyright.xhtml") or, for the copyright page, its words ("All rights reserved", ©, ISBN).
-// Only the first pages of the book are opened.
+// Only the first pages of the book are opened, and the last ones, where many publishers put the copyright page.
 
 // FrontMatter is what was found; any part may be empty.
 type FrontMatter struct {
@@ -26,6 +27,7 @@ type FrontMatter struct {
 
 const (
 	frontSections = 14  // how far into the book to look for the title and copyright pages
+	backSections  = 8   // and how far from its end for the copyright page
 	pageWords     = 350 // how much of each page is kept
 )
 
@@ -60,6 +62,9 @@ var (
 	titleName = regexp.MustCompile(`(?i)title|titlepg|tp\d*\.|^tp\b`)
 	copyName  = regexp.MustCompile(`(?i)copyright|copyr|imprint|legal|rights|colophon`)
 	notTitle  = regexp.MustCompile(`(?i)subtitle|toc|contents|nav|cover`)
+	pageTitle = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+
+	contentsHead = regexp.MustCompile(`(?i)^\s*(table of )?contents\b`)
 )
 
 // Front reads the front matter of an EPUB.
@@ -147,18 +152,25 @@ func Front(file string) (FrontMatter, error) {
 		}
 	}
 	// the first sections in reading order
-	type page struct{ id, zipPath, text string }
+	type page struct {
+		id, zipPath, text string
+		back              bool
+	}
 	var pages []page
-	for _, ref := range o.Spine {
-		if len(pages) >= frontSections {
-			break
-		}
+	for i, ref := range o.Spine {
 		p := hrefOf[ref.IDRef]
+		if i >= frontSections && i < len(o.Spine)-backSections && !strings.EqualFold(p, marked["copyright"]) {
+			continue
+		}
 		raw, err := readAll(files[p])
 		if err != nil {
 			continue
 		}
-		pages = append(pages, page{ref.IDRef, p, parseSection(string(raw)).Text})
+		text := parseSection(string(raw)).Text
+		if m := pageTitle.FindStringSubmatch(string(raw)); text == "" && m != nil && !notTitle.MatchString(m[1]) && !strings.EqualFold(clean(m[1]), fm.Title) {
+			text = clean(m[1]) // a title page that is a picture still has a name (the file's own title there says nothing new)
+		}
+		pages = append(pages, page{ref.IDRef, p, text, i >= frontSections})
 	}
 	used := map[int]bool{}
 	named := func(kind, name string) bool {
@@ -167,21 +179,21 @@ func Front(file string) (FrontMatter, error) {
 		}
 		return copyName.MatchString(name)
 	}
-	pick := func(kind string, byWords func(string) bool) string {
+	pick := func(kind string, byWords func(page) bool) string {
 		for i, pg := range pages { // 1. where the book says it is
-			if marked[kind] != "" && strings.EqualFold(pg.zipPath, marked[kind]) {
+			if marked[kind] != "" && strings.EqualFold(pg.zipPath, marked[kind]) && pg.text != "" {
 				used[i] = true
 				return firstWords(pg.text, pageWords)
 			}
 		}
 		for i, pg := range pages { // 2. what the file is called
-			if !used[i] && named(kind, pg.id+" "+path.Base(pg.zipPath)) {
+			if !used[i] && pg.text != "" && named(kind, pg.id+" "+path.Base(pg.zipPath)) && (!pg.back || byWords != nil && byWords(pg)) {
 				used[i] = true
 				return firstWords(pg.text, pageWords)
 			}
 		}
 		for i, pg := range pages { // 3. what the page says
-			if !used[i] && byWords != nil && byWords(pg.text) {
+			if !used[i] && byWords != nil && byWords(pg) {
 				used[i] = true
 				return firstWords(pg.text, pageWords)
 			}
@@ -189,13 +201,15 @@ func Front(file string) (FrontMatter, error) {
 		return ""
 	}
 	fm.TitlePage = pick("title", nil)
-	fm.CopyrightPage = pick("copyright", func(t string) bool {
-		l := strings.ToLower(t)
-		return strings.Contains(l, "all rights reserved") || strings.Contains(l, "©") || strings.Contains(l, "isbn")
+	fm.CopyrightPage = pick("copyright", func(pg page) bool {
+		l := strings.ToLower(pg.text)
+		rights, isbn := strings.Contains(l, "all rights reserved") || strings.Contains(l, "©"), strings.Contains(l, "isbn")
+		return rights && isbn || !pg.back && (rights || isbn) // at the back, the photo of the author and the next book's preview have a © too
 	})
 	var open strings.Builder
 	for i, pg := range pages {
-		if !used[i] && len(strings.Fields(pg.text)) > 30 { // a real page of text, not a dedication or an advertisement
+		contents := contentsHead.MatchString(pg.text) || notTitle.MatchString(pg.id+" "+path.Base(pg.zipPath))
+		if !used[i] && !pg.back && !contents && len(strings.Fields(pg.text)) > 30 { // a real page of text, not a dedication or an advertisement
 			open.WriteString(pg.text + "\n")
 			break
 		}
@@ -207,12 +221,21 @@ func Front(file string) (FrontMatter, error) {
 	return fm, nil
 }
 
+// firstWords keeps the lines: on a title page they tell the title from the author.
 func firstWords(s string, n int) string {
-	w := strings.Fields(s)
-	if len(w) > n {
-		w = w[:n]
+	s = strings.TrimSpace(s)
+	gap := false
+	for i, r := range s {
+		if unicode.IsSpace(r) {
+			gap = true
+		} else if gap {
+			if n--; n == 0 {
+				return strings.TrimSpace(s[:i])
+			}
+			gap = false
+		}
 	}
-	return strings.Join(w, " ")
+	return s
 }
 
 func addISBN(list []string, raw string) []string {
@@ -232,12 +255,23 @@ func addISBN(list []string, raw string) []string {
 func ISBNsIn(text string) []string {
 	var out []string
 	for _, m := range isbnWord.FindAllStringSubmatch(text, -1) {
-		out = addISBN(out, m[1])
+		out = addISBN(out, beforePrinting(m[1]))
 	}
 	for _, m := range isbnBare.FindAllString(text, -1) {
-		out = addISBN(out, m)
+		out = addISBN(out, beforePrinting(m))
 	}
 	return out
+}
+
+// beforePrinting cuts off the number line that often follows an ISBN on a copyright page ("9780141439518 10 9 8 7").
+func beforePrinting(s string) string {
+	d := strings.NewReplacer("-", "", " ", "").Replace(s)
+	for _, n := range []int{13, 10} {
+		if len(d) > n && cleanISBN(d[:n]) != "" {
+			return d[:n]
+		}
+	}
+	return s
 }
 
 // cleanISBN returns the digits of a valid ISBN-10 or ISBN-13 ("urn:isbn:978-0-14-143951-8"), or "".
