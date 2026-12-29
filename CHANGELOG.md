@@ -4,6 +4,34 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.114]
+
+### 🔖 Your place in a book
+- **An old place no longer takes you back.** KOReader sends the place it saved last before it asks where you are now, and NovelCheck took that for the newest one. So a book you had read further on another reader went back on the Kindle, and then on the other reader too. NovelCheck now remembers what each reader said last, and an old place stays an old place.
+- Going back on purpose still works: at once on the reader you read on last, and on another one as soon as you have read about 2% there.
+- **Opening a book in NovelCheck's own reader no longer moves your e-readers.** Only a turned page does. A place you read offline counts from the time you read it, not from when the phone was online again.
+- This is done on the server. Nothing has to be updated on the readers for it.
+
+### 📚 Series
+- **English titles.** Hardcover names a book after its most read edition, in whatever language that is. NovelCheck now asks for the English titles, puts the wrong ones right that are listed already, and leaves out books that only exist in other languages.
+- **Each book is listed once.** A novella that Calibre has under another number or series, such as 5.7, now stands at the number that Hardcover's list gives it, and is no longer listed there a second time as missing.
+- **A second copy under another title is found** when both stand at one number of a series, such as "Lost Logs 12" beside "Low Water". NovelCheck joins the two by itself when their files hold the same text. Calibre keeps both, and the extra one shows under Duplicates.
+
+### 🔎 Which book is it really?
+- **"Confirm book with AI" is new on a book's page, under the title.** NovelCheck reads the first and last pages of the e-book, says which book it is, and puts that beside what Calibre has: title, author, series, ISBN and description. You tick what is right. Nothing changes before you save. Then the description, the cover, Hardcover's rating and the spice rating are looked up again under the right name. It needs the connection to Calibre's Content server to save. {admin}
+- Look before you say yes: a file with several books in it can be taken for the first of them, and an AI can misread a page. {admin}
+- **Many more books say what they are.** Their title is a picture, or the page with the ISBN is at the very back; NovelCheck missed both. The books it could not place before are read again by themselves.
+- **A file that only calls itself "The Lost Logs # 10" gets its title from the name of the file** when you add it.
+- **Descriptions fit the book.** One that belongs to another book is no longer taken, and one in another language is replaced by an English one where there is one.
+
+### 🔄 The KOReader plugin updates itself
+- **From version 1.84.0 on it brings new versions by itself**, checks every file, and starts with the new one the next time KOReader starts. If a new version doesn't work on your reader, the one before it comes back by itself, and NovelCheck gets the log.
+- The switch is **More > Settings > Automatic jobs > Install updates**, and it is on. You can also turn it off from NovelCheck, under **Kindle > Ask this Kindle to…**.
+- **It needs one last update by hand:** tap NovelCheck's icon in KOReader, then **More > Settings > Update**, and restart KOReader.
+
+### 💬 Messages
+- **Messages show above an open window.** When something went wrong while a window was open, the message was behind it, and on a phone you didn't see it at all.
+
 ## [2.1.113]
 
 ### 📖 One look on every reader

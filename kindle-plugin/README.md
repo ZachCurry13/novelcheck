@@ -80,7 +80,7 @@ Three tabs at the top.
   all of them are paused for a week, so a job can't freeze the e-reader at every start. The first screen says so, and the log goes
   to NovelCheck. **Automatic jobs > Resume now** starts them at once, and so does a new version of the plugin. Closing KOReader is
   fine.
-- **Update** and **About** (the version).
+- **Update** shows the version and looks for a newer one now. **About** has the version too.
 - **Install the Kindle app:** NovelCheck without KOReader, for a jailbroken Kindle with KindleForge.
 - **Developer tools**, see "If something goes wrong".
 
@@ -95,6 +95,7 @@ When the e-reader gets online, at most every 6 hours; each has a switch under **
 - **Daily backup**, only on the charger.
 - **Delete crash logs**.
 - **Ask for stars at the end** of a book.
+- **Install updates** of the plugin, see "Updating".
 - **Download Nightstand** and **Reading stats** are off until you switch them on.
 
 Each time it connects, at most every 15 minutes, it also does what was asked for in NovelCheck (**Kindle > Ask this Kindle
@@ -121,10 +122,20 @@ system and your Amazon account are not part of the backup.
 
 ## Updating
 
-When there is a new version, the plugin says so once after connecting. **More > Settings > Update** downloads it from
-NovelCheck (or from GitHub, when that has a newer one your NovelCheck can work with), checks the files, swaps them in and asks
-to restart KOReader. The old files stay next to the new ones as `.bak`. If an update ever goes wrong, copy the folder from
-**Download the plugin** over USB again.
+The plugin installs new versions by itself. It fetches one from NovelCheck (or from GitHub, when that has a newer one your
+NovelCheck can work with) in the background, compares every file with its checksum, and tries whether it loads. The new version
+starts the next time KOReader starts, and says so once. **More > Settings > Update** does the same at once and asks to restart
+KOReader. With **Automatic jobs > Install updates** off, the plugin only mentions a new version, once.
+
+A new version is on trial until it has asked NovelCheck for the next one. When KOReader crashes or freezes three times before
+that, or 30 starts go by without an answer, the version before it runs again and the log goes to NovelCheck. It isn't fetched
+again by itself then, but the next one is.
+
+Each version stands in a folder of its own inside `novelcheck.koplugin`, named after it. The files the plugin was installed with
+are never changed: to go back to them by hand, delete those folders. If that doesn't help, copy the folder from **Download the
+plugin** over USB again.
+
+A plugin older than 1.84.0 can't do this yet. Tap **More > Settings > Update** there once and restart KOReader.
 
 ## If something goes wrong
 

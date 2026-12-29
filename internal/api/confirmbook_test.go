@@ -200,7 +200,7 @@ func (b *confirmBench) waitFor(id int64, done func(*store.Book) bool) *store.Boo
 }
 
 const lowWater = `{"title": "Low Water", "isbn_13": "9780141439518", "book": {"id": 5, "title": "Low Water", "description": "` + aboutWater + `",
-	"contributions": [{"author": {"name": "Mara Ellison"}}], "book_series": [{"position": 1, "series": {"name": "Tidewater"}}]}}`
+	"contributions": [{"author": {"name": "Mara Ellison"}}], "book_series": [{"position": 4, "series": {"name": "Tidewater"}}]}}`
 
 // A file that is another book than its label says: the ISBN on its copyright page tells which, without an AI. What a person says yes
 // to is put right in Calibre and here, and all that was looked up under the wrong name is looked up again.
@@ -223,14 +223,14 @@ func TestConfirmAWrongBook(t *testing.T) {
 	if c.Title != "Low Water" || c.Author != "Mara Ellison" || c.By != "" || c.Same || !c.Again || c.CalibreID != 1 || !c.Server || c.Here != "" {
 		t.Fatalf("%+v", c)
 	}
-	if got := said(c); got != "+title=Low Water | +author=Mara Ellison | +series=Tidewater #1 | +isbn=9780141439518 | +description=When the tide goes o…" {
+	if got := said(c); got != "+title=Low Water | +author=Mara Ellison | +series=Tidewater #4 | +isbn=9780141439518 | +description=When the tide goes o…" {
 		t.Fatal(got)
 	}
 	code, now, apart := b.save(id, c)
-	if code != 200 || apart || now.ID != id || now.Title != "Low Water" || now.Author != "Mara Ellison" || now.Series != "Tidewater" || now.SeriesIndex != 1 || now.ISBN != "9780141439518" || now.Description != aboutWater {
+	if code != 200 || apart || now.ID != id || now.Title != "Low Water" || now.Author != "Mara Ellison" || now.Series != "Tidewater" || now.SeriesIndex != 4 || now.ISBN != "9780141439518" || now.Description != aboutWater {
 		t.Fatalf("%d %v %+v", code, apart, now)
 	}
-	if got := fmt.Sprint(b.shelf.books[0]); got != "map[authors:[Mara Ellison] comments:"+aboutWater+" identifiers:map[goodreads:7 isbn:9780141439518] series:Tidewater series_index:1 title:Low Water]" {
+	if got := fmt.Sprint(b.shelf.books[0]); got != "map[authors:[Mara Ellison] comments:"+aboutWater+" identifiers:map[goodreads:7 isbn:9780141439518] series:Tidewater series_index:4 title:Low Water]" {
 		t.Errorf("calibre: %s", got)
 	}
 	x := b.waitFor(id, func(x *store.Book) bool { return x.Status == "queued" })
@@ -390,6 +390,7 @@ func TestConfirmSavesOnlyWhatFits(t *testing.T) {
 		}
 	}
 	try("another book's entry", other, title, http.StatusConflict)
+	try("that of another writer's book with this title", b.have("The Far Shore", "Lena Voss", "", "", 0, "THE FAR SHORE", ""), title, http.StatusConflict)
 	for _, x := range []bookChange{{Field: "title", To: " "}, {Field: "author"}, {Field: "isbn", To: "9780141439519"}, {Field: "series", To: "Tidewater", Number: 10000},
 		{Field: "description", To: strings.Repeat("x", 20001)}, {Field: "tags", To: "x"}, {Field: "title", To: strings.Repeat("x", 301)}} {
 		x.Tick = true
