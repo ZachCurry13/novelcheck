@@ -132,6 +132,9 @@ return function(NovelCheck, ctx)
         put("connected settings: " .. tostring(self:isConnected()) .. ", server " .. tostring(self.settings:readSetting("server"))
             .. ", user " .. tostring(self.settings:readSetting("user")) .. ", backup " .. tostring(self.settings:readSetting("server_alt")) .. ", home " .. tostring(self.settings:readSetting("server_home")))
         put("wifi: " .. tostring(NetworkMgr:isConnected()))
+        local till = self:pausedUntil()
+        put("automatic jobs: " .. (till and "paused until " .. os.date("!%Y-%m-%d", till) or "not paused")
+            .. ", last due " .. os.date("!%Y-%m-%d %H:%M", tonumber(self.settings:readSetting("last_auto")) or 0))
         if self.syncCheck then
             self:syncCheck(put)
         end

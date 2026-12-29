@@ -77,7 +77,9 @@ Three tabs at the top.
 
 - **Set up**, **Connect…** and **Device name…** (what NovelCheck calls this device).
 - **Automatic jobs**, see below. **Stop current job** ends the one that is running. When KOReader froze or crashed while they ran,
-  all of them wait until you tap **Resume automatic jobs** or a new version of the plugin is there. Closing KOReader is fine.
+  all of them are paused for a week, so a job can't freeze the e-reader at every start. The first screen says so, and the log goes
+  to NovelCheck. **Automatic jobs > Resume now** starts them at once, and so does a new version of the plugin. Closing KOReader is
+  fine.
 - **Update** and **About** (the version).
 - **Install the Kindle app:** NovelCheck without KOReader, for a jailbroken Kindle with KindleForge.
 - **Developer tools**, see "If something goes wrong".

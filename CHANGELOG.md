@@ -32,7 +32,8 @@ becomes the release notes for that version and is shown in the app under
 - A book that is only in your Amazon account no longer counts as on the Kindle in Search, New, Discover and a series: **Download** shows there now.
 
 ### 🔧 Automatic jobs, backups and downloads
-- **NovelCheck in KOReader no longer pauses its automatic jobs without a reason.** When KOReader was closed within five minutes after they began, or connected twice right after an update, NovelCheck took that for a freeze and paused them until someone turned them on again. Where that has happened, the new version starts them again.
+- **NovelCheck in KOReader no longer pauses its automatic jobs without a reason.** When KOReader was closed within five minutes after they began, or connected twice right after an update, NovelCheck took that for a freeze and paused them until someone turned them on again. That reader then sent no backup and no highlights by itself, and didn't say that there is a new version. Where that has happened, the new version starts them again.
+- **After a real freeze they are paused for a week, no longer for good.** The first screen says so, NovelCheck gets the log by itself, and **More > Settings > Automatic jobs > Resume now** starts them at once.
 - **The Kindle app shows the day of the last backup again.** The copy it makes while it is closed went under another name, so the app named an older day, and NovelCheck kept the same books twice.
 - **A download that an Xteink can't save is tried once more**, instead of being dropped.
 

@@ -150,7 +150,10 @@ function NovelCheck:menuItems()
             { text = _("Set up"), about = _("Your place and reading statistics go to NovelCheck"), callback = function() self:easySetup() end },
             { text = _("Connect…"), about = trim(self.settings:readSetting("user")), keep_menu_open = true, callback = function() self:connectDialog() end },
             { text = _("Device name…"), about = function() return self:deviceName() end, keep_menu_open = true, callback = function() self:deviceNameDialog() end },
-            { text = _("Automatic jobs"), about = _("What it does by itself when it is online"), sub_item_table = {
+            { text = _("Automatic jobs"), about = function()
+                local till = self:pausedUntil()
+                return till and _("Paused until") .. " " .. self:timeText(till) or _("What it does by itself when it is online")
+            end, sub_item_table = {
                 self:autoItem(_("Report books"), "auto_report", true),
                 self:autoItem(_("Download Nightstand"), "auto_download", false),
                 self:autoItem(_("Reading stats"), "auto_stats", false),
@@ -158,11 +161,11 @@ function NovelCheck:menuItems()
                 self:autoItem(_("Daily backup (on the charger)"), "auto_backup", true),
                 self:autoItem(_("Delete crash logs"), "auto_crashlogs", true),
                 self:autoItem(_("Ask for stars at the end"), "auto_finish", true),
+                self:pausedUntil() and { text = _("Resume now"), callback = function() self:resumeAutomatic() end } or nil,
             } },
             { text = _("Update"), about = _("Version") .. " " .. VERSION, callback = function() self:checkUpdate(false) end },
             { text = _("Install the Kindle app"), about = _("NovelCheck without KOReader"), callback = function() self:installKindleApp() end },
             { text = _("Stop current job"), callback = function() self:stopJob() end },
-            { text = _("Resume automatic jobs"), callback = function() self:resumeAutomatic() end },
             self:developerMenu(),
             { text = _("About"), keep_menu_open = true, callback = function() self:showAbout() end },
         } },
@@ -216,6 +219,7 @@ end
 -- every few hours the plugin then reports what is on the device (NovelCheck adds
 -- those books to your Nightstand) and, if switched on, downloads new Nightstand books.
 local AUTO_INTERVAL = 6 * 3600
+local AUTO_PAUSE = 7 * 24 * 3600
 
 function NovelCheck:autoEnabled(key, default)
     local v = self.settings:readSetting(key)
@@ -254,23 +258,31 @@ function NovelCheck:onNetworkConnected()
     UIManager:scheduleIn(5, function() self:autoRun() end)
 end
 
+-- pausedUntil is when paused automatic jobs begin again by themselves, nil when they aren't paused. A new version of the plugin
+-- starts afresh: what froze may be fixed, and the versions before 1.83.0 took it for a freeze when KOReader was closed meanwhile.
+function NovelCheck:pausedUntil()
+    local at = self.settings:readSetting("auto_version") == VERSION and tonumber(self.settings:readSetting("auto_paused"))
+    return at and at + AUTO_PAUSE > os.time() and at + AUTO_PAUSE or nil
+end
+
 function NovelCheck:autoRun()
     if NovelCheck._auto then
         return -- they run already: after an update every "connected" starts them, and KOReader can say that twice within seconds
     end
-    -- A run that never finished (the Kindle froze) pauses the automatic jobs until you resume them, so a job that freezes the
-    -- Kindle can never freeze it again by itself at the next start. A new version of the plugin starts afresh: what froze may be
-    -- fixed, and the versions before 1.83.0 took it for a freeze when KOReader was closed while the jobs ran.
-    local same = self.settings:readSetting("auto_version") == VERSION
-    if same and self.settings:readSetting("auto_paused") then
+    local till = self:pausedUntil()
+    if till then
+        self:dlog("info", "the automatic jobs are paused until " .. os.date("!%Y-%m-%d", till))
         return
     end
-    if same and (tonumber(self.settings:readSetting("auto_inflight")) or 0) > 0 then
-        self.settings:saveSetting("auto_paused", true)
+    -- A run that never finished (the Kindle froze) pauses the automatic jobs for a week, so a job that freezes the Kindle can't
+    -- freeze it again at every start. The error sends the log, whose last "automatic job" line names the job.
+    if self.settings:readSetting("auto_version") == VERSION and (tonumber(self.settings:readSetting("auto_inflight")) or 0) > 0 then
+        self.settings:saveSetting("auto_paused", os.time())
         self.settings:saveSetting("auto_inflight", 0)
         self.settings:flush()
-        UIManager:show(InfoMessage:new{ text = _("The automatic jobs stopped early last time, so they're paused.") .. "\n"
-            .. _("Turn them back on with NovelCheck icon > More > Settings > Resume automatic jobs."), timeout = 15 })
+        self:dlog("error", "the automatic jobs stopped early last time, so they are paused for a week")
+        UIManager:show(InfoMessage:new{ text = _("The automatic jobs stopped early last time, so they're paused for a week.") .. "\n"
+            .. _("Turn them back on with NovelCheck icon > More > Settings > Automatic jobs > Resume now."), timeout = 15 })
         return
     end
     NovelCheck._auto = true

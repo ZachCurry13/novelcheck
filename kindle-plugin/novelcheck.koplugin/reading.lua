@@ -100,7 +100,8 @@ return function(NovelCheck)
 
     function NovelCheck:readingScreen()
         local s = self:nightstandScreen()
-        s.title, s.tab, s.fill, s.note = _("Reading"), "reading", fillReading, function() return self:sentText() end
+        s.title, s.tab, s.fill = _("Reading"), "reading", fillReading
+        s.note = function() return self:pausedUntil() and _("Automatic jobs are paused: see More > Settings") or self:sentText() end
         return s
     end
 end
