@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -176,6 +177,35 @@ func TestPlaceAcrossCopies(t *testing.T) {
 	get(sent, kobo, "/body/DocFragment[8]/body/p[1]/text().0", 0.7, "KindlePaperWhite5")
 	if p := st.ReadingProgress(u.ID)[id]; p.Percent < 0.6 { // the list of its app said 62 percent
 		t.Fatalf("the book is shown at %v", p)
+	}
+	// Calibre put the author right and so moved the file. Its fingerprints also stand for where it was, and nothing is there now.
+	for _, doc := range []string{again, sent} {
+		st.MarkFingerprint(store.SyncFile{BookID: id, Path: filepath.Join(lib, "M. Ellison", doc+".epub")}, doc)
+	}
+	put(before, "/body/DocFragment[9]/body/p[1]/text()[1].0", 0.8, "GanCao")
+	for _, doc := range []string{again, sent} { // the one is the file as it is, the other as it was
+		if out := call("GET", "/"+doc, kobo, nil); out["percentage"] != 0.8 {
+			t.Errorf("after the move: %v", out)
+		}
+	}
+	// The server's report tries them all, and says of the one that keeps its own place why. Of a second book only a copy from
+	// elsewhere was opened: the library's own file is tried as well, as a reader may get that next.
+	low := filepath.Join(lib, "Low Water.epub")
+	second, _ := st.UpsertBook("Low Water", "Mara Ellison", "", "")
+	_ = st.AddCopy(cal, second, low, "epub", "2")
+	st.MarkFingerprint(store.SyncFile{BookID: second, Path: low}, tenChapters(t, low, "the second book", "p"))
+	elsewhere := tenChapters(t, filepath.Join(t.TempDir(), "f.epub"), "the second book, from elsewhere", "p")
+	st.SetDocBook(elsewhere, second)
+	put(elsewhere, "/body/DocFragment[3]/body/p[1]/text().0", 0.2, "KindlePaperWhite5")
+	res, err := admin.http.Get(srv.URL + "/api/admin/diagnostics?logs=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	_, tried, _ := strings.Cut(string(report), "files that would not open at the newest place ")
+	if want := fmt.Sprintf("(1 of 7 tried) ==\nadmin · #%d The Quiet Harbor · KindlePaperWhite5: its own place: it may be another edition; elsewhere 80.0%% on Sam's Xteink\n", id); !strings.HasPrefix(tried, want) {
+		t.Errorf("in the report: %.300s\nwant %s", tried, want)
 	}
 	put(before, "/body/DocFragment[1]/body/p[4]/text()[1].0", 0.03, "GanCao") // read again from the start
 	get(before, xteink, "/body/DocFragment[1]/body/p[4]/text()[1].0", 0.03, "GanCao")

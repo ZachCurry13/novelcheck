@@ -123,6 +123,7 @@ func (s *Server) writeDeviceLogs(b *strings.Builder) {
 	for _, l := range asked {
 		fmt.Fprintln(b, l)
 	}
+	s.writePlaceCheck(b)
 	logs, _ := s.Store.RecentLogs(bugLinkLogs)
 	fmt.Fprintf(b, "\n\n== Reports sent from devices and browsers (newest first, %d) ==\n", len(logs))
 	for _, l := range logs {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -35,8 +36,11 @@ func (s *Server) place(u *store.User, document string, xteink bool) (p store.Kos
 	from := fmt.Sprintf("; elsewhere %.1f%% on %s", best.Percentage*100, s.Store.DeviceName(u.ID, best.Device))
 	file, same := s.fileOf(document, book)
 	here := placesIn(file)
-	if here == nil {
+	switch {
+	case file == "":
 		return own, "its own place: no EPUB of it to look in" + from, known
+	case here == nil:
+		return own, "its own place: its EPUB can't be read" + from, known
 	}
 	if !same && !s.sameText(u, own, known, xteink, here) { // a place in another edition says nothing about this one
 		return own, "its own place: it may be another edition" + from, known
@@ -96,14 +100,13 @@ func placesIn(file string) *epub.Places {
 // fileOf is the EPUB with a fingerprint (same), or the book's EPUB in the library: a copy that Calibre, or a tool like it, wrote
 // new details into on the way to the reader has the same text under another fingerprint.
 func (s *Server) fileOf(document string, book int64) (file string, same bool) {
-	files := s.Store.FingerprintFiles(document)
-	for _, f := range files {
-		if isEPUB(f) && s.insideCalibre(f) {
+	for _, f := range s.Store.FingerprintFiles(document) { // also where the file was before Calibre moved it
+		if !isEPUB(f) {
+			return "", false // a PDF or a Kindle file, where places have other names
+		}
+		if _, err := os.Stat(f); err == nil && s.insideCalibre(f) {
 			return f, true
 		}
-	}
-	if len(files) > 0 {
-		return "", false // a PDF or a Kindle file, where places have other names
 	}
 	copies, _ := s.Store.BookCopies(book)
 	for _, c := range store.Originals(copies) {
