@@ -88,7 +88,7 @@
   .menu { border-radius: 0.5rem; background: rgb(var(--md-surface-container)); padding: 0.25rem 0; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3), 0 8px 16px rgb(0 0 0 / 0.2); }
 
   /* Snackbar (the old toast). */
-  .toast, .snackbar { position: fixed; bottom: 1.5rem; left: 50%; z-index: 50; display: flex; max-width: min(90vw, 36rem); transform: translateX(-50%); align-items: flex-start; gap: 0.5rem; border-radius: 0.25rem; background: rgb(var(--md-inverse-surface)); color: rgb(var(--md-inverse-on-surface)); padding: 0.875rem 1rem; font-size: 0.875rem; line-height: 1.25rem; box-shadow: 0 3px 8px rgb(0 0 0 / 0.35); }
+  .toast, .snackbar { position: fixed; bottom: 1.5rem; left: 50%; z-index: 50; display: flex; width: max-content; max-width: min(90vw, 36rem); transform: translateX(-50%); align-items: flex-start; gap: 0.5rem; border-radius: 0.25rem; background: rgb(var(--md-inverse-surface)); color: rgb(var(--md-inverse-on-surface)); padding: 0.875rem 1rem; font-size: 0.875rem; line-height: 1.25rem; box-shadow: 0 3px 8px rgb(0 0 0 / 0.35); }
   .toast-error { background: rgb(var(--md-error-container)); color: rgb(var(--md-on-error-container)); }
 
   /* Lists: rows with a leading icon, a title over supporting text, and a trailing value. */

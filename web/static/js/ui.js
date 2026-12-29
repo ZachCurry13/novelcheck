@@ -16,13 +16,22 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 // Messages shown on this device, newest first (listed under the bell).
 export const messageLog = [];
 
-let toastTimer;
+let toastBox, toastTimer;
+
+// An open window (a modal dialog) covers everything outside it. So as long as a message shows, it stays in the window on top.
+const windows = new MutationObserver(keepOnTop);
+function keepOnTop() {
+  if (toastBox.classList.contains("hidden")) return windows.disconnect();
+  const open = $$("dialog[open]");
+  const top = open.find((d) => d.contains(document.activeElement)) || open.at(-1) || document.body;
+  if (toastBox.parentNode !== top) top.append(toastBox);
+}
 // toast shows a short message. Errors stay until closed (so they can't vanish
 // before you read them) and every message is kept in messageLog. link, if
 // given ({label, href}), adds a link such as "View Nightstand".
 export function toast(msg, isError = false, link = null) {
   note(isError ? "shown-error" : "shown", msg); // what the app told the person (kept by Debug recording)
-  const t = $("#toast");
+  const t = (toastBox ??= $("#toast"));
   t.replaceChildren();
   const text = document.createElement("span");
   text.textContent = msg;
@@ -63,6 +72,8 @@ export function toast(msg, isError = false, link = null) {
   }
   t.classList.toggle("toast-error", isError);
   t.classList.remove("hidden");
+  keepOnTop();
+  windows.observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
   clearTimeout(toastTimer);
   if (!isError) toastTimer = setTimeout(() => t.classList.add("hidden"), link ? 6000 : 3500);
   messageLog.unshift({ at: new Date(), text: String(msg), isError });

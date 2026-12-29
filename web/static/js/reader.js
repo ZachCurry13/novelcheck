@@ -22,7 +22,7 @@ const api = (path, opts = {}) => fetch(path, { credentials: "same-origin", ...op
 
 let view;
 let moved = () => {}; // the bottom bar's slider and labels, once the book is open
-let opened = false; // from here on the person turns the pages: opening a book takes the e-readers nowhere
+let turned = false; // a page was turned: only then is this a place for the e-readers (see start)
 let saveTimer;
 let warnAhead = () => {}; // heads-up before a heavy part
 let lastSaved = "";
@@ -129,7 +129,7 @@ function onRelocate({ detail }) {
   status.left = detail.time?.section != null ? Math.max(1, Math.round(detail.time.section)) : null;
   paintStatus();
   moved(detail);
-  save(detail.cfi, status.fraction, opened ? readerXPointer(detail) : "");
+  save(detail.cfi, status.fraction, turned ? readerXPointer(detail) : "");
   sessionTurn(id, status.fraction, detail.cfi); // the reading log
   warnAhead(status.fraction);
   atEnd(status.fraction);
@@ -193,7 +193,11 @@ async function start() {
   $("#reader-toc-btn").onclick = () => openContents(view);
   $("#reader-settings-btn").onclick = () => openSettings(view);
   moved = bindBars(view, { id, api, info, here, closeMenu: () => toggleMenu(false) });
-  opened = true;
+  // Opening a book, a new layout ("anchor") and a tap for the menu take the e-readers nowhere.
+  view.renderer.addEventListener("relocate", ({ detail: { reason, range } }) => {
+    const was = view.lastLocation?.range;
+    turned ||= reason !== "anchor" && (range?.startContainer !== was?.startContainer || range?.startOffset !== was?.startOffset);
+  }, true);
   // The menu shows for a moment when the book opens, so nobody has to guess where the way out is.
   toggleMenu(true);
   setTimeout(() => {
