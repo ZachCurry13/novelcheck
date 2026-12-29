@@ -1,4 +1,4 @@
-/* NovelCheck Kindle app: this Kindle's tools, from the Menu and from NovelCheck's Kindle remote (a task is done when the
+/* NovelCheck Kindle app: this Kindle's tools, from More, the ⋯ menu and NovelCheck's Kindle remote (a task is done when the
    app opens or Sync now is pressed): back up the books to NovelCheck, restore them, delete the Kindle's crash logs, send books
    and the Nightstand, a self-test. Books move with the Kindle's own curl through KindleForge's helper. ES5 only. */
 var APP_TASKS = { remove_store: 1, download_books: 1, download_nightstand: 1, crashlogs: 1, backup: 1, selftest: 1 }; // report, highlights and stats are the sync itself: left for the plugin to answer
@@ -71,11 +71,11 @@ function installPlugin(done) {
   });
 }
 
-// paintBackup says when this Kindle's books were last sent to NovelCheck (by the button or by itself).
-function paintBackup() {
+// backupText says when this Kindle's books were last sent to NovelCheck (by the button or by itself).
+function backupText() {
   var t = +stored("nc-last-bk") || 0;
-  if (stored("nc-plugin") === "1" && new Date().getTime() - (+stored("nc-srv-bk") || 0) * 1000 < 36 * 3600 * 1000) { $("lastbk").textContent = "The KOReader plugin on this Kindle does the backups."; return; }
-  $("lastbk").textContent = t ? "Books last backed up: " + new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "Books not backed up yet.";
+  if (stored("nc-plugin") === "1" && new Date().getTime() - (+stored("nc-srv-bk") || 0) * 1000 < 36 * 3600 * 1000) return "The KOReader plugin on this Kindle does it by itself";
+  return t ? "Last: " + ago(t) : "Not backed up yet";
 }
 
 // autoBackup is backupKindle by itself, at most every 24 hours, after an automatic sync (books NovelCheck already has are skipped).
@@ -88,12 +88,12 @@ function autoBackup() {
   toolBusy = true;
   backupKindle(function (sent, wanted) {
     toolBusy = false;
+    note(sent > 0 ? "Sent " + sent + " new book" + (sent === 1 ? "" : "s") + " to NovelCheck." : "");
     if (sent < 0) { logLine("automatic backup could not run"); return sendLog("an automatic backup failed"); }
     keep("nc-auto-bk", String(new Date().getTime()));
     keep("nc-last-bk", String(new Date().getTime()));
-    paintBackup();
+    refreshMenu();
     logLine("automatic backup: " + sent + " of " + wanted + " new books sent");
-    if (sent) note("Sent " + sent + " new book" + (sent === 1 ? "" : "s") + " to NovelCheck.");
   });
 }
 
@@ -134,18 +134,6 @@ function crashLogs(done) {
   });
 }
 
-// downloadBooks downloads books one after another (the ones already on the Kindle count as done); done(downloaded, total).
-function downloadBooks(books, done) {
-  var todo = books.slice(), got0 = 0, total = todo.length;
-  (function nextBook() {
-    var b = todo.shift();
-    if (!b) { afterDownload = null; return done(got0, total); }
-    if (onKindle(b)) { got0++; return nextBook(); }
-    afterDownload = function () { if (got[b.id]) got0++; nextBook(); };
-    download(b, { disabled: false, textContent: "" });
-  })();
-}
-
 // runTask does one task from NovelCheck's Kindle remote and reports how it went.
 function runTask(t, said, next) {
   var kind = t.kind;
@@ -176,9 +164,6 @@ function runTask(t, said, next) {
   finishTask(t, "skipped", "The Kindle app doesn't do that one.", next);
 }
 
-// The Menu's "This Kindle" buttons.
-function bindTools() { paintBackup(); }
-
 // destLabel is the ⋯ menu's line for where downloads go.
 function destLabel() { return "Downloads go to: " + (stored("nc-dest") === "koreader" ? "KOReader" : "the Kindle library") + " (tap to change)"; }
 
@@ -189,7 +174,7 @@ var TOOLS = {
       note(sent < 0 ? "The backup couldn't start. Check Wi-Fi, and that KindleForge's helper is there." :
         "Backed up " + sent + " of " + wanted + " books that NovelCheck needed" + (big ? "; " + big + " were too big to send" : "") + (failed ? "; " + failed + " failed" : "") + ".");
       logLine("backup: " + sent + " of " + wanted);
-      if (sent >= 0) { keep("nc-last-bk", String(new Date().getTime())); paintBackup(); }
+      if (sent >= 0) { keep("nc-last-bk", String(new Date().getTime())); refreshMenu(); }
       end();
     });
   },
@@ -220,8 +205,9 @@ function runTool(id) {
   if (id === "NC_HIDDEN") return showHidden();
   if (id === "NC_DEST") {
     keep("nc-dest", stored("nc-dest") === "koreader" ? "kindle" : "koreader");
-    note(stored("nc-dest") === "koreader" ? "New downloads are EPUBs in KOReader's NovelCheck folder." : "New downloads are Kindle books in the Kindle library.");
-    return chrome(); // the menu's line shows the new choice
+    chrome(); // the menu's line shows the new choice
+    refreshMenu();
+    return note(stored("nc-dest") === "koreader" ? "New downloads are EPUBs in KOReader's NovelCheck folder." : "New downloads are Kindle books in the Kindle library.");
   }
   if (!TOOLS[id]) return;
   if (toolBusy) return note("Another job is still running. Wait for it to finish.");
@@ -233,35 +219,25 @@ function runTool(id) {
 function showHidden() {
   note("Looking…");
   api("GET", "/kosync/plugin/hidden", null, function (err, data) {
-    if (err) return note(err);
     var books = (data && data.books) || [];
-    note(books.length ? "" : "You haven't hidden any books.");
-    showLists(false);
-    backTo = function () { backTo = null; openMenu(); };
-    paintNav("Books I hid");
-    window.scrollTo(0, 0);
-    var m = $("main");
-    m.innerHTML = "";
-    $("pages").hidden = true;
-    for (var i = 0; i < books.length; i++) {
-      (function (b) {
-        var r = el("div", "row");
-        var show = el("button", "act", "Show again");
+    note(err || "");
+    if (err) return;
+    openScreen(menuScreen({ title: "Books I hid", empty: "You haven't hidden any books.", rows: function () {
+      var out = [];
+      for (var i = 0; i < books.length; i++) (function (b, i) {
+        var show = el("button", "", "Show again");
         show.onclick = function () {
           show.disabled = true;
           api("POST", "/kosync/plugin/unhide", { book_id: b.id }, function (e2) {
             if (e2) { show.disabled = false; return note(e2); }
-            m.removeChild(r);
+            books.splice(i, 1);
+            refreshMenu();
             note("“" + b.title + "” will show in your lists again.");
           });
         };
-        r.appendChild(show);
-        var what = el("div", "what");
-        what.appendChild(el("div", "title", b.title));
-        what.appendChild(el("div", "by", b.author));
-        r.appendChild(what);
-        m.appendChild(r);
-      })(books[i]);
-    }
+        out.push({ title: b.title, small: [b.author], side: show });
+      })(books[i], i);
+      return out;
+    } }));
   });
 }

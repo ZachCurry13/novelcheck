@@ -68,8 +68,9 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 	for i := range list {
 		books[i] = list[i].Book
 	}
-	known := map[int64]pluginHit{}
-	for _, h := range s.hitsWith(u, r.URL.Query().Get("device"), books, true) {
+	known, device := map[int64]pluginHit{}, r.URL.Query().Get("device")
+	places := s.Store.ProgressFor(u.ID, device)
+	for _, h := range s.hitsWith(u, device, books, true) {
 		known[h.ID] = h
 	}
 	type row struct {
@@ -85,6 +86,9 @@ func (s *Server) handlePluginSeries(w http.ResponseWriter, r *http.Request) {
 		h, ok := known[b.ID]
 		if !ok { // not in the library: its page has a way to ask for it
 			h = pluginHit{pluginBook: bareBook(&b.Book), NoFile: true}
+		}
+		if b.MyStatus == "reading" {
+			h.There = s.placeThere(places, b.ID)
 		}
 		rows[i] = row{h, b.Place, b.Also, b.Order, b.Missing, b.MyStatus}
 	}

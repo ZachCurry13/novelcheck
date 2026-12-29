@@ -8,50 +8,40 @@
 <script src="config.js"></script>
 </head>
 <body>
-<header>
-  <button id="navbtn">☰ Menu</button>
-  <button id="report" class="sync">Sync now</button>
-  <div class="mid"><h1 id="title">NovelCheck</h1><span id="synced" class="meta"></span></div>
+<header id="head">
+  <button id="report">Sync now</button>
+  <span id="synced"></span>
+  <h1 id="title">NovelCheck</h1>
 </header>
-<p id="status" class="meta" hidden></p>
-<p id="note"></p>
-<section id="menu" hidden>
-  <div class="brand"><img id="logo" src="logo.png" alt=""><div><h1>NovelCheck</h1><span id="ver" class="meta"></span><br><span id="who" class="meta"></span></div></div>
-  <form id="find"><input id="q" type="text" placeholder="Check a book: title or author"><button>Check</button></form>
-  <button id="update" class="main" hidden></button>
-  <div class="tabs menutabs"><button data-list="up-next">Nightstand<span class="count" id="c-up-next"></span></button><button data-list="new">New<span class="count" id="c-new"></span></button><button data-list="discover">Discover<span class="count" id="c-discover"></span></button><button data-list="collections">Collections<span class="count" id="c-collections"></span></button><button data-list="kindle-mine">My Kindle<span class="count" id="c-kindle-mine"></span></button></div>
-  <button id="wantbtn" class="main">Want to read (Hardcover)</button>
-  <form id="freefind"><input id="fq" type="text" placeholder="Free books: title or author (empty: popular)"><button>Free books</button></form>
-  <p id="lastbk" class="meta hint"></p>
-  <p class="meta hint">Back up, restore, downloads and more: the ⋯ menu at the top right.</p>
-</section>
 <section id="signin" hidden>
-  <div class="brand"><img src="logo.png" alt=""><div><h1>NovelCheck</h1><span class="meta">Sign in to start</span></div></div>
+  <div class="brand"><img src="logo.png" alt=""><h1>NovelCheck</h1><p>Sign in to start</p></div>
   <p><input id="si-server" type="text" placeholder="NovelCheck's address" autocapitalize="none"></p>
   <p><input id="si-user" type="text" placeholder="Your NovelCheck name" autocapitalize="none"></p>
   <p><input id="si-pass" type="password" placeholder="Your password"></p>
   <p><input id="si-device" type="text" placeholder="A name for this Kindle (optional)"></p>
-  <p><button id="si-go" class="main">Sign in</button></p>
-  <p id="si-msg" class="meta"></p>
+  <p><button id="si-go" class="main wide">Sign in</button></p>
+  <p id="si-msg"></p>
 </section>
-<section id="lists">
-  <div id="filters">
-  <div class="tabs pills" id="sortrow"><span class="meta">Sort:</span> <button data-sort="recent">Recent</button><button data-sort="title">A–Z</button><button data-sort="author">Author</button><button data-sort="spice_up">Spice ↑</button><button data-sort="spice_down">Spice ↓</button><button data-sort="stars">Rating</button></div>
-  <div class="tabs pills"><span class="meta">Spice level:</span> <button data-lvl="">All</button><button data-lvl="0">0</button><button data-lvl="1">1</button><button data-lvl="2">2</button><button data-lvl="3">3</button><button data-lvl="4">4</button><button data-lvl="5">5</button></div>
-  <div class="tabs pills" id="showrow"><span class="meta">Show:</span> <button data-show="">All</button><button data-show="on">On my Kindle</button><button data-show="off">Not on my Kindle</button> <button id="dlall" hidden>Download all</button></div>
-  </div>
-  <main id="main"></main>
-  <footer id="pages"><button id="prev">Prev</button><span id="page"></span><button id="next">Next</button></footer>
-</section>
-<div id="pager"><button id="pgup" aria-label="Page up">▲</button><button id="pgdn" aria-label="Page down">▼</button></div>
+<form id="find" hidden><button class="main">Search</button><input id="q" type="text" placeholder="Title or author"></form>
+<main id="main"></main>
+<footer id="foot">
+  <div id="pages"><button id="prev" aria-label="Page back">‹</button><span id="page"></span><button id="next" aria-label="Next page">›</button></div>
+  <p id="note"></p>
+  <div id="tabs"><button data-tab="reading">Reading</button><button data-tab="up-next">Nightstand</button><button data-tab="new">New</button><button data-tab="search">Search</button><button data-tab="more">More</button></div>
+</footer>
 <script src="kindle.js"></script>
 <script src="cache.js"></script>
+<script src="layout.js"></script>
 <script src="update.js"></script>
 <script src="sync.js"></script>
 <script src="tools.js"></script>
+<script src="download.js"></script>
+<script src="lists.js"></script>
+<script src="reading.js"></script>
 <script src="bookpage.js"></script>
+<script src="bookoptions.js"></script>
 <script src="lookup.js"></script>
-<script src="layout.js"></script>
+<script src="more.js"></script>
 <script src="signin.js"></script>
 <script src="app.js"></script>
 </body>

@@ -1,88 +1,115 @@
-/* E Ink: black on white, no shadows, gradients or animation; tap targets at least 3rem. Everything is in rem so
-   applyScale (app.js) can grow the whole page to the Kindle's real screen. No flexbox at all (the Kindle's browser
-   showed every flex row stacked in one column): floats, inline-blocks and a block that fills the space between floats. */
-body { margin: 0; padding: 0 1rem 1rem; background: #fff; color: #000; font-family: sans-serif; font-size: 1.25rem; }
-header { overflow: hidden; border-bottom: 0.125rem solid #000; padding: 0.5rem 0; }
-header #navbtn { float: left; }
-header .sync { float: right; }
-header .mid { overflow: hidden; text-align: center; }
-header h1 { font-size: 1.5rem; }
-.brand { overflow: hidden; margin: 0.5rem 0; }
-.brand img, .brand div { display: inline-block; vertical-align: middle; }
-.brand img { width: 2.5rem; height: 2.5rem; margin-right: 0.625rem; }
-.pills { margin-top: 0.5rem; }
-.pills button { min-height: 2.5rem; font-size: 1.0625rem; }
-.thumb { float: left; width: 3.75rem; height: 5.625rem; margin-right: 0.75rem; border: 0.0625rem solid #000; background: #eee; }
-.badge { display: inline-block; border: 0.0625rem solid #000; border-radius: 0.25rem; padding: 0 0.375rem; font-size: 1rem; }
-h1 { font-size: 1.75rem; margin: 0; }
-button { min-height: 3rem; min-width: 3rem; padding: 0 0.875rem; font-size: 1.25rem; background: #fff; color: #000; border: 0.125rem solid #000; border-radius: 0.375rem; }
-button.on, button.main { background: #000; color: #fff; }
-button[disabled] { border-style: dashed; color: #555; }
-nav { padding: 0.375rem 0; }
-form { margin-bottom: 0.5rem; }
-form input, .tabs button, .book .actions > * { margin-right: 0.5rem; }
-#signin input { width: 100%; }
-input { width: 68%; box-sizing: border-box; vertical-align: middle; min-height: 2.75rem; font-size: 1.25rem; border: 0.125rem solid #000; border-radius: 0.375rem; padding: 0 0.625rem; }
-.tabs button { margin-bottom: 0.375rem; }
-.sect { margin: 0.75rem 0 0.25rem; padding-bottom: 0.25rem; border-bottom: 0.125rem solid #000; font-weight: bold; font-size: 1.25rem; }
-#note { min-height: 1.25rem; margin: 0.125rem 0; font-weight: bold; }
-#status { margin: 0.25rem 0; padding: 0.25rem 0.5rem; border: 0.125rem dashed #000; font-weight: bold; }
-#status[hidden] { display: none; }
+/* E Ink: black on white, no shadows, gradients or animation. Everything is in rem, so applyScale (layout.js) can grow the whole page to
+   the Kindle's real screen. No flexbox at all (the Kindle's browser showed every flex row stacked in one column): floats, and a block
+   that fills the space beside them. */
+body { margin: 0; padding: 0 1.5rem 7.5rem; background: #fff; color: #000; font-family: sans-serif; font-size: 1.35rem; line-height: 1.35; }
+[hidden] { display: none !important; }
+p { margin: 0.75rem 0; }
+button, input { box-sizing: border-box; font-family: inherit; font-size: 1.5rem; background: #fff; color: #000; border: 0.15rem solid #000; border-radius: 0.6rem; }
+button { min-height: 3.5rem; padding: 0 1.05rem; }
+button.main { border-width: 0.225rem; font-weight: bold; }
+button.wide { display: block; width: 100%; margin: 0.75rem 0 0; min-height: 4.2rem; }
+button.small { min-height: 2.6rem; padding: 0 0.9rem; font-size: 1.275rem; }
+button[disabled] { border-color: transparent; font-weight: normal; }
+input { width: 100%; min-height: 3.5rem; padding: 0 0.75rem; }
+
+/* the top: the screen's name, and when this Kindle last synced */
+header { overflow: hidden; height: 4.65rem; border-bottom: 0.15rem solid #000; }
+header h1 { overflow: hidden; margin: 0; font-size: 2.2rem; line-height: 4.6rem; white-space: nowrap; text-overflow: ellipsis; }
+header button { float: right; margin: 0.65rem 0 0 1.05rem; min-height: 3.3rem; font-size: 1.425rem; }
+#synced { float: right; margin-left: 1rem; font-size: 1.425rem; line-height: 4.6rem; }
 .stale { font-weight: bold; }
-.row { overflow: hidden; border-bottom: 0.0625rem solid #000; padding: 0.625rem 0; }
+
+/* the bottom: the pages (their height is always there, so a list knows how much room it has), a message and the tabs. A long message
+   grows over the end of the list until it goes. */
+#foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 1.5rem 0.9rem; background: #fff; }
+#pages { float: right; height: 2.7rem; line-height: 2.6rem; font-size: 1.275rem; }
+#pages button { min-height: 2.6rem; width: 4rem; padding: 0; border: 0; font-size: 2rem; font-weight: bold; line-height: 2.4rem; vertical-align: top; }
+#prev { text-align: left; }
+#next { text-align: right; }
+#note { overflow: hidden; min-height: 2.2rem; margin: 0; padding: 0.5rem 0 0; font-size: 1.275rem; line-height: 1.3; }
+#tabs { clear: both; overflow: hidden; }
+#tabs button { float: left; width: 19%; min-height: 3.8rem; margin-left: 0.8%; padding: 0; }
+#tabs button:first-child { width: 20.4%; margin-left: 0; }
+#tabs button:nth-child(2) { width: 24.4%; }
+#tabs button:nth-child(3) { width: 15.5%; }
+#tabs button:nth-child(5) { width: 17.5%; }
+#tabs .on { border-width: 0.3rem; font-weight: bold; }
+
+/* the books being read */
+#main { overflow: hidden; }
+.card { overflow: hidden; margin-top: 0.75rem; padding: 0.7rem 1.05rem 0.7rem 0.7rem; border: 0.15rem solid #000; border-radius: 0.75rem; }
+.pic { position: relative; float: left; overflow: hidden; width: 7.2rem; height: 10.8rem; margin-right: 1.2rem; border: 0.0625rem solid #000; }
+.pic span { display: block; padding: 0.6rem 0.4rem; font-size: 1.1rem; font-weight: bold; line-height: 1.2; text-align: center; }
+.pic img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.in { overflow: hidden; }
+.t, .a, .l, .rt, .rs { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.t { font-size: 1.95rem; font-weight: bold; line-height: 1.2; }
+.t.long { max-height: 3.6rem; font-size: 1.5rem; white-space: normal; } /* two lines */
+.a { font-size: 1.5rem; line-height: 1.3; }
+.l { font-size: 1.35rem; }
+.bar { overflow: hidden; margin-top: 0.3rem; }
+.bar b { float: right; width: 4.4rem; font-size: 1.575rem; line-height: 1.4rem; text-align: right; }
+.bar i { display: block; overflow: hidden; margin-top: 0.15rem; padding: 0.15rem; border: 0.15rem solid #000; border-radius: 0.6rem; }
+.bar u { display: block; height: 0.45rem; border-radius: 0.3rem; background: #000; }
+
+/* lists: every row is as high as the next, so a page holds the same number of them */
+.h { overflow: hidden; padding: 0.6rem 0 0.35rem; border-bottom: 0.11rem solid #000; line-height: 1.7rem; }
+.h .left { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.h .right { float: right; margin-left: 1rem; }
+.h button { float: right; margin: -0.25rem 0 0 0.6rem; }
+.row { overflow: hidden; height: 6rem; border-bottom: 0.11rem solid #999; }
+.row .num { float: left; width: 4.65rem; font-size: 1.65rem; font-weight: bold; line-height: 1.25; }
+.row .side { float: right; margin-left: 1rem; line-height: 6rem; }
+.row button { float: right; margin: 1.25rem 0 0 1rem; padding: 0 1.6rem; }
+.row button[disabled] { padding: 0; border: 0; font-size: 1.35rem; }
 .row .what { overflow: hidden; }
-.row .act { float: right; margin-left: 0.625rem; }
-.title { font-weight: bold; }
-.num { float: left; width: 3rem; font-size: 1.5rem; font-weight: bold; }
-.missing .title { font-weight: normal; }
-.by, .meta { font-size: 1.0625rem; }
-.book img { float: left; width: 9.375rem; margin: 0 0.875rem 0.625rem 0; border: 0.0625rem solid #000; }
-.book h2 { margin: 0 0 0.25rem; font-size: 1.5rem; }
-.book p { margin: 0.5rem 0; line-height: 1.35; }
-.book .actions { clear: both; padding-top: 0.5rem; }
-footer { text-align: center; padding-top: 0.625rem; }
-footer span { margin: 0 1rem; }
-footer[hidden], button[hidden] { display: none; }
-/* Page buttons: e-ink redraws a scrolling page over and over, so a long page moves a screen at a time instead. */
-#pager { position: fixed; right: 0.5rem; bottom: 0.5rem; display: none; }
-#pager.on { display: block; }
-#pager button { display: block; width: 3.5rem; min-height: 3.5rem; margin-top: 0.5rem; background: #fff; font-size: 1.5rem; }
-.headsup { border: 0.125rem solid #000; padding: 0.5rem; font-weight: bold; }
-.facts { margin: 0.5rem 0; padding: 0; list-style: none; overflow: hidden; font-size: 1.0625rem; }
-.book .actions > * { display: inline-block; margin-bottom: 0.5rem; vertical-align: middle; }
-.help { margin: 0.5rem 0 0; text-align: center; }
-button.small { font-size: 1rem; border-width: 0.0625rem; }
-header button { margin: 0 0.25rem; }
+.rt { font-size: 1.65rem; font-weight: bold; line-height: 1.25; }
+.rs { font-size: 1.275rem; line-height: 1.3; }
+.small0 .what, .small0 .num { padding-top: 1.9rem; }
+.small1 .what, .small1 .num { padding-top: 1.1rem; }
+.small2 .what, .small2 .num { padding-top: 0.3rem; }
+.gray .rt, .gray .rs { color: #555; font-weight: normal; }
+.gray .num { font-weight: normal; }
+.row.menu { height: 4.9rem; }
+.menu .side { line-height: 4.8rem; font-size: 1.5rem; }
+.menu button { margin-top: 0.7rem; }
+.menu.small0 .what { padding-top: 1.35rem; }
+.menu.small1 .what { padding-top: 0.55rem; }
+.row .tick { float: right; width: 1.5rem; height: 1.5rem; margin-top: 1.45rem; padding: 0.3rem; border: 0.15rem solid #000; border-radius: 0.3rem; }
+.tick.on i { display: block; height: 100%; background: #000; }
 
-.menutabs button { display: block; width: 100%; margin: 0 0 0.5rem; text-align: left; }
-#menu form { margin-top: 0.75rem; }
-.cands .cand { float: left; width: 46%; margin: 0 4% 0.75rem 0; }
-.cands img { width: 100%; border: 0.0625rem solid #000; }
-.cands button { width: 100%; margin-top: 0.25rem; }
+/* a book's page */
+.book { overflow: hidden; padding-top: 0.9rem; }
+.book .pic { width: 10rem; height: 15rem; }
+.book h2 { margin: 0 0 0.3rem; font-size: 1.95rem; line-height: 1.2; }
+.level { font-weight: bold; }
+.headsup { padding: 0.6rem 0.9rem; border: 0.15rem solid #000; border-radius: 0.6rem; font-weight: bold; }
+.actions { overflow: hidden; }
+.actions button { margin: 0.75rem 0.75rem 0 0; }
+.actions button.wide { float: none; margin-right: 0; }
+.actions .wider { float: left; width: 66%; }
+.actions .wider + button { width: 32%; margin-right: 0; float: right; }
+.cands { overflow: hidden; }
+.cand { float: left; width: 46%; margin: 0.75rem 4% 0 0; }
+.cand img { width: 100%; border: 0.0625rem solid #000; }
+.cand button { width: 100%; }
 
-.pills { overflow: hidden; }
-/* the Menu: five big buttons with how many books each list had, and nothing to scroll */
-.menutabs button { min-height: 3.5rem; font-size: 1.5rem; }
-.menutabs .count { float: right; font-size: 1.25rem; font-weight: normal; }
-.hint { margin: 0.5rem 0; text-align: center; }
-.pills .meta { margin-right: 0.25rem; }
-.pills button { margin-right: 0.25rem; margin-bottom: 0.25rem; }
-#find, #freefind { margin: 0.5rem 0 1rem; }
-#find input, #freefind input { width: 72%; min-height: 3.5rem; font-size: 1.5rem; }
-#find button, #freefind button { min-height: 3.5rem; font-size: 1.5rem; font-weight: bold; }
+#find { overflow: hidden; margin: 0.9rem 0 0.4rem; }
+#find button { float: right; width: 23%; }
+#find input { width: 75%; }
+#signin .brand { overflow: hidden; margin: 1.5rem 0; }
+#signin img { float: left; width: 4rem; height: 4rem; margin-right: 1rem; }
+#signin h1 { margin: 0; font-size: 2.2rem; line-height: 1.1; }
+#signin .brand p { margin: 0; }
 
-/* Colour for a Kindle Colorsoft. Each colour is strong enough to show on its muted screen, and the text and borders stay black on a
-   light fill, so a black-and-white Kindle shows the same page in grays, just as readable. */
-.badge.lvl0 { background: #a8dfae; }
-.badge.lvl1 { background: #d6e98c; }
-.badge.lvl2 { background: #f7da72; }
-.badge.lvl3 { background: #f6b068; }
-.badge.lvl4 { background: #f08a78; }
-.badge.lvl5 { background: #e2605c; }
-.badge.lvlx { background: #ddd; }
-button.main { background: #b8431a; color: #fff; border-color: #7e2a0d; }
-button.on { background: #1f5f8b; color: #fff; border-color: #123b57; }
-.headsup { background: #fdeeb5; }
-#status { background: #ffe6bd; }
-.sect { border-bottom-color: #b8431a; }
-header { border-bottom-color: #b8431a; }
+/* A color Kindle shows these; each is so light that a black-and-white one shows it next to white. */
+.lvl0 { background: #c9ecca; }
+.lvl1 { background: #e6f2b8; }
+.lvl2 { background: #fbe9a4; }
+.lvl3 { background: #fbd0a2; }
+.lvl4 { background: #f8bdb2; }
+.lvl5 { background: #f3a9a6; }
+button.main { background: #ffeeda; }
+button[disabled] { background: none; }
+#tabs .on { background: #dcecf8; }
+.headsup { background: #fdf3d3; }

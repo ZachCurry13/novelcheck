@@ -1,26 +1,32 @@
 /* NovelCheck Kindle app: Sync now. In one go: the remote's tasks for this Kindle (removing Amazon store books a
    parent picked), the library report (store books are rated by NovelCheck; Amazon's reader's progress and finished
    marks feed the Nightstand and Hardcover), highlights from "My Clippings.txt" and the words looked up in the
-   dictionary. On opening it syncs by itself at most every 12 hours; nothing runs once the app is closed.
+   dictionary. On opening it syncs by itself, at most every hour, so that the first screen shows how far you are; nothing runs once
+   the app is closed.
    With the KOReader plugin on the same Kindle, the books only KOReader reads are left to the plugin. ES5 only. */
-var SYNC_EVERY = 12 * 3600 * 1000;
+var SYNC_EVERY = 3600 * 1000, syncing = false;
 
 function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function day(unix) { return new Date(unix * 1000).toISOString().slice(0, 10); }
 function stamp(d) { return d.toISOString().slice(0, 19).replace("T", " "); }
 
-// syncNow: force for the button; otherwise only when the last sync is over 12 hours old.
+// syncNow: force for the button; otherwise only when the last sync is over an hour old, and then it only speaks up about trouble.
 function syncNow(force) {
   if (!force && new Date().getTime() - (+stored("nc-synced") || 0) < SYNC_EVERY) return;
+  note("Syncing…");
+  if (syncing) return;
+  syncing = true;
   var said = [];
   doTasks(said, function () {
     report(said, function (ok, left) {
       sendHighlights(said, function () {
         sendWords(said, function () {
           if (ok) { keep("nc-synced", String(new Date().getTime())); got = {}; keep("nc-got", "{}"); } // the Kindle's own list is the truth now
+          syncing = false;
           paintSynced();
-          note(said.join(" "));
+          note(force || !ok ? said.join(" ") : "");
+          if (ok && nowScreen().path) load(nowScreen()); // how far you are, and what is on the Kindle
           logLine("sync" + (force ? " (button)" : "") + ": " + said.join(" "));
           // a sync that went fine is reported once a day; one that did not, at once
           if (!ok || new Date().getTime() - (+stored("nc-log-sent") || 0) > 86400000) { keep("nc-log-sent", String(new Date().getTime())); sendLog("after a sync"); }
@@ -207,4 +213,28 @@ function sendWords(said, done) {
       done();
     });
   });
+}
+
+// showLeft asks about books that left the Kindle: keep them in NovelCheck, take them out of one's own lists, or do that and ask for
+// them to be deleted for good (the main admin decides).
+function showLeft(list) {
+  var choices = [["keep", "Keep", "Kept."], ["hide", "Remove from my library", "Removed from your library."], ["delete", "Remove, ask to delete", "Removed; the main admin will decide about deleting it."]];
+  openScreen({ title: "Left your Kindle", draw: function (m) {
+    m.appendChild(el("p", "", list.length ? "These books are no longer on this Kindle. Keep them in NovelCheck, or remove them. Their rating stays either way." : "Nothing left to decide."));
+    for (var i = 0; i < list.length; i++) (function (b) {
+      m.appendChild(heading(b.title, b.author));
+      var acts = m.appendChild(el("div", "actions"));
+      for (var j = 0; j < choices.length; j++) (function (c) {
+        acts.appendChild(el("button", c[0] === "keep" ? "main" : "", c[1])).onclick = function () {
+          api("POST", "/kosync/plugin/left", { book_id: b.id, choice: c[0] }, function (err) {
+            if (err) return note(err);
+            list = without(list, b.id);
+            if (c[0] !== "keep") dropBook(b.id);
+            drawScreen();
+            note(c[2]);
+          });
+        };
+      })(choices[j]);
+    })(list[i]);
+  } });
 }

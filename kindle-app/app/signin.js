@@ -3,9 +3,7 @@
    signs in with (never the password or sync code is kept), which is written to config.js, and the app reloads. ES5 only. */
 function signin() {
   var s = $("signin"), msg = $("si-msg");
-  $("lists").hidden = true;
-  $("pager").style.display = "none"; // the page-up and page-down buttons belong to the lists
-  document.getElementsByTagName("header")[0].hidden = true;
+  $("head").hidden = $("foot").hidden = true; // Sync now, the pages and the tabs are for someone who is signed in
   s.hidden = false;
   function say(t) { msg.textContent = t; }
   $("si-go").onclick = function () {

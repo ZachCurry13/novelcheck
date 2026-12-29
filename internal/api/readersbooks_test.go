@@ -109,6 +109,12 @@ func TestWhatAReaderIsTold(t *testing.T) {
 	if there, _ := info["there"].(map[string]any); info["on_device"] != true || there["here"] != true {
 		t.Errorf("a book's page: %v", info)
 	}
+	_, _ = st.DB.Exec(`UPDATE books SET series = 'Tidewater', series_index = 2 WHERE id = ?`, ids[quay])
+	_, _ = st.DB.Exec(`UPDATE queue_items SET status = 'reading' WHERE book_id = ?`, ids[quay])
+	series := send("GET", "/plugin/series/"+itoa(ids[quay])+"?device="+url.QueryEscape(app), nil)["books"].([]any)
+	if there, _ := series[0].(map[string]any)["there"].(map[string]any); there["percent"] != 46.0 {
+		t.Errorf("a book being read in its series: %v", series)
+	}
 
 	// A second Kindle of that model: whose place it is can't be told from the name alone.
 	send("POST", "/plugin/device", map[string]any{"device": "Second Kindle", "plugin_version": "1.83.0", "signs_as": "KindlePaperWhite5", "books": []any{}})

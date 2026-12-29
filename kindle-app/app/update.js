@@ -2,7 +2,9 @@
    own curl, GitHub's releases for theirs (so the app can be newer than the person's server: GitHub's is taken only
    when the server is at least the version the release says it needs). The newer one is fetched with utild into both
    copies of the app (the one in extensions and the one the Kindle runs), and the app reloads, by itself. If that
-   fails, the Update button stays to try again. config.js (the account) is never replaced. ES5 only. */
+   fails, a button on the first screen and a line under More stay to try again. config.js (the account) is never replaced. ES5 only. */
+var newest = null; // the version to update to, once it did not go by itself: {version, files, from, …}
+var updateText = "Tap to look for a new version"; // what Settings says about it
 var GH = "https://github.com/ZachCurry13/novelcheck/releases/";
 
 // newer says whether version a is newer than b ("1.10.0" > "1.9.0").
@@ -32,7 +34,6 @@ function github(done) {
 function checkUpdate() {
   api("GET", "/kosync/plugin/kindle-app?v=" + encodeURIComponent(NC.version || "") + "&device=" + encodeURIComponent(NC.device || ""), null, function (err, v) {
     if (!err && v && typeof v.home === "string") keep("nc-home", v.home); // the home address an admin set on the server
-    var ver = $("ver"), base = "v" + (NC.version || "?");
     github(function (g) {
       var best = null;
       if (!err && v && newer(v.version, NC.version)) best = { version: v.version, files: v.files, from: "server" };
@@ -41,26 +42,23 @@ function checkUpdate() {
           (v.server === "dev" || !newer(g.min_server, v.server))) {
         best = { version: g.version, files: g.files, from: "github", base: g.base, prefix: g.prefix };
       }
-      if (!best) {
-        ver.textContent = base + (err ? " · couldn't check for updates" : " · up to date");
-        return;
-      }
-      ver.textContent = base + " · v" + best.version + " is ready" + (best.from === "github" ? " (from GitHub)" : "");
-      var b = $("update");
-      b.textContent = "Update to " + best.version;
-      b.hidden = false;
-      b.onclick = function () { update(best, b); };
-      var tried = "";
-      try { tried = localStorage.getItem("nc-auto-update") || ""; } catch (e) {}
-      if (tried === best.version) return; // tried by itself once already: the button is there to try again
-      try { localStorage.setItem("nc-auto-update", best.version); } catch (e) {}
+      updateText = best ? "Version " + best.version + " is ready" + (best.from === "github" ? " (from GitHub)" : "") : err ? "Couldn't check for a new version" : "Up to date";
+      if (!best) return refreshMenu();
+      if (stored("nc-auto-update") === best.version) return offerUpdate(best); // tried by itself once already
+      keep("nc-auto-update", best.version);
       logLine("updating by itself from " + NC.version + " to " + best.version + " (" + best.from + ")");
-      update(best, b);
+      update(best);
     });
   });
 }
 
-function update(v, btn) {
+// offerUpdate has the first screen and More show the way to update by hand
+function offerUpdate(v) {
+  newest = v;
+  if (nowScreen().menu || nowScreen().tab === "reading") drawScreen();
+}
+
+function update(v) {
   var names = [];
   for (var i = 0; i < (v.files || []).length; i++) {
     if (/^[A-Za-z0-9._-]+$/.test(v.files[i]) && v.files[i] !== "config.js") names.push(v.files[i]); // they go into a shell command
@@ -77,15 +75,13 @@ function update(v, btn) {
     "sed -i 's/\"version\":\"[^\"]*\"/\"version\":\"" + v.version + "\"/' " + src + "/config.js " + dst + "/config.js; echo ok > " + out +
     "; else rm -f " + src + "/*.new; echo failed >> " + out + "; fi; echo END >> " + out;
   if (!run(cmd)) return note("Updating needs KindleForge's helper. Open KindleForge once, then try again.");
-  btn.disabled = true;
-  btn.textContent = "Updating…";
+  note("Updating NovelCheck to " + v.version + "…");
   waitFor(out, 300, function (text) { // a slow Kindle Wi-Fi can take minutes for all the files
     if (text && /(^|\n)ok\s*$/.test(text)) { // "ok" on its own line (a failed file's name can contain "ok")
       note("Updated. Restarting…");
       return setTimeout(function () { window.location.reload(); }, 1000);
     }
-    btn.disabled = false;
-    btn.textContent = "Update to " + v.version;
+    offerUpdate(v);
     note("The update failed. Check Wi-Fi and try again.");
     var why = !text ? "no answer in 5 minutes (slow Wi-Fi, or KindleForge's helper isn't running: open KindleForge once, then try again)"
       : (text.match(/nofile [^\n]+/g) || []).join(", ").replace(/nofile /g, "couldn't download ") || "the files couldn't be put in place";

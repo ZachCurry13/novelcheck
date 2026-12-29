@@ -16,8 +16,8 @@ function dateText(ms) {
   return DAYS[d.getDay()] + " " + MONTHS3[d.getMonth()] + " " + d.getDate() + ", " + (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM");
 }
 
-function cacheList(list, books, header) {
-  if (LISTS[list]) lsPut("nc-l-" + list, { at: new Date().getTime(), books: books.slice(0, MAX_BOOKS), header: header || "" });
+function cacheList(list, books) {
+  if (LISTS[list]) lsPut("nc-l-" + list, { at: new Date().getTime(), books: books.slice(0, MAX_BOOKS) });
 }
 function cachedList(list) { return LISTS[list] ? lsGet("nc-l-" + list) : null; }
 
@@ -52,7 +52,7 @@ function warmCache() {
     (function next() {
       var id = todo.shift();
       if (!id) return;
-      api("GET", "/kosync/plugin/info/" + id, null, function (e2, info) {
+      api("GET", infoPath(id), null, function (e2, info) {
         if (e2 || !info) return;
         cacheInfo(id, info);
         setTimeout(next, 1500);
@@ -76,10 +76,8 @@ function dropPending(id) {
 }
 
 // queueDownload: the download starts by itself when Wi-Fi is back.
-function queueDownload(b, btn) {
+function queueDownload(b) {
   addPending(b);
-  btn.disabled = true;
-  btn.textContent = "Waiting for Wi-Fi";
   note("No connection. “" + b.title + "” will download when Wi-Fi is back (keep NovelCheck open).");
   logLine("download waiting for Wi-Fi: " + b.title);
 }
@@ -98,12 +96,10 @@ function retryPending() {
     }
     setOffline(false);
     note("Wi-Fi is back: downloading “" + b.title + "”…");
-    afterDownload = function () {
+    download(b, function () {
       retrying = false;
       if (got[b.id]) { dropPending(b.id); setTimeout(retryPending, 500); } else retryAt = new Date().getTime() + 30000;
-      if (state.list && !$("lists").hidden && !$("filters").hidden) rows(); // only when a list is what is on screen
-    };
-    download(b, { disabled: false, textContent: "" });
+    });
   });
 }
 setInterval(retryPending, 30000);

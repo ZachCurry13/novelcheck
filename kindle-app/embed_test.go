@@ -3,12 +3,13 @@ package kindleapp
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"os/exec"
 	"testing"
 )
 
 // appHash is the app's files for this Version. A change to app/ without a new Version would never reach a Kindle
 // (the app only updates to a newer version), so this fails until Version is raised and the hash written here.
-const appHash = "505ddd6a0774a101c706a48bcb825038a58e37ba65a3406e5117e813114f2062"
+const appHash = "449372ce403cf55eb721a12292713808e7742c18e178bc471a1db98986f71618"
 
 func TestVersionRaisedWithTheFiles(t *testing.T) {
 	h := sha256.New()
@@ -25,5 +26,16 @@ func TestVersionRaisedWithTheFiles(t *testing.T) {
 	}
 	if _, ok := File("config.js"); ok {
 		t.Fatal("config.js is per account and never served")
+	}
+}
+
+// The app's own scripts, run where there is a node: the first screen's words, its lists, and nothing newer than ES5 in them.
+func TestScripts(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node on this computer")
+	}
+	if out, err := exec.Command(node, "testdata/app.js", "app").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }

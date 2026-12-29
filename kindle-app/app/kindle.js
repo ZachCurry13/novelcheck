@@ -82,6 +82,7 @@ function send(method, base, path, body, done, triedHome, retried) {
 // come by XHR as bytes turned into a data: address (the Kindle's browser has no blob: addresses for pictures). One
 // at a time, so a list of covers doesn't crowd a slow Wi-Fi. A typed array isn't passed to apply (old engines refuse).
 var coverQueue = [], coverBusy = false, coverLogged = 0;
+var coverKept = {}; // the pictures seen since the app opened, by address: a screen that is drawn again has them at once
 var coverVer = {}; // books whose cover was just changed: a new address so the old picture is not reused
 function cover(img, id, size) {
   coverQueue.push({ img: img, id: id, size: size || "s" });
@@ -98,11 +99,16 @@ function nextCover() {
   var job = coverQueue.shift();
   if (!job) return;
   coverBusy = true;
-  var img = job.img, id = job.id;
+  var img = job.img, id = job.id, path = job.path || "/kosync/plugin/cover/" + id + "?size=" + job.size + (coverVer[id] ? "&v=" + coverVer[id] : "");
+  if (coverKept[path]) {
+    img.src = coverKept[path];
+    coverBusy = false;
+    return nextCover();
+  }
   var done = function (why) {
     if (why && job.path) { logLine("cover preview: " + why); coverBusy = false; return nextCover(); } // no file fallback for a preview
     if (why) { logLine("cover " + id + ": " + why + " (trying the Kindle's own download)"); return fileCover(job, function (ok) {
-      if (!ok && img.parentNode && img.className !== "thumb") img.parentNode.removeChild(img);
+      if (!ok && img.parentNode) img.parentNode.removeChild(img); // the title behind it shows
       coverBusy = false;
       nextCover();
     }); }
@@ -111,7 +117,7 @@ function nextCover() {
   };
   if (!window.Uint8Array || !window.btoa) return done("this browser can't show covers (no Uint8Array or btoa)");
   var x = new XMLHttpRequest();
-  x.open("GET", server() + (job.path || "/kosync/plugin/cover/" + id + "?size=" + job.size + (coverVer[id] ? "&v=" + coverVer[id] : "")), true);
+  x.open("GET", server() + path, true);
   x.setRequestHeader("x-auth-user", NC.user);
   x.setRequestHeader("x-auth-key", NC.key);
   x.responseType = "arraybuffer";
@@ -122,7 +128,7 @@ function nextCover() {
     try {
       var bytes = new Uint8Array(x.response), parts = [];
       for (var i = 0; i < bytes.length; i++) parts.push(String.fromCharCode(bytes[i]));
-      img.src = "data:" + type.split(";")[0] + ";base64," + window.btoa(parts.join(""));
+      img.src = coverKept[path] = "data:" + type.split(";")[0] + ";base64," + window.btoa(parts.join(""));
       if (coverLogged++ < 3) logLine("cover " + id + " ok, " + bytes.length + " bytes, " + type.split(";")[0]);
       done("");
     } catch (e) { done("couldn't turn it into a picture: " + e); }
@@ -234,7 +240,6 @@ function chrome() {
       add("NC_DEST", typeof destLabel === "function" ? destLabel() : "Downloads go to…");
       add("NC_CRASH", "Delete crash logs");
       add("NC_CHECK", "Something not working? Send a check");
-      add("NC_MENU", "Menu: search and lists");
       add("NC_RELOAD", "Reload");
       k.messaging.sendMessage("com.lab126.chromebar", "configureChrome", {
         appId: "com.novelcheck.kindle",
@@ -253,23 +258,4 @@ function chrome() {
     }
     k.net.ensureConnection("all", false, function () {});
   } catch (e) {}
-}
-
-// pager shows ▲ ▼ when the page is longer than the screen; each moves it by most of a screen at once (e-ink redraws a
-// scrolling page over and over, which makes scrolling slow).
-function pager() {
-  var p = document.getElementById("pager");
-  if (!p) return;
-  var h = window.innerHeight || 1024;
-  p.className = document.body.scrollHeight > h + 10 ? "on" : "";
-  document.getElementById("pgup").onclick = function () { window.scrollBy(0, -Math.round(h * 0.85)); };
-  document.getElementById("pgdn").onclick = function () { window.scrollBy(0, Math.round(h * 0.85)); };
-}
-
-// applyScale grows the page to the screen: the Kindle's browser reports a bigger window than the 758 x 1024 the
-// layout is drawn for, and every size in style.css is in rem (KindleForge's way).
-function applyScale() {
-  var w = window.innerWidth || 758, h = window.innerHeight || 1024;
-  var scale = Math.max(1, Math.min(2.2, Math.min(w / 758, h / 1024)));
-  document.documentElement.style.fontSize = Math.round(16 * scale * 100) / 100 + "px";
 }
