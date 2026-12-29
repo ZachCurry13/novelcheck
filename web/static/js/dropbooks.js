@@ -1,6 +1,7 @@
 // Library → Add books: drag e-book files onto the box (or choose them). Each goes straight into Calibre, and
 // NovelCheck asks Hardcover what it really is. A sure match is fixed by itself; an unsure one shows Hardcover's best
-// guess in a small form, to confirm or correct. For admins and people an admin allowed (Readers).
+// guess in a small form, to confirm or correct. A book the library has already is named, and can be opened or added
+// all the same. For admins and people an admin allowed (Readers).
 import { esc, toast } from "./ui.js";
 
 const EXT = /\.(epub|pdf|mobi|azw3|azw|kepub|fb2|cbz)$/i;
@@ -21,12 +22,12 @@ async function post(path, body) {
 }
 
 // upload sends one file and reports how much has gone (0 to 1); fetch can't, XMLHttpRequest can.
-function upload(file, onProgress) {
+function upload(file, anyway, onProgress) {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     form.append("file", file, file.name);
     const x = new XMLHttpRequest();
-    x.open("POST", "/api/upload/ebook");
+    x.open("POST", `/api/upload/ebook${anyway ? "?anyway=1" : ""}`);
     x.setRequestHeader("X-NovelCheck", "1");
     x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     x.upload.onload = () => onProgress(1);
@@ -35,7 +36,7 @@ function upload(file, onProgress) {
       let data = {};
       try { data = JSON.parse(x.responseText); } catch {}
       if (x.status >= 200 && x.status < 300) resolve(data);
-      else reject(new Error(data.error || x.statusText || "failed"));
+      else reject(Object.assign(new Error(data.error || x.statusText || "failed"), { here: data.here, book: data.book_id }));
     };
     x.send(form);
   });
@@ -59,7 +60,7 @@ function say(row, name, r) {
     li.innerHTML = `✓ <b>${t}</b> added${r.fixed?.length ? ` <span class="text-xs text-slate-400">(checked with Hardcover; fixed the ${esc(r.fixed.join(", "))})</span>` : ` <span class="text-xs text-slate-400">(checked with Hardcover)</span>`}`;
   } else if (r.status === "unsure") {
     const g = r.guess || {};
-    li.innerHTML = `<p>⚠ <b>${t}</b> added, but Hardcover couldn't be sure what it is. ${g.title ? "Its best guess is filled in:" : "Type its title and author:"}</p>
+    li.innerHTML = `<p>⚠ <b>${t}</b> added, but Hardcover couldn't be sure what it is. ${g.from ? "The title in the file's name is filled in:" : g.title ? "Its best guess is filled in:" : "Type its title and author:"}</p>
       <form class="mt-1"><input name="title" class="input" aria-label="Title" value="${esc(g.title || r.title || "")}">
         <input name="author" class="input" aria-label="Author" value="${esc(g.author || (r.authors || []).join(" & "))}"><button class="btn-primary py-1 text-sm">Save</button></form>`;
     li.querySelector("form").style.cssText = FORM;
@@ -77,7 +78,8 @@ function say(row, name, r) {
   }
 }
 
-export function bindDropBox(host) {
+// bindDropBox makes the box work; open(id) shows a book.
+export function bindDropBox(host, open) {
   const zone = host.querySelector("[data-drop]"), pick = host.querySelector("[data-pick]"), rows = host.querySelector("[data-rows]");
   const add = async (files) => {
     for (const f of files) {
@@ -94,17 +96,25 @@ export function bindDropBox(host) {
         status.textContent = "✕ Not an e-book file";
         continue;
       }
-      status.textContent = "Uploading… 0%";
-      try {
-        const r = await upload(f, (p) => {
-          bar.style.cssText = fill(Math.round(p * 100), OK);
-          status.textContent = p >= 1 ? "Checking with Hardcover…" : `Uploading… ${Math.round(p * 100)}%`;
-        });
-        say(li, f.name, r);
-      } catch (err) {
-        bar.style.cssText = fill(100, BAD);
-        status.textContent = `✕ ${err.message}`;
-      }
+      await send(f, li, status, bar);
+    }
+  };
+  const send = async (f, li, status, bar, anyway) => {
+    status.textContent = "Uploading… 0%";
+    try {
+      const r = await upload(f, anyway, (p) => {
+        bar.style.cssText = fill(Math.round(p * 100), OK);
+        status.textContent = p >= 1 ? "Checking…" : `Uploading… ${Math.round(p * 100)}%`;
+      });
+      say(li, f.name, r);
+    } catch (err) {
+      bar.style.cssText = fill(100, err.here ? WARN : BAD);
+      status.textContent = err.here ? `Not added: ${err.message}.` : `✕ ${err.message}`;
+      if (!err.here) return;
+      status.insertAdjacentHTML("beforeend", `<div class="mt-1 flex flex-wrap gap-2">${err.book ? `<button type="button" data-see class="btn-ghost py-1 text-sm">Open that book</button>` : ""}
+        <button type="button" data-anyway class="btn-ghost py-1 text-sm">It's another book: add it</button></div>`);
+      status.querySelector("[data-see]")?.addEventListener("click", () => open(err.book));
+      status.querySelector("[data-anyway]").addEventListener("click", () => send(f, li, status, bar, true));
     }
   };
   zone.style.cssText = ZONE;

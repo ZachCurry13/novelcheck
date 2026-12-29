@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"path"
@@ -99,18 +100,22 @@ func (s *Server) handleUploadEbook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cal := s.calibreClient()
-	id, err := cal.AddBook(r.Context(), name, data)
+	id, err := s.addFile(r.Context(), cal, name, data, false)
+	var here *hereAlready
+	if errors.As(err, &here) {
+		writeHere(w, here)
+		return
+	}
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "Calibre: "+err.Error())
 		return
 	}
-	d, err := cal.Details(r.Context(), []int{id}) // read it back: is it really there?
-	if err != nil || d[id].Title == "" {
+	out := s.checkUpload(r.Context(), cal, id, name)
+	if out["title"] == nil {
 		writeErr(w, http.StatusBadGateway, "Calibre said it added book #"+strconv.Itoa(id)+" but it can't be read back: check Admin → Check my servers")
 		return
 	}
-	s.syncSoon(nil) // NovelCheck reads Calibre again so the book shows up
-	writeJSON(w, http.StatusOK, map[string]any{"calibre_id": id, "title": d[id].Title, "authors": d[id].Authors})
+	writeJSON(w, http.StatusOK, out)
 }
 
 // POST /api/admin/upload/audiobook: multipart with the fields title, author, series, library, folder first, then the

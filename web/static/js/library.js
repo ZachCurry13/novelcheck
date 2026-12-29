@@ -55,7 +55,7 @@ export async function renderLibrary(view, state) {
     <div class="mt-6 text-center"><button id="more-btn" class="btn-secondary hidden">Load more</button></div>
     </div></div>`;
 
-  if (mayUpload(state.user)) bindDropBox($("#add-books", view));
+  if (mayUpload(state.user)) bindDropBox($("#add-books", view), (id) => openBook(id, state, () => load(true)));
   const form = $("#filters", view);
   combo(form.author, () => facets.authors);
   combo(form.series, () => facets.series);

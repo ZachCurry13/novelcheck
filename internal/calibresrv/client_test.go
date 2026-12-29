@@ -119,11 +119,12 @@ func TestAddBookDuplicate(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(answer)) }))
 	defer srv.Close()
 	c := &Client{URL: srv.URL, Library: "Books"}
-	if _, err := c.AddBook(context.Background(), "poo.epub", []byte("x")); !errors.Is(err, ErrDuplicate) {
+	var dup *Duplicate
+	if _, err := c.AddBook(context.Background(), "poo.epub", []byte("x"), false); !errors.As(err, &dup) || dup.Title != "Point of Origin" || len(dup.Authors) != 1 {
 		t.Fatalf("duplicate: %v", err)
 	}
 	answer = `{"title":"Point of Origin","book_id":501}`
-	if id, err := c.AddBook(context.Background(), "poo.epub", []byte("x")); err != nil || id != 501 {
+	if id, err := c.AddBook(context.Background(), "poo.epub", []byte("x"), true); err != nil || id != 501 {
 		t.Fatalf("added: %d %v", id, err)
 	}
 }

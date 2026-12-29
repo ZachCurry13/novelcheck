@@ -13,8 +13,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/zachcurry13/novelcheck/internal/calibresrv"
 )
 
 // Calibre's recycle bin: books removed from Calibre (by NovelCheck, Calibre or Calibre-Web) are moved to
@@ -202,11 +200,11 @@ func (s *Server) handleCalibreTrashRestore(w http.ResponseWriter, r *http.Reques
 			continue
 		}
 		if newID == 0 {
-			if newID, err = c.AddBook(ctx, sanitizeFilename(f.Name), data); err != nil {
-				if errors.Is(err, calibresrv.ErrDuplicate) {
+			if newID, err = s.addFile(ctx, c, sanitizeFilename(f.Name), data, false); err != nil {
+				if here := new(hereAlready); errors.As(err, &here) {
 					s.forgetTrash() // read again: the bin then shows it as still in the library
 					// Not an error: the book is in Calibre already, so there is nothing to put back.
-					writeJSON(w, http.StatusOK, map[string]any{"already": true, "message": "Calibre already has this book, so it wasn't added twice"})
+					writeJSON(w, http.StatusOK, map[string]any{"already": true, "message": "Not added again: " + here.Error()})
 					return
 				}
 				writeErr(w, http.StatusBadGateway, "Calibre didn't take the book back: "+err.Error())

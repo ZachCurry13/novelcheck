@@ -180,9 +180,10 @@ func TestBackupLeavesOutLibraryBooks(t *testing.T) {
 
 // A Calibre that takes books and makes EPUBs of them.
 type fakeCalibreShelf struct {
-	mu    sync.Mutex
-	names []string
-	made  []string
+	mu     sync.Mutex
+	names  []string
+	forced []string // added although it may have a book with that title
+	made   []string
 }
 
 func (f *fakeCalibreShelf) serve(t *testing.T) string {
@@ -192,8 +193,11 @@ func (f *fakeCalibreShelf) serve(t *testing.T) string {
 		raw, _ := io.ReadAll(r.Body)
 		parts := strings.Split(r.URL.Path, "/")
 		switch {
-		case strings.HasPrefix(r.URL.Path, "/cdb/add-book/0/n/"):
+		case strings.HasPrefix(r.URL.Path, "/cdb/add-book/0/"):
 			f.names = append(f.names, parts[5])
+			if parts[4] == "y" {
+				f.forced = append(f.forced, parts[5])
+			}
 			fmt.Fprintf(w, `{"book_id": %d}`, len(f.names))
 		case r.URL.Path == "/ajax/library-info":
 			io.WriteString(w, `{"library_map":{"books":"books"},"default_library":"books"}`)
@@ -307,6 +311,11 @@ func TestBackedUpBooksGoIntoCalibre(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	shelf.mu.Lock()
+	if !slices.Equal(shelf.forced, []string{"Old Log.epub"}) {
+		t.Errorf("only what a person chose goes in whatever Calibre says: %q", shelf.forced)
+	}
+	shelf.mu.Unlock()
 	b.send("documents/Night Ferry.epub", namedEpub("Night Ferry", "Mara Ellison"))
 	if k := waiting()["Night Ferry.epub"]; k == nil || k["adding"] != 0.0 {
 		t.Errorf("switched off: %v", k)

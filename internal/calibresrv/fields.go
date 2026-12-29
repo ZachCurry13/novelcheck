@@ -109,12 +109,20 @@ func (c *Client) SetFields(ctx context.Context, id int, fields [][]any) (found b
 	return len(raw) > 0 && string(raw) != "null", nil
 }
 
-// ErrDuplicate is calibre refusing a book it already has (same title and author).
-var ErrDuplicate = errors.New("calibre already has a book with this title and author, so it was not added again")
+// Duplicate is calibre refusing a file because it has a book with the title inside it. That is all it compares: the two can be
+// different books, by different writers.
+type Duplicate struct {
+	Title   string
+	Authors []string // the file's own
+}
 
-// AddBook uploads a book file to calibre (like Add books in calibre): duplicates are refused, not added twice.
-// It returns the new book's number. UNVERIFIED against a real calibre: see Admin → Check my servers.
-func (c *Client) AddBook(ctx context.Context, filename string, data []byte) (int, error) {
+func (d *Duplicate) Error() string {
+	return "calibre already has a book called “" + d.Title + "”, so this one was not added"
+}
+
+// AddBook uploads a book file to calibre (like Add books in calibre) and returns the new book's number, or a *Duplicate; twice adds
+// it although calibre has a book with that title.
+func (c *Client) AddBook(ctx context.Context, filename string, data []byte, twice bool) (int, error) {
 	lib := c.Library
 	if lib == "" {
 		_, def, err := c.Libraries(ctx)
@@ -123,17 +131,19 @@ func (c *Client) AddBook(ctx context.Context, filename string, data []byte) (int
 		}
 		lib = def
 	}
-	path := "/cdb/add-book/0/n/" + url.PathEscape(filename) + "/" + url.PathEscape(lib)
+	path := "/cdb/add-book/0/" + map[bool]string{true: "y", false: "n"}[twice] + "/" + url.PathEscape(filename) + "/" + url.PathEscape(lib)
 	raw, err := c.doType(ctx, http.MethodPost, path, data, "application/octet-stream")
 	if err != nil {
 		return 0, err
 	}
 	var out struct {
 		BookID     int             `json:"book_id"`
+		Title      string          `json:"title"`
+		Authors    []string        `json:"authors"`
 		Duplicates json.RawMessage `json:"duplicates"`
 	}
 	if json.Unmarshal(raw, &out) == nil && out.BookID == 0 && len(out.Duplicates) > 0 && string(out.Duplicates) != "null" {
-		return 0, ErrDuplicate
+		return 0, &Duplicate{Title: out.Title, Authors: out.Authors}
 	}
 	if json.Unmarshal(raw, &out) != nil || out.BookID == 0 {
 		return 0, errors.New("calibre didn't say which book it made (it may have refused a duplicate)")

@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zachcurry13/novelcheck/internal/calibresrv"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -169,23 +168,27 @@ func (s *Server) importEntry(ctx context.Context, path string) (added, dup int, 
 		if e != nil {
 			return added, dup, e
 		}
-		id, e := cal.AddBook(ctx, filepath.Base(file), data)
-		if errors.Is(e, calibresrv.ErrDuplicate) {
-			dup++
+		id, e := s.addFile(ctx, cal, filepath.Base(file), data, false)
+		if here := new(hereAlready); errors.As(e, &here) {
+			if here.Sure {
+				dup++
+			} else { // a person has to say: the file is kept, in the failed folder
+				err = fmt.Errorf("“%s” wasn't added: %w", filepath.Base(file), e)
+			}
 			continue
 		}
 		if e != nil {
-			return added, dup, fmt.Errorf("Calibre refused “%s”: %w", filepath.Base(file), e)
+			return added, dup, fmt.Errorf("“%s” wasn't added: %w", filepath.Base(file), e)
 		}
 		added++
-		res := s.checkUpload(ctx, cal, id) // fixes the title and author where Hardcover is sure
+		res := s.checkUpload(ctx, cal, id, filepath.Base(file)) // fixes the title and author where Hardcover is sure
 		title, _ := res["title"].(string)
 		if title == "" {
 			title = strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 		}
 		s.Store.Notify("info", "import", "Added “"+title+"” from the to-process folder.", "#/library")
 	}
-	return added, dup, nil
+	return added, dup, err
 }
 
 // chooseBooks lists the e-books under root, one file per book: books are told apart by file name without the extension, and when

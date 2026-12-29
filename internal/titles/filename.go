@@ -15,6 +15,7 @@ var (
 	bracketEnd  = regexp.MustCompile(`\s*[\(\[][^\)\]]*(?:z-lib|libgen|epub|retail|ebook|oceanofpdf)[^\)\]]*[\)\]]\s*$`)
 	tailBracket = regexp.MustCompile(`^(.*\S)\s*\(([^()]+)\)$`)
 	seriesWord  = regexp.MustCompile(`(?i)\b(series|edition|classics|collection|volume|book \d+|library|press)\b`)
+	inSeries    = regexp.MustCompile(`^(\D.*?\S)[\s,#]+(\d{1,3}(?:\.\d)?)(?:[\s:.]+(\S.*))?$`)
 	fileExt     = regexp.MustCompile(`(?i)\.(epub|pdf|mobi|azw3?|fb2|cbz|txt|djvu)$`)
 )
 
@@ -55,4 +56,32 @@ func FromFilename(name string) []Guess {
 		}
 	}
 	return append(out, Guess{Title: s})
+}
+
+// SeriesInName reads a file name that gives the series and the number too: "Harbor Lights 3 Low Water - Mara Ellison",
+// "Mara Ellison - Harbor Lights 3 Low Water" and "Mara Ellison - Harbor Lights 03 - Low Water". A title with a number in it
+// can look the same, so the library or Hardcover has to agree.
+func SeriesInName(name string) (g Guess, series string, number float64) {
+	all := FromFilename(name)
+	if len(all) == 0 {
+		return Guess{}, "", 0
+	}
+	parts := strings.Split(all[len(all)-1].Title, " - ")
+	for i, p := range parts {
+		m := inSeries.FindStringSubmatch(strings.TrimSpace(p))
+		if m == nil {
+			continue
+		}
+		g = Guess{Title: m[3]}
+		switch {
+		case len(parts) == 2 && g.Title != "":
+			g.Author = strings.TrimSpace(parts[1-i])
+		case len(parts) == 3 && i == 1 && g.Title == "":
+			g.Author, g.Title = strings.TrimSpace(parts[0]), strings.TrimSpace(parts[2])
+		default:
+			continue
+		}
+		return g, m[1], toNumber(m[2])
+	}
+	return Guess{}, "", 0
 }

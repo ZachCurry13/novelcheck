@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/zachcurry13/novelcheck/internal/auth"
-	"github.com/zachcurry13/novelcheck/internal/calibresrv"
 	"github.com/zachcurry13/novelcheck/internal/freebooks"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
@@ -102,16 +101,15 @@ func (s *Server) addFree(ctx context.Context, u *store.User, title, author strin
 func (s *Server) addEpub(ctx context.Context, u *store.User, title string, data []byte, where string) (string, int, error) {
 	name := sanitizeFilename(strings.TrimSpace(title)) + ".epub"
 	cal := s.calibreClient()
-	id, err := cal.AddBook(ctx, name, data)
-	if errors.Is(err, calibresrv.ErrDuplicate) {
-		return title, http.StatusConflict, errors.New("that book is already in the library")
+	id, err := s.addFile(ctx, cal, name, data, false)
+	if here := new(hereAlready); errors.As(err, &here) {
+		return title, http.StatusConflict, here
 	}
 	if err != nil {
 		return "", http.StatusBadGateway, errors.New("the library couldn't take it: " + err.Error())
 	}
 	s.Store.NoteUpload(strconv.Itoa(id), u.ID)
-	s.checkUpload(ctx, cal, id) // the title and author as Hardcover has them, where it is sure
-	s.syncSoon(nil)             // NovelCheck reads Calibre again so the book shows up
+	s.checkUpload(ctx, cal, id, name) // the title and author as Hardcover has them, where it is sure
 	s.Store.NotifyRoutine("free-book", "Added “"+title+"” ("+where+") to the library for "+u.Username+".", "#/library")
 	return title, http.StatusOK, nil
 }

@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/zachcurry13/novelcheck/internal/calibresrv"
 	"github.com/zachcurry13/novelcheck/internal/epub"
 	"github.com/zachcurry13/novelcheck/internal/store"
 	"github.com/zachcurry13/novelcheck/internal/titles"
@@ -103,10 +102,11 @@ func (s *Server) addFromBackup(ctx context.Context, k store.KindleUnknown) (titl
 		return "", "it can't be read", nil
 	}
 	cal := s.calibreClient()
-	id, err := cal.AddBook(ctx, filepath.Base(file), data)
+	id, err := s.addFile(ctx, cal, filepath.Base(file), data, k.Adding != store.AddingItself)
 	var away *url.Error
+	var here *hereAlready
 	switch {
-	case errors.Is(err, calibresrv.ErrDuplicate):
+	case errors.As(err, &here) && here.Sure:
 		return "", "", nil
 	case errors.As(err, &away) && away.Timeout():
 		return "", "Calibre took too long with it", err
@@ -116,7 +116,7 @@ func (s *Server) addFromBackup(ctx context.Context, k store.KindleUnknown) (titl
 		return "", err.Error(), nil
 	}
 	s.Store.NoteUpload(strconv.Itoa(id), k.UserID)
-	res := s.checkUpload(ctx, cal, id) // the title and author, where Hardcover is sure
+	res := s.checkUpload(ctx, cal, id, filepath.Base(file)) // the title and author, where Hardcover is sure
 	if title, _ = res["title"].(string); title == "" {
 		title = k.Title
 	}
@@ -145,7 +145,11 @@ func (s *Server) maybeInLibrary(file, name string) (here bool, why string) {
 	}
 	for _, g := range called {
 		if b, err := s.Store.BookByID(s.Store.Resembling(g.Title, g.Author), nil); err == nil {
-			return false, "it may be “" + b.Title + "” by " + b.Author + ", which the library has"
+			if same, known := s.sameBook(file, b.ID); same {
+				return true, ""
+			} else if !known {
+				return false, "it may be “" + b.Title + "” by " + b.Author + ", which the library has"
+			}
 		}
 		if s.Store.RemovedTitle(g.Title) {
 			return false, "a book with this title was removed from Calibre"
