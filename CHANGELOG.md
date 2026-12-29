@@ -4,6 +4,28 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.112]
+
+### 📚 Series with novellas
+- **The number on the left is the order to read in.** A novel keeps its own number, and the novellas after it count on from there: 4, 4.1, 4.2, 5. A sequel series goes on after the last novel. In a series that nothing else belongs to, every book keeps the number it has, such as 1.5.
+- **Novellas stand between the novels.** For some novels Calibre only knows the year, or the day of a later edition, and then the novellas landed in the wrong place. NovelCheck now asks Hardcover when the books of your series came out. This needs somebody's Hardcover token, as the ratings do.
+- **Short titles.** A series' list leaves the name of the series out of the titles: "Low Water" instead of "Tidewater: The Lost Logs 2: Low Water".
+- **Books you don't have are listed too**, in their place, with "Not in your library" or the day they come out. On the web each has **Request it**, which was meant to be there before but never showed.
+- **The lists complete themselves.** Once a week NovelCheck looks up at Hardcover which books there are in the series you are reading or have on your Nightstand. **Find the missing books** still does it at once, for any series.
+- **A second copy of a book changes nothing about it.** When a book was in Calibre twice, the later entry could give it another title, or another number in its series. The first one counts now.
+- All of this is the same on the web, in the Kindle app (1.35.0), in the KOReader plugin (1.82.0) and in the Xteink app (1.3.0).
+
+### 🔄 Your place in a book
+- **A book that Calibre moved is found again.** Calibre renames a book's folder when you correct its title or author. Since then a reader with that book got only its own place, never the newer one from another reader.
+- **The server report tries it by itself.** It goes through the books that were read in the last two months and names each copy that would not open at the newest place, with the reason. {admin}
+
+### 💾 Backups of NovelCheck's database
+- **They are zipped now**, and take about a quarter of the room. Every copy is read back after it was written. The last seven are kept, as before; older ones that aren't zipped go as new ones come. {admin}
+- The server report says which parts of the database take the most room. {admin}
+
+### 📖 Calibre
+- **Calibre is read soon after every update of NovelCheck**, not only at the next scheduled time. {admin}
+
 ## [2.1.111]
 
 ### 📦 Box sets
