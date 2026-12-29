@@ -4,6 +4,27 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.111]
+
+### 📦 Box sets
+- **The books of a split box set stay.** They stand in no library of their own, so a clean-up took them for books nobody has and deleted them: the set said "Split into:" with nothing behind it, and its books were gone. After the update such sets are opened again by themselves. The sure ones are split again, the others wait for you under **Box sets**.
+- **Hardcover says what is in a set.** NovelCheck looks into the set's file first, then at Hardcover's list of the series, and asks the AI last. A set without a file can be looked up too. NovelCheck only splits one by itself when it finds as many books as the title promises.
+- **The first book of a set often has the set's name.** It used to be left out.
+- **A book's own file goes first.** When you have a book on its own and in a set too, the one on its own is read, sent to your readers, converted and synced. When both show up as duplicates, NovelCheck suggests keeping the one with its own file.
+- **The books of a set are shown where the set is.** Their covers said "Not in library", and a Library that opens on one library, on e-books or on one format didn't show them at all.
+
+### 📥 Adding e-books
+- **A file is judged by its text, not by the title inside it.** Calibre refuses a file when any book has the same title inside, whoever wrote it, and the novellas of a series often all have the name of the series there. NovelCheck now compares the text with the books it could be. The same text is not added a second time, even under another title. Another book goes in, even when Calibre says it has that title.
+- **When it can't tell, it says why**, with two buttons: **Open that book** and **It's another book: add it**. Only EPUBs can be compared.
+- **The file's name helps** when Hardcover isn't sure what a book is, and a book that is missing from one of your series gets its number there.
+- This also goes for the folder to process, free books, books from your e-readers' backups and books brought back from Calibre's recycle bin.
+
+### 🔖 Genres
+- **Calibre's tags and Hardcover's readers count together.** Until now only one of them counted: a book with a single tag in Calibre never got Hardcover's genres, and Hardcover's short list took the place of the AI's.
+- **All of Hardcover's genres are read**, not only the first six, and the first five kinds of book they name count.
+- **The AI's guess only stands where neither has a genre.** The pages under Admin said different things about that.
+- After the update NovelCheck looks your library up on Hardcover again by itself, books without a genre first. With a few thousand books that takes a day or two.
+
 ## [2.1.110]
 
 ### ✅ Which books you have read

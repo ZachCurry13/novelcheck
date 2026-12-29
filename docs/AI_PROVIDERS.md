@@ -90,9 +90,9 @@ If you have a stronger computer that isn't always on, set it up under **Admin �
 
 Marking books under **🎯 Your reading taste** uses no AI.
 
-## Genres for books without tags
+## Genres for books that have none
 
-Genres come from the tags in Calibre. For books that have none, the Admin page offers **Fill in with AI**, with an estimated cost first. It sorts about 25 books per call (roughly 2,700 tokens, a fraction of a cent with `gpt-4o-mini`), stays within your hourly token cap, and can be stopped any time. Tags you add in Calibre always win.
+Genres come from the tags in Calibre and from Hardcover's readers, together. For books that have none from either, an admin can have the AI guess: **Admin → Library → Genres → Fill in now**. It sorts about 25 books per call (roughly 2,700 tokens, a fraction of a cent with `gpt-4o-mini`), stays within your hourly token cap, and can be stopped any time. A guess gives way as soon as Calibre or Hardcover has a genre for the book. Small local AIs often guess wrong, so look at a few before you rely on them.
 
 ## Language
 
