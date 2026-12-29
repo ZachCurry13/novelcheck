@@ -76,7 +76,7 @@ export async function renderAdmin(view, state) {
       <div id="settings-system"></div>
       <details id="diagnostics" class="card"><summary class="cursor-pointer text-lg font-semibold">Diagnostics and bug reports</summary><div id="diagnostics-body" class="mt-3 grid gap-4 lg:grid-cols-2"></div></details>
       <div class="card flex flex-wrap gap-2">
-        <a href="/api/admin/backup" class="btn-secondary" download>Download novelcheck.db (backup)</a>
+        <a href="/api/admin/backup" class="btn-secondary" download>Download a backup (.zip)</a>
         <a href="#/system" class="btn-ghost">Integrations</a><a href="#/usage" class="btn-ghost">Usage</a>
       </div>
     </section>`)}`;

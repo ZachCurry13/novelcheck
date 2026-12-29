@@ -1,6 +1,29 @@
 package store
 
-// What the Health page reads from the database.
+import (
+	"fmt"
+	"strings"
+)
+
+// What the Health page and the server's report read from the database.
+
+// LargestTables says what takes the most room in the database: its largest tables with their indexes, and what is free in the
+// file. The file on the disk has the changes of the last while beside it (-wal), which a backup doesn't.
+func (s *Store) LargestTables(n int) string {
+	var rows []struct {
+		Name string  `db:"name"`
+		MB   float64 `db:"mb"`
+	}
+	_ = s.DB.Select(&rows, `SELECT m.tbl_name AS name, SUM(d.pgsize) / 1048576.0 AS mb FROM dbstat d JOIN sqlite_master m ON m.name = d.name
+		WHERE d.aggregate = TRUE GROUP BY 1 ORDER BY 2 DESC LIMIT ?`, n)
+	var out []string
+	for _, r := range rows {
+		out = append(out, fmt.Sprintf("%s %.1f MB", r.Name, r.MB))
+	}
+	var free float64
+	_ = s.DB.Get(&free, `SELECT f.freelist_count * p.page_size / 1048576.0 FROM pragma_freelist_count f, pragma_page_size p`)
+	return strings.Join(append(out, fmt.Sprintf("free %.1f MB", free)), " · ")
+}
 
 // DeviceSeen is when a person's e-reader last reported.
 type DeviceSeen struct {

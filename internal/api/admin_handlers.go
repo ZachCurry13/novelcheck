@@ -158,7 +158,7 @@ func (s *Server) handleSMTPTest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"sent_to": body.To})
 }
 
-// handleBackup snapshots the live database with VACUUM INTO and streams it.
+// handleBackup copies the live database into a zip and streams it.
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	dir, err := os.MkdirTemp("", "novelcheck-backup-")
 	if err != nil {
@@ -166,8 +166,8 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.RemoveAll(dir)
-	snap := filepath.Join(dir, "novelcheck.db")
-	if _, err := s.Store.DB.Exec(`VACUUM INTO ?`, snap); err != nil {
+	snap := filepath.Join(dir, "novelcheck.zip")
+	if err := s.Store.Backup(snap); err != nil {
 		writeStoreErr(w, err)
 		return
 	}
@@ -178,8 +178,8 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	st, _ := f.Stat()
-	name := "novelcheck-" + time.Now().Format("20060102-150405") + ".db"
-	w.Header().Set("Content-Type", "application/vnd.sqlite3")
+	name := "novelcheck-" + time.Now().Format("20060102-150405") + ".zip"
+	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	http.ServeContent(w, r, "", st.ModTime(), f)
 }

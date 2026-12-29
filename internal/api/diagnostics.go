@@ -71,6 +71,7 @@ func (s *Server) diagnosticsText() string {
 		line("cpu %.1f%% of %d cores · memory %d MB of %d MB · disk free %d GB · db %.1f MB · up %s",
 			n.CPUPercent, n.CPUCores, n.MemUsed>>20, n.MemLimit>>20, n.DiskFree>>30, float64(n.DBSize)/(1<<20),
 			(time.Duration(n.UptimeSeconds) * time.Second).String())
+		line("in the db: %s", s.Store.LargestTables(12))
 	}
 
 	line("\n== Recent problems ==")

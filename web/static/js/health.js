@@ -42,7 +42,7 @@ async function backups(view) {
   const draw = (r) => {
     const mb = (n) => `${(n / (1 << 20)).toFixed(1)} MB`;
     host.innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-semibold">Backups of NovelCheck's data</h2><button type="button" data-now class="btn-secondary py-1 text-sm">Back up now</button></div>
-      <p class="text-xs text-slate-400">A copy is made every day and the last week is kept. To restore: stop NovelCheck, put a copy in the data folder as <b>novelcheck.db</b>, start it. Keep a copy somewhere else too.</p>
+      <p class="text-xs text-slate-400">A copy is made every day and the last week is kept. To restore: stop NovelCheck, unzip a copy, put the <b>novelcheck.db</b> from it in the data folder in place of the old one (move <b>novelcheck.db-wal</b> and <b>-shm</b> away with that one), start it. Keep a copy somewhere else too.</p>
       ${r.files.length ? `<ul class="space-y-1 text-sm">${r.files.map((f) => `<li class="flex items-center justify-between gap-2"><span>${esc(f.name)} <span class="text-slate-400">${mb(f.size)} · ${esc(f.at)} UTC</span></span>
         ${r.can_download ? `<a href="/api/admin/backups/${esc(f.name)}" class="underline">Download</a>` : ""}</li>`).join("")}</ul>` : `<p class="text-sm text-slate-400">None yet. The first one is made a few minutes after NovelCheck starts.</p>`}`;
     const tidy = document.createElement("div");

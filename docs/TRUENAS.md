@@ -133,7 +133,7 @@ The version you are running shows at the bottom of every page (and at the top ri
 
 ## Backups
 
-In NovelCheck: **Admin → Server → Switches → Download novelcheck.db**. Keep that file somewhere safe. It contains passwords (scrambled) and your API keys.
+NovelCheck copies its database every day by itself (see [Backing up and restoring](BACKUP.md)). To keep a copy somewhere else: **Admin → Server → Switches → Download a backup**, a zip with `novelcheck.db` in it. Keep that file somewhere safe. It contains passwords (scrambled) and your API keys.
 
 ## Troubleshooting
 

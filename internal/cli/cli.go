@@ -152,7 +152,7 @@ func randomPassword() string {
 
 func (c *cmd) backup(st *store.Store, target string) error {
 	if target == "" {
-		target = filepath.Join(c.dataDir, "backups", "novelcheck-"+time.Now().Format("20060102-150405")+".db")
+		target = filepath.Join(c.dataDir, "backups", "novelcheck-"+time.Now().Format("20060102-150405")+".zip")
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
@@ -160,7 +160,7 @@ func (c *cmd) backup(st *store.Store, target string) error {
 	if _, err := os.Stat(target); err == nil {
 		return fmt.Errorf("%s already exists", target)
 	}
-	if _, err := st.DB.Exec(`VACUUM INTO ?`, target); err != nil {
+	if err := st.Backup(target); err != nil {
 		return err
 	}
 	info, err := os.Stat(target)

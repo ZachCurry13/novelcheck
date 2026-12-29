@@ -15,7 +15,8 @@ import (
 // The database backups (backup.go) on the Health page: the list, "Back up now", and (the main admin only: the file holds
 // everyone's password hashes) a download, so a copy can be kept somewhere else than the server.
 
-var backupName = regexp.MustCompile(`^novelcheck-\d{4}-\d{2}-\d{2}\.db$`)
+// The daily copies, not one made by hand (novelcheck backup). They weren't zipped before 2.1.112.
+var backupName = regexp.MustCompile(`^novelcheck-\d{4}-\d{2}-\d{2}\.(db|zip)$`)
 
 type backupFile struct {
 	Name string `json:"name"`
@@ -24,7 +25,7 @@ type backupFile struct {
 }
 
 func (s *Server) backupFiles() []backupFile {
-	files, _ := filepath.Glob(filepath.Join(s.Cfg.DataDir, "backups", "novelcheck-*.db"))
+	files, _ := filepath.Glob(filepath.Join(s.Cfg.DataDir, "backups", "novelcheck-*"))
 	sort.Sort(sort.Reverse(sort.StringSlice(files))) // the date is in the name: newest first
 	out := []backupFile{}
 	for _, f := range files {

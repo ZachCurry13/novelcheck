@@ -267,14 +267,12 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // lastBackup is when the newest database backup in the data folder was made.
 func (s *Server) lastBackup() (time.Time, bool) {
-	files, _ := filepath.Glob(filepath.Join(s.Cfg.DataDir, "backups", "novelcheck-*.db"))
-	var newest time.Time
-	for _, f := range files {
-		if info, err := os.Stat(f); err == nil && info.ModTime().After(newest) {
-			newest = info.ModTime()
-		}
+	files := s.backupFiles()
+	if len(files) == 0 {
+		return time.Time{}, false
 	}
-	return newest, !newest.IsZero()
+	at, err := time.Parse(time.DateTime, files[0].At)
+	return at, err == nil
 }
 
 // versionOlder says whether version a ("1.2.0") is older than b.
