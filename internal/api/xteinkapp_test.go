@@ -210,6 +210,9 @@ func TestXteinkApp(t *testing.T) {
 	if a, b := x.st.RatingOf(u.ID, x.ids["The Quiet Harbor"]), x.st.RatingOf(u.ID, x.ids["The Lantern Keeper"]); a != 4 || b != 5 {
 		t.Errorf("stars: %v and %v", a, b)
 	}
+	if all := x.st.RecentFeedback(9); len(all) != 1 || all[0].BookID != x.ids["The Quiet Harbor"] || all[0].Level != 1 || x.st.LevelToAsk(u, x.ids["The Lantern Keeper"]) != nil {
+		t.Errorf("the AI's level: one was right, one was skipped: %+v", all)
+	}
 	var day string
 	_ = x.st.DB.Get(&day, `SELECT finished FROM imported_reads WHERE user_id = ? AND book_id = ?`, u.ID, x.ids["The Quiet Harbor"])
 	if want := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02"); day != want {

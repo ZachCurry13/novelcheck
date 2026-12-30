@@ -93,6 +93,25 @@ assert.deepStrictEqual(pages, [[5, true]]);
 assert(store["nc-got"] === '{"5":true}' && side({ id: 5 }) === "On Kindle");
 box.details = details;
 
+// the end of a book: its stars, whether the AI's level was right (a parent is asked), and the next one to read
+box.showNow = () => { const m = box.document.createElement("main"); box.M = m; $("(function (s) { s.draw(M, s); })(nowScreen())"); return m; };
+const finish = (ask) => {
+  const calls = [];
+  box.api = (method, path, body, done) => { calls.push([path.split("/").pop(), JSON.stringify(body)]); done(null, path.endsWith("/finish") ? { stars: 4, next: { id: 6, title: "The Iron Quay" }, ask_level: ask } : { ok: true }, 200); };
+  $('screens = [{books: []}, finishScreen({id: 5, title: "Low Water", author: "Theo Marsh"})]');
+  find(box.showNow(), "★ ★ ★ ★ ").onclick();
+  return calls;
+};
+finish(null);
+assert.strictEqual($("nowScreen().title"), "Read next", "nobody is asked who isn't a parent");
+for (const [words, answer, note] of [["Yes, 2 is right", '{"level":2,"id":5}', "Thanks, that is noted."], ["No, 4: Explicit / Open Door", '{"level":4,"id":5}', "Thanks, that is noted."], ["Skip", '{"skip":true,"id":5}', ""]]) {
+  const calls = finish({ id: 5, level: 2 }), m = box.showNow();
+  assert.strictEqual($("nowScreen().title"), "Spice level");
+  assert.match(said(m), /^Was the spice level right\? The AI said 2: Romantic\. Yes, 2 is right No, 0: No Romance No, 1: Sweet Romance No, 3: /);
+  find(m, words).onclick();
+  assert.deepStrictEqual([calls[1], notes.at(-1), $("nowScreen().title")], [["level", answer], note, "Read next"]);
+}
+
 // More: three tabs, and the chosen one stays
 box.drawRows = (m, s, items, make) => items.forEach((i) => m.appendChild(make(i)));
 const titles = () => { const m = box.document.createElement("main"); box.M = m; $("(function (s) { s.draw(M, s); })(nowScreen())"); return { m, on: said(m.kids[0].kids.find((k) => k.className === "on")), rows: m.kids.slice(1).map((r) => r.kids.find((k) => k.className === "what").kids[0].textContent) }; };

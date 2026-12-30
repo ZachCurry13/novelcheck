@@ -2,6 +2,8 @@
 // for an answer; for admins also how healthy NovelCheck is and the inbox of things that need a decision.
 import { mountGoalCard } from "./goalcard.js";
 import { get, post, put } from "./api.js";
+import { levelAskHTML, bindLevelAsk } from "./levelask.js";
+import { openPepperGuide } from "./peppers.js";
 import { esc, attempt, toast } from "./ui.js";
 
 const LEVEL = { ok: "text-emerald-300", warn: "text-amber-300", bad: "text-rose-300" };
@@ -62,6 +64,15 @@ function accuracyHTML(a) {
   if (!a) return "";
   return `<section class="card flex items-center justify-between gap-3 text-sm"><span><b>How accurate are the ratings?</b> <span class="text-slate-400">On the ${a.n} books people checked, the AI matched their level exactly ${a.exact}% of the time and was within one level ${a.within1}%. Use your own judgment on the ones marked Not sure.</span></span>
     <a href="#/accuracy" class="btn-ghost shrink-0 py-1 text-sm">Details</a></section>`;
+}
+
+// Books a parent read in the last month whose level the AI gave.
+function levelsHTML(list) {
+  if (!list?.length) return "";
+  return `<section class="card space-y-3" data-levels><div class="flex items-center justify-between gap-2"><h2 class="font-semibold">Was the spice level right?</h2>
+    <button type="button" data-snooze="levels" class="btn-ghost py-1 text-sm" title="Hide it for a week">Not now</button></div>
+    <p class="text-sm text-slate-400">You read ${list.length > 1 ? "these" : "this one"}. Your answer shows how far the AI can be trusted; it doesn't change the book.
+      <button type="button" data-peppers class="underline">What the levels mean</button></p>${list.map(levelAskHTML).join("")}</section>`;
 }
 
 function askedHTML(list) {
@@ -133,7 +144,12 @@ export async function renderHome(view) {
     const lost = d.unmatched ? `<section class="card text-sm"><b>${d.unmatched}</b> book${d.unmatched === 1 ? "" : "s"} on your e-reader couldn't be matched. <a href="#/settings" class="underline">Match them</a></section>` : "";
     const add = d.may_upload ? `<section class="card text-sm">Add books by dragging them onto the box at the top of the <a href="#/library" class="underline">Library</a>.</section>` : "";
     const host = view.querySelector("#home");
-    host.innerHTML = [runningHTML(d.running), setupHTML(d.setup), healthHTML(d.health), autopilotHTML(d.autopilot), accuracyHTML(d.accuracy), askedHTML(d.requests || []), inboxHTML(d.inbox || []), quickHTML(d), next, fresh, mineHTML(d.my_requests), askFormHTML, lost, add].join("") || "";
+    host.innerHTML = [runningHTML(d.running), setupHTML(d.setup), healthHTML(d.health), autopilotHTML(d.autopilot), levelsHTML(d.ask_levels), accuracyHTML(d.accuracy), askedHTML(d.requests || []), inboxHTML(d.inbox || []), quickHTML(d), next, fresh, mineHTML(d.my_requests), askFormHTML, lost, add].join("") || "";
+    const levels = host.querySelector("[data-levels]");
+    if (levels) {
+      bindLevelAsk(levels, draw);
+      levels.querySelector("[data-peppers]").onclick = openPepperGuide;
+    }
     mountGoalCard(host); // the daily goal, fetched apart (friends' accounts have none)
     if (d.autopilot) watchRunning(view, host, null, true); // only admins have the autopilot card, and the running list; Home itself is kept ready, so this is asked apart
     const want = new URLSearchParams(location.hash.split("?")[1] || "").get("ask"); // from "Ask a parent" in the Library

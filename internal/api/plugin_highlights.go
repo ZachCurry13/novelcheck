@@ -113,7 +113,7 @@ func (s *Server) handleBookHighlights(w http.ResponseWriter, r *http.Request) {
 // handlePluginFinish: POST /kosync/plugin/finish {md5, filename, title, author, stars, day, open}. The end of a book on the
 // e-reader: the stars (0 = none given), the finished mark (day "2026-11-12", else today: the last day it was read counts, see the
 // view books_read), and the next book to read of its series ("next": null when none). One that is on this reader already is only
-// named to an app that can open it (open).
+// named to an app that can open it (open). "ask_level" is the book again when a parent can say whether its spice level was right.
 func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 	u := s.kosyncUser(w, r)
 	if u == nil {
@@ -152,7 +152,7 @@ func (s *Server) handlePluginFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = s.Store.SyncReading(u.ID, id, true)
 	s.Store.FinishOnDevice(u.ID, id, day)
-	out := map[string]any{"title": book.Title, "stars": s.Store.RatingOf(u.ID, id), "next": nil}
+	out := map[string]any{"title": book.Title, "stars": s.Store.RatingOf(u.ID, id), "next": nil, "ask_level": s.Store.LevelToAsk(u, id)}
 	if next := s.nextInSeries(u, book, body.Device); next != nil && (body.Open || next.Filename == "") {
 		out["next"] = next
 	}

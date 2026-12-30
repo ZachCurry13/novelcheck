@@ -41,16 +41,43 @@ function finishScreen(b) {
           b.queue = "";
           b.there = null;
           cacheInfo(b.id, b);
-          if (nowScreen() === s && r && r.next) {
+          var next = function () {
+            if (nowScreen() !== s) return;
+            if (!r || !r.next) return goBack();
             s.title = "Read next";
             s.draw = function (m2) { drawRows(m2, s, [r.next], function (x) { return row(x, s); }); };
             drawScreen();
-          } else if (nowScreen() === s) goBack();
+          };
+          if (r && r.ask_level && nowScreen() === s) {
+            s.title = "Spice level";
+            s.draw = function (m2) { askLevel(m2, r.ask_level, next); };
+            drawScreen();
+          } else next();
           note("Marked finished" + (stars ? " with " + stars + " ★" : "") + ".");
         });
       };
     })(n);
   } };
+}
+
+// askLevel asks a parent whether the spice level that the AI gave a book was right (NovelCheck says whom to ask). The book keeps its
+// level: the answers show how far the AI can be trusted.
+function askLevel(m, b, then) {
+  m.appendChild(el("p", "", "Was the spice level right? The AI said " + b.level + ": " + SPICE_NAMES[b.level] + "."));
+  var box = m.appendChild(el("div", "actions")), give = function (text, answer) {
+    box.appendChild(el("button", "wide", text)).onclick = function () {
+      note("Saving…");
+      answer.id = b.id;
+      api("POST", "/kosync/plugin/level", answer, function (err) {
+        if (err) return note(err);
+        then();
+        note(answer.skip ? "" : "Thanks, that is noted.");
+      });
+    };
+  };
+  give("Yes, " + b.level + " is right", { level: b.level });
+  for (var n = 0; n < SPICE_NAMES.length; n++) if (n !== b.level) give("No, " + n + ": " + SPICE_NAMES[n], { level: n });
+  give("Skip", { skip: true });
 }
 
 // pickCover: the covers NovelCheck found for the book, two across; tapping "Use this" makes it your cover on every

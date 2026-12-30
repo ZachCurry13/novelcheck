@@ -1,4 +1,4 @@
--- The end of a book: how long it took, stars, and the next one in its series.
+-- The end of a book: how long it took, stars, whether its spice level was right (a parent is asked), and the next one in its series.
 local A = require('app')
 local U = require('ui')
 local C = require('conf')
@@ -33,7 +33,7 @@ function F.open(b)
       day = (r.last or '') ~= '' and r.last or A.today(), open = true }
     N.post('/kosync/plugin/finish', body, function(d, err, status)
       if d then
-        s.next = d.next
+        s.next, s.ask = d.next, d.ask_level
         A.say(stars > 0 and 'Saved: ' .. A.count(stars, 'star') .. '.' or 'Marked as finished.')
       elseif status == 0 then
         local S = require('sync')
@@ -47,21 +47,39 @@ function F.open(b)
     end, true)
   end
 
+  -- was says whether the AI's level was right (nil: no answer, and don't ask again). The book keeps its level: the answers show how
+  -- far the AI can be trusted.
+  local function was(level)
+    N.post('/kosync/plugin/level', { id = s.ask.id, level = level, skip = level == nil }, function(d, err)
+      if not d then return A.say(err) end
+      s.ask = nil
+      A.say(level and 'Thanks, that is noted.' or 'Skipped.')
+    end, true)
+  end
+
   function s:draw()
     U.header('NovelCheck', #A.stack > 1)
     U.cover(P.get('r' .. tostring(r.id)) or P.get('b' .. tostring(b.id)), 170, 76, 140, 210, b.title)
     local lines = U.wrap('Finished “' .. b.title .. '”', 'large', 440, 2, true)
     if #lines == 2 then lines = U.wrap('Finished “' .. b.title .. '”', 'medium', 440, 2, true) end
     for i, l in ipairs(lines) do U.center(20, 302 + (i - 1) * 27, 440, l, #lines == 2 and 'medium' or 'large', true) end
-    if took then U.center(20, 360, 440, took, 'small') end
-    U.center(20, 398, 440, s.sent and s.stars == 0 and 'Marked as finished' or s.sent and 'Your stars' or 'How many stars?', 'medium')
-    for n = 1, 5 do
-      local x = 24 + (n - 1) * 88
-      U.box(x, 434, 80, 72, 2)
-      U.star(x + 40, 470, 25, n <= (s.stars or 0))
-      if not s.sent then U.hit(x, 434, 80, 72, function() done(n) end) end
+    if took and not s.ask then U.center(20, 360, 440, took, 'small') end
+    if s.ask then
+      local ai = s.ask.level
+      U.center(20, 366, 440, 'Was the spice level right?', 'medium', true)
+      U.center(20, 398, 440, 'The AI said ' .. ai .. ': ' .. L.SPICE[ai], 'small')
+      for n = 0, 5 do U.button(24 + n * 73, 434, 67, 72, tostring(n), function() was(n) end, n == ai, 'large') end
+      U.button(24, 522, 432, 52, 'Skip', function() was() end)
+    else
+      U.center(20, 398, 440, s.sent and s.stars == 0 and 'Marked as finished' or s.sent and 'Your stars' or 'How many stars?', 'medium')
+      for n = 1, 5 do
+        local x = 24 + (n - 1) * 88
+        U.box(x, 434, 80, 72, 2)
+        U.star(x + 40, 470, 25, n <= (s.stars or 0))
+        if not s.sent then U.hit(x, 434, 80, 72, function() done(n) end) end
+      end
+      if not s.sent then U.button(24, 522, 432, 52, 'Finished, no stars', function() done(0) end) end
     end
-    if not s.sent then U.button(24, 522, 432, 52, 'Finished, no stars', function() done(0) end) end
     local x = s.next
     if x then
       local name, label, fn = x.short or x.title, nil, nil

@@ -7,7 +7,7 @@ It signs in the way KOReader's progress sync does: your NovelCheck username
 and the sync code from Kindle -> Setup -> KOReader setup.
 ]]
 
-local VERSION = "1.84.0"
+local VERSION = "1.85.0"
 local PLUGIN_DIR = (debug.getinfo(1, "S").source or ""):match("^@(.*)/[^/]*$") -- the folder this runs from
 -- A newer version that the plugin fetched by itself runs instead of this one (versions.lua). That comes before anything else: what
 -- follows here may not work any more with the KOReader of that day.

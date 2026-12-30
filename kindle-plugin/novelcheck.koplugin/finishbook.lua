@@ -1,7 +1,8 @@
 --[[
 NovelCheck plugin: finishing a book. At the end of a book (or of its story, when a sample of another book follows, or from
 NovelCheck icon > More > Finish this book…) a small window asks for stars (they go to your NovelCheck, and from there to Hardcover),
-marks the book finished in NovelCheck and in KOReader, and offers the next book of the series (series.lua).
+marks the book finished in NovelCheck and in KOReader, asks a parent whether its spice level was right, and offers the next book of
+the series (series.lua).
 It adds its functions to the NovelCheck plugin class (see main.lua).
 ]]
 
@@ -102,12 +103,48 @@ return function(NovelCheck, ctx)
             if (data.stars or 0) > 0 then
                 text = text .. "\n" .. tostring(data.stars) .. " ★"
             end
-            if type(data.next) == "table" and data.next.title and self.offerNext then
-                self:offerNext(data.next, text)
+            local function goOn(said)
+                if type(data.next) == "table" and data.next.title and self.offerNext then
+                    self:offerNext(data.next, said)
+                    return
+                end
+                UIManager:show(InfoMessage:new{ text = said })
+            end
+            if type(data.ask_level) == "table" and data.ask_level.level then
+                self:askLevel(data.ask_level, text, goOn)
                 return
             end
-            UIManager:show(InfoMessage:new{ text = text })
+            goOn(text)
         end)
+    end
+
+    -- askLevel asks whether the spice level that the AI gave a book was right (NovelCheck asks parents only). The book keeps its
+    -- level: the answers show how far the AI can be trusted.
+    function NovelCheck:askLevel(book, said, goOn)
+        local dialog
+        local function answer(text, level)
+            return { text = text, callback = function()
+                UIManager:close(dialog)
+                local code = self:request("/kosync/plugin/level", nil, json.encode{ id = book.id, level = level, skip = level == nil })
+                if code ~= 200 then
+                    self:dlog("error", "spice level: " .. tostring(code))
+                end
+                goOn(code ~= 200 and _("Could not reach NovelCheck.") or level and _("Thanks, that is noted.") or said)
+            end }
+        end
+        local others = {}
+        for n = 0, 5 do
+            if n ~= book.level then
+                table.insert(others, answer(tostring(n), n))
+            end
+        end
+        dialog = ButtonDialog:new{
+            title = said .. "\n\n" .. _("Was the spice level right?") .. "\n" .. _("The AI said") .. " " .. book.level .. ": " .. self.SPICE[book.level],
+            title_align = "center",
+            buttons = { { answer(_("Yes, it was"), book.level) }, others, { answer(_("Skip")) } },
+            tap_close_callback = function() goOn(said) end, -- a tap beside the window: not answered, asked again elsewhere
+        }
+        UIManager:show(dialog)
     end
 
     -- askAtEnd shows the stars window by itself (switch it off under NovelCheck icon > More > Settings > Automatic jobs). A book is asked about once a day

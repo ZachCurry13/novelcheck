@@ -12,7 +12,7 @@ local _ = require("gettext")
 return function(NovelCheck)
     local P, given = NovelCheck.pieces, NovelCheck.given
     local px = P.px
-    local SPICE = { [0] = _("No Romance"), _("Sweet Romance"), _("Romantic"), _("Steamy Closed-Door"), _("Explicit / Open Door"), _("Very Explicit / Erotica-Level") }
+    NovelCheck.SPICE = { [0] = _("No Romance"), _("Sweet Romance"), _("Romantic"), _("Steamy Closed-Door"), _("Explicit / Open Door"), _("Very Explicit / Erotica-Level") }
     local FORMAT = { ebook = _("ebook"), audio = _("audiobook") }
     local SIZE = 18 -- of the text
 
@@ -105,7 +105,7 @@ return function(NovelCheck)
             end
         end
         if not b.blocked then
-            say((b.level and _("Spice level") .. " " .. b.level .. ": " .. SPICE[b.level] or _("Not rated yet")) .. (b.old_rules and " " .. _("(older)") or ""), 2)
+            say((b.level and _("Spice level") .. " " .. b.level .. ": " .. plugin.SPICE[b.level] or _("Not rated yet")) .. (b.old_rules and " " .. _("(older)") or ""), 2)
         end
         local place = b.id and plugin:placeOf(b)
         if place and place.percent > 0 then

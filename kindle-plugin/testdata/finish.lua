@@ -94,3 +94,21 @@ assert(wished == 4)
 answer.next.asked = true
 P:finishBook({ md5 = '', filename = 'x', title = 'x', author = '' }, 0)
 take('message', 'High Water\nComes out in 2099. You asked for it.')
+
+-- a parent is asked whether the AI's level was right, before the next book
+answer.next, answer.ask_level = { id = 5, title = 'Night Ferry', filename = 'ferry.epub' }, { id = 7, title = 'x', level = 2 }
+P.SPICE, P.dlog = { [2] = 'Romantic' }, function() end
+P:finishBook({ md5 = '', filename = 'x', title = 'x', author = '' }, 0)
+local window = take('buttons', 'Was the spice level right?\nThe AI said 2: Romantic')
+local rows = window.buttons
+window.tap_close_callback() -- a tap beside it
+take('message', 'Read next:\nNight Ferry')
+local others = {}
+for i, b in ipairs(rows[2]) do others[i] = b.text end
+assert(table.concat(others) == '01345' and rows[1][1].text == 'Yes, it was' and rows[3][1].text == 'Skip')
+for _, x in ipairs({ { rows[1][1], 2, 'Thanks, that is noted.' }, { rows[2][4], 4, 'Thanks, that is noted.' }, { rows[3][1], nil, 'Marked finished in NovelCheck.\n5 ★' } }) do
+  x[1].callback()
+  local sent = asked[#asked]
+  assert(sent.path == '/kosync/plugin/level' and sent.body.id == 7 and sent.body.level == x[2] and sent.body.skip == (x[2] == nil))
+  take('message', x[3] .. '\n\nRead next:\nNight Ferry')
+end
