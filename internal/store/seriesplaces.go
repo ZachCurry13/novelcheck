@@ -1,8 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/zachcurry13/novelcheck/internal/titles"
 )
 
 // SettleSeries goes over what someone else's list of a series (from Hardcover) says of the books that are here, before the
@@ -14,18 +17,39 @@ func (s *Store) SettleSeries(series, author string, entries []SeriesFill) {
 	}
 	_, _ = s.DB.Exec(`DELETE FROM series_places WHERE series = ?`, series)
 	for _, e := range entries {
-		own := int64(0)
-		if e.Title != "" {
-			own = s.MatchBook(e.Title, author)
-		}
-		b, err := s.BookByID(own, nil)
-		if err != nil || author != "" && squash(lastName(b.Author)) != squash(lastName(author)) {
-			own = 0
-		} else if (b.Series != "" || s.Owned(own)) && !slices.Equal(seriesKey(b.Series), seriesKey(series)) { // AddSeriesBooks fills in the rest
-			_, _ = s.DB.Exec(`INSERT OR IGNORE INTO series_places (series, book_id, series_index) VALUES (?, ?, ?)`, series, own, e.Position)
+		own := s.listedBook(series, author, e)
+		if b, err := s.BookByID(own, nil); err == nil {
+			if in := s.Owned(own); in && !slices.Equal(seriesKey(b.Series), seriesKey(series)) || !in && b.Series != "" { // AddSeriesBooks fills in the rest
+				s.placeIn(series, own, e.Position)
+			}
 		}
 		s.settleLooked(series, e, own)
 	}
+}
+
+// listedBook is the book here that an entry of such a list means, one from the library first (0: none). The list may have the
+// series in front of the title where Calibre hasn't ("Tidewater: The Lost Logs: Low Water").
+func (s *Store) listedBook(series, author string, e SeriesFill) (found int64) {
+	if strings.TrimSpace(e.Title) == "" {
+		return 0
+	}
+	for _, title := range []string{e.Title, titles.WithoutSeries(e.Title, series, e.Position)} {
+		b, err := s.BookByID(s.MatchBook(title, author), nil)
+		if err != nil || author != "" && squash(lastName(b.Author)) != squash(lastName(author)) {
+			continue
+		}
+		if s.Owned(b.ID) {
+			return b.ID
+		}
+		found = cmp.Or(found, b.ID)
+	}
+	return found
+}
+
+// placeIn remembers where someone else's list has a book. One that was only looked up keeps its place that way when it comes
+// into the library and Calibre has no series for it.
+func (s *Store) placeIn(series string, book int64, at float64) {
+	_, _ = s.DB.Exec(`INSERT OR IGNORE INTO series_places (series, book_id, series_index) VALUES (?, ?, ?)`, series, book, at)
 }
 
 // settleLooked puts right the books that were looked up for a place of a series; own is the book with its English title (0: none).
@@ -48,6 +72,7 @@ func (s *Store) settleLooked(series string, e SeriesFill, own int64) {
 		case english:
 		case e.Title != "":
 			if id, err := s.RenameBook(l.ID, e.Title, l.Author); err == nil { // what was found under the other title is looked for again
+				s.placeIn(series, id, e.Position)
 				_ = s.LookAgain(id, true)
 				_, _ = s.DB.Exec(`UPDATE books SET cover_url = ?1 WHERE id = ?2 AND ?1 != ''`, e.CoverURL, id)
 			}

@@ -180,13 +180,18 @@ func inEnglish(rows []seriesRow) (out []SeriesEntry) {
 		for _, f := range r.foreign {
 			e.Foreign = append(e.Foreign, strings.TrimSpace(f.Title))
 		}
-		same := func(x edition) bool { return store.NormKey(x.Title, "") == store.NormKey(title, "") }
+		has := func(list []edition, title string) bool {
+			return slices.ContainsFunc(list, func(x edition) bool { return store.NormKey(x.Title, "") == store.NormKey(title, "") })
+		}
 		switch en := r.english; {
 		case len(en) > 0 && !slices.ContainsFunc(en, func(x edition) bool { return alike(x.Title, title) }):
 			e.Foreign = append(e.Foreign, title)
 			title, cover = strings.TrimSpace(en[0].Title), cmp.Or(imageURL(en[0].Image), cover)
-		case len(en) == 0 && slices.ContainsFunc(r.foreign, same) && !slices.ContainsFunc(r.unmarked, same):
+		case len(en) == 0 && has(r.foreign, title) && !has(r.unmarked, title): // an edition with no language, under a title no translation has, is the English one
 			title = ""
+			if i := slices.IndexFunc(r.unmarked, func(x edition) bool { return !has(r.foreign, x.Title) }); i >= 0 {
+				title, cover = strings.TrimSpace(r.unmarked[i].Title), cmp.Or(imageURL(r.unmarked[i].Image), cover)
+			}
 		}
 		if e.Title != "" || title == "" {
 			continue

@@ -20,13 +20,15 @@ func TestSeriesInEnglish(t *testing.T) {
 		{"position": 3, "book": {"id": 31, "title": "Maré viva"}},
 		{"position": 3, "book": {"id": 32, "title": "Spring Tide", "release_year": 2015}},
 		{"position": 4, "book": {"id": 41, "title": "Verão"}},
+		{"position": 4.5, "book": {"id": 45, "title": "Porto de papel"}},
 		{"position": 5, "book": {"id": 51, "title": "Marina"}},
 		{"position": 6, "book": {"id": 61, "title": "Low Water"}}]}]}}`
 	const eng, por, ger = `, "language": {"code3": "eng"}}`, `, "language": {"code3": "por"}}`, `, "language": {"code3": "ger"}}`
 	editions := `{"data": {"editions": [{"book_id": 11, "title": "Tidewater, The Lost Logs: Salt Letters"` + eng + `, {"book_id": 11, "title": "Cartas de sal"` + por + `,
 		{"book_id": 12, "title": "Salt Letters, a Workbook"` + eng + `, {"book_id": 21, "title": "Night Ferry", "cached_image": {"url": "https://img.example/ferry.jpg"}` + eng + `,
 		{"book_id": 21, "title": "The Night Ferry"` + eng + `, {"book_id": 21, "title": "Die Nachtfähre"` + ger + `, {"book_id": 31, "title": "Maré Viva"` + por + `,
-		{"book_id": 32, "title": "Spring Tide"` + eng + `, {"book_id": 41, "title": "Verão"` + por + `, {"book_id": 51, "title": "Marina"` + por + `,
+		{"book_id": 32, "title": "Spring Tide"` + eng + `, {"book_id": 41, "title": "Verão"` + por + `, {"book_id": 41, "title": "Verão "` + ger + `,
+		{"book_id": 45, "title": "Porto de papel"` + por + `, {"book_id": 45, "title": "The Paper Harbor", "language": null}, {"book_id": 51, "title": "Marina"` + por + `,
 		{"book_id": 51, "title": "Marina", "language": null}, {"book_id": 61, "title": " "` + eng + `, {"book_id": 61, "title": "Niedrigwasser"` + ger + `]}}`
 	languages := editions
 	answer := second
@@ -36,7 +38,7 @@ func TestSeriesInEnglish(t *testing.T) {
 		case strings.Contains(q, "search("):
 			io.WriteString(w, `{"data": {"search": {"ids": ["6", "7"]}}}`)
 		case strings.Contains(q, "editions("):
-			if !strings.Contains(q, "_in: [11, 12, 21, 31, 32, 41, 51, 61]") && !strings.Contains(q, "_in: [11, 21, 61]") {
+			if !strings.Contains(q, "_in: [11, 12, 21, 31, 32, 41, 45, 51, 61]") && !strings.Contains(q, "_in: [11, 21, 61]") {
 				t.Errorf("asked for other books: %s", q)
 			}
 			io.WriteString(w, languages)
@@ -67,11 +69,11 @@ func TestSeriesInEnglish(t *testing.T) {
 		}
 		return strings.Join(got, "; ")
 	}
-	want := "1 Salt Letters (Cartas de sal); 2 Night Ferry (Die Nachtfähre, A balsa da noite); 3 Spring Tide (Maré Viva); 4  (Verão); 5 Marina (Marina); 6 Low Water (Niedrigwasser)"
+	want := "1 Salt Letters (Cartas de sal); 2 Night Ferry (Die Nachtfähre, A balsa da noite); 3 Spring Tide (Maré Viva); 4  (Verão, Verão); 4.5 The Paper Harbor (Porto de papel); 5 Marina (Marina); 6 Low Water (Niedrigwasser)"
 	if got := ask(); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
-	if list, _ := c.SeriesBooks(context.Background(), "Tidewater: The Lost Logs", ""); len(list) != 6 || list[0].CoverURL != "https://img.example/salt.jpg" ||
+	if list, _ := c.SeriesBooks(context.Background(), "Tidewater: The Lost Logs", ""); len(list) != 7 || list[0].CoverURL != "https://img.example/salt.jpg" ||
 		list[1].CoverURL != "https://img.example/ferry.jpg" || list[1].Released != "2014-03-04" || list[2].Year != 2015 {
 		t.Errorf("covers and days: %+v", list)
 	}
@@ -85,7 +87,7 @@ func TestSeriesInEnglish(t *testing.T) {
 		{"all of it", second, editions, want, false},
 		{"cut short", strings.Replace(second, `"position": 6`, `"position": 5.5`, 1), editions, short, false},
 		{"the books refused", no, editions, plain, true},
-		{"the languages refused", second, no, "1 Salt Letters (); 2 A balsa da noite (); 3 Maré viva (); 4 Verão (); 5 Marina (); 6 Low Water ()", true},
+		{"the languages refused", second, no, "1 Salt Letters (); 2 A balsa da noite (); 3 Maré viva (); 4 Verão (); 4.5 Porto de papel (); 5 Marina (); 6 Low Water ()", true},
 	} {
 		answer, languages = x.books, x.editions
 		if got := ask(); got != x.want || refused != x.refused {

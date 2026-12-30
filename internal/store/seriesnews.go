@@ -27,9 +27,9 @@ func (s *Store) SeriesDue(name string, now time.Time) bool {
 	return true
 }
 
-// SeriesAgain takes that note back: the look-up failed.
-func (s *Store) SeriesAgain(name string) {
-	_, _ = s.DB.Exec(`DELETE FROM series_checked WHERE name = ?`, name)
+// SeriesAgain makes a series due that long from now, not in a week: Hardcover gave nothing, or not all of it.
+func (s *Store) SeriesAgain(name string, now time.Time, after time.Duration) {
+	_, _ = s.DB.Exec(`UPDATE series_checked SET checked_at = ? WHERE name = ?`, now.Add(after).Unix()-7*86400, name)
 }
 
 // SeriesAlerted reports whether someone was already told about a series' book, and notes it if not.

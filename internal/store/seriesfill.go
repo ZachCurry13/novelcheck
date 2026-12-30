@@ -29,9 +29,11 @@ func (s *Store) SeriesAuthor(series string) string {
 	return a
 }
 
-// NightstandSeries lists the series someone is reading a book of or has one of on their Nightstand.
-func (s *Store) NightstandSeries() (names []string) {
-	_ = s.DB.Select(&names, `SELECT DISTINCT b.series FROM queue_items q JOIN books b ON b.id = q.book_id WHERE q.status IN ('queued', 'reading') AND b.series != ''`)
+// FollowedSeries lists the series someone is reading a book of or has one of on their Nightstand, and those books were looked up
+// for before.
+func (s *Store) FollowedSeries() (names []string) {
+	_ = s.DB.Select(&names, `SELECT DISTINCT b.series FROM queue_items q JOIN books b ON b.id = q.book_id WHERE q.status IN ('queued', 'reading') AND b.series != ''
+		UNION SELECT b.series FROM catalog_books cb JOIN books b ON b.id = cb.book_id WHERE cb.path LIKE '`+seriesPath+`%' AND b.series != ''`)
 	return names
 }
 
@@ -100,7 +102,7 @@ func (s *Store) AddSeriesBooks(series, author string, entries []SeriesFill) (int
 		if who == "" {
 			who = e.Author
 		}
-		if id := s.MatchBook(e.Title, who); id > 0 { // already a book here: only its place in the series
+		if id := s.listedBook(series, who, e); id > 0 { // already a book here: only its place in the series
 			_, _ = s.DB.Exec(`UPDATE books SET series = CASE WHEN series = '' THEN ? ELSE series END,
 				series_index = CASE WHEN series_index = 0 THEN ? ELSE series_index END WHERE id = ?`, series, e.Position, id)
 			continue
@@ -114,6 +116,7 @@ func (s *Store) AddSeriesBooks(series, author string, entries []SeriesFill) (int
 		}
 		_, _ = s.DB.Exec(`UPDATE books SET series = ?, series_index = ?, cover_url = CASE WHEN ? != '' THEN ? ELSE cover_url END WHERE id = ?`,
 			series, e.Position, e.CoverURL, e.CoverURL, id)
+		s.placeIn(series, id, e.Position)
 		have[e.Position] = true
 		added++
 	}

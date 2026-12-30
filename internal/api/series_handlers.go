@@ -138,20 +138,21 @@ func seriesNames(books []store.SeriesBook) (names []string) {
 	return names
 }
 
-// FillSeries completes the series someone is reading or has on a Nightstand, each once a week, as "Find the missing books" does
-// for one: whoever opens the list sees what there is of the series, and what comes next.
-func (s *Server) FillSeries(ctx context.Context) {
+// FillSeries completes the series someone is reading or has on a Nightstand, and those books were looked up for before, each once
+// a week, as "Find the missing books" does for one: whoever opens the list sees what there is of the series, and what comes next.
+// It says whether Hardcover answered.
+func (s *Server) FillSeries(ctx context.Context) bool {
 	token := s.Store.RatingsToken()
 	if token == "" {
-		return
+		return true
 	}
 	c, added := &hardcover.Client{Token: token, URL: hardcoverURL}, 0
 	defer func() {
 		if added > 0 {
-			log.Printf("hardcover: %d missing books found for the series on the Nightstands", added)
+			log.Printf("hardcover: %d missing books found for the series someone follows", added)
 		}
 	}()
-	for _, name := range s.Store.NightstandSeries() {
+	for _, name := range s.Store.FollowedSeries() {
 		_, books, err := s.Store.SeriesInOrder(name, nil)
 		if err != nil {
 			continue
@@ -164,11 +165,12 @@ func (s *Server) FillSeries(ctx context.Context) {
 			author := s.Store.SeriesAuthor(n)
 			entries, err := c.SeriesBooks(ctx, n, author)
 			s.noteSeries(err)
-			if err != nil {
-				s.Store.SeriesAgain(due) // with the next round, not in a week
-				if !errors.Is(err, hardcover.ErrLanguages) {
-					return
-				}
+			switch {
+			case errors.Is(err, hardcover.ErrLanguages):
+				s.Store.SeriesAgain(due, time.Now(), 24*time.Hour)
+			case err != nil:
+				s.Store.SeriesAgain(due, time.Now(), 0)
+				return false
 			}
 			fills := seriesFills(entries)
 			s.Store.SettleSeries(n, author, fills)
@@ -178,6 +180,7 @@ func (s *Server) FillSeries(ctx context.Context) {
 			added += more
 		}
 	}
+	return true
 }
 
 // noteSeries keeps what Hardcover last said when it didn't give a series' books, for the bug log ("" once it does).

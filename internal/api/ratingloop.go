@@ -161,7 +161,9 @@ func (s *Server) RatingLoop(ctx context.Context) {
 			s.Store.RecheckBlurbs(s.foreign)
 			_ = s.Store.SetSetting(hcBlurbsKey, "1")
 		}
-		s.FillSeries(ctx)
+		if !s.FillSeries(ctx) {
+			wait = time.Hour
+		}
 		s.FillDays(ctx)
 		if n := s.FillRatings(ctx, 800); n > 0 {
 			log.Printf("hardcover ratings: %d books rated", n)
