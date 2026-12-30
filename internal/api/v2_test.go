@@ -118,6 +118,17 @@ func TestDisagreeAndAccuracy(t *testing.T) {
 	}
 	recent, _ := acc["recent"].([]any)
 	fid := int64(recent[0].(map[string]any)["id"].(float64))
+	admin.do("POST", "/api/admin/users", map[string]any{"username": "parent", "password": "parentpass1", "role": "editor"}, true)
+	parent := login(t, srv, "parent", "parentpass1") // Home sends every parent to the page; an admin decides
+	for _, x := range []struct {
+		who          *client
+		method, path string
+		want         int
+	}{{parent, "GET", "", 200}, {parent, "POST", "/" + itoa(fid) + "/use", 403}, {kid, "GET", "", 403}} {
+		if res, _ := x.who.do(x.method, "/api/admin/accuracy"+x.path, nil, x.method == "POST"); res.StatusCode != x.want {
+			t.Errorf("%s accuracy%s: %d, want %d", x.method, x.path, res.StatusCode, x.want)
+		}
+	}
 	if res, _ := admin.do("POST", "/api/admin/accuracy/"+itoa(fid)+"/use", nil, true); res.StatusCode != 200 {
 		t.Fatalf("use: %d", res.StatusCode)
 	}

@@ -10,8 +10,8 @@ import (
 )
 
 // A grown-up's own level for a book: "I disagree" on its page, and the answer to "Was the spice level right?" once they have read
-// it (store.LevelsToAsk). It is kept next to what the AI said, and the Accuracy page (admins) scores the AI against these. It does
-// not change the book's level by itself; an admin decides.
+// it (store.LevelsToAsk). It is kept next to what the AI said, and the Accuracy page scores the AI against these. It does not change
+// the book's level by itself; an admin decides.
 
 // levelAnswer is what someone says of a book's level.
 type levelAnswer struct {
@@ -80,7 +80,7 @@ func (s *Server) giveLevel(u *store.User, a levelAnswer) (int, error) {
 	return http.StatusOK, nil
 }
 
-// handleAccuracy: GET /api/admin/accuracy, how each model did against people's levels, the newest answers, and books the admin has
+// handleAccuracy: GET /api/admin/accuracy, how each model did against people's levels, the newest answers, and books this parent has
 // read and could say more about.
 func (s *Server) handleAccuracy(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"models": s.Store.Accuracy(), "recent": s.Store.RecentFeedback(40),

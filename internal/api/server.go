@@ -231,6 +231,7 @@ func (s *Server) Router() http.Handler {
 				r.Delete("/notes/{id}", s.handleDeleteNote)
 
 				r.With(s.cached).Get("/admin/status", s.handleAdminStatus)
+				r.Get("/admin/accuracy", s.handleAccuracy) // 2.0: how the AI did against people's own levels
 				r.Get("/admin/calibre/duplicates", s.handleDuplicates)
 				r.Get("/admin/calibre/duplicates/details", s.handleDuplicateDetails)
 				r.With(s.cached).Get("/admin/same-books", s.handleSamePairs)
