@@ -16,7 +16,8 @@ Readest, which still make the same write calls we do.
 | `me { user_books(where book_id) }` | `FindUserBook` | your entry for a book |
 | `insert_user_book`, `update_user_book` (status, rating) | `Push`, `SetRating` | push status and stars |
 | `insert_user_book_read`, `update_user_book_read` | `Push` | push progress and finish date |
-| `search(query_type: "Series")` then `series(where id in)` with `book_series` | `SeriesBooks` | Find the missing books; once a week for the series on the Nightstands |
+| `search(query_type: "Series")` then `series(where id in)` with `book_series` | `SeriesBooks` | Find the missing books; once a week for the series on the Nightstands and those with looked-up books |
+| `editions(where book_id in) { book_id title cached_image language { code3 } }` | `languages` | which titles of a series' books are English, 20 books at a time |
 | `books(where id in) { id release_date }` | `Released` | when a series' books came out, a hundred at a time: the order to read them in |
 | `search(query_type: "Book")` then `books(where id in)` | `FindEditionByTitle` | books without an ISBN (exact title and author only) (1.60) |
 | `me { goals }` | `Goals` | reading challenge in Wrapped (1.60) |

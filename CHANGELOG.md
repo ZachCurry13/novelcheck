@@ -4,6 +4,31 @@ All notable changes to NovelCheck. Newest first. Each `## [x.y.z]` section
 becomes the release notes for that version and is shown in the app under
 **What's new**.
 
+## [2.1.115]
+
+### 📚 Series
+- **English titles, in every series this time.** 2.1.114 was meant to replace the foreign titles in a series' list, but asked Hardcover for all languages in one large question, and where that failed the old titles stayed without a word. NovelCheck now asks in small questions, asks again when Hardcover doesn't answer, and says why in the server's report.
+- **Every series with books that were looked up is gone over,** not only those on a Nightstand.
+- **Your own books stand where they belong.** A novella from your library takes the place of the one that was looked up, also when Calibre has no series for it, or when Hardcover puts the name of the series in front of its title. It is no longer listed a second time as missing.
+- There is nothing to do for it, and no need to scan the library again. With a Hardcover connection the lists put themselves right in the first half hour after the update.
+
+### 📥 Adding books
+- **A program's code is no title.** A file that calls itself "p19x0yk42s7qq3m81d" gets its title from the file's name when you add it. Books that came in under such a code before are read, and get the title their own pages print. {admin}
+- **"[The Lost Logs 04.3] Low Water" is "Low Water".** The series and the number in brackets become its place in the series.
+- **A book gets its series and number from the name of its file** when the library has that series and nothing else says it.
+- **A novella isn't renamed to the first book of its series any more.** Some files only print the name of the series, and that is often the title of the first book. NovelCheck now leaves a book alone when its new title would be that of another book in the library. {admin}
+
+### 🌶️ Was the spice level right?
+- **NovelCheck asks once you have read a book that the AI rated:** when you finish it in NovelCheck's own reader, in the Kindle app, in KOReader or on an Xteink, and on **Home** for a month. Say yes, or tap the level you would give it. **Skip**, and it isn't asked again. {admin}
+- **Your answers show how far the AI can be trusted.** They are counted under **How accurate are the ratings?**, for each AI model, and that page also asks about books you read long ago. A book keeps its level until an admin uses yours. {admin}
+- **Every parent can open that page.** Home linked to it for all of them, but it only opened for admins. {admin}
+
+### 🗂 Duplicates
+- **"Remove" works for a copy with another title.** After two entries with different titles were joined into one book, NovelCheck refused to remove the extra one from Calibre and said that the Content server uses another library. {admin}
+
+### 📱 The apps
+- **KOReader plugin 1.85.0, Kindle app 1.37.0 and Xteink app 1.5.0** bring the question at the end of a book. The Kindle app updates itself when you open it. The Xteink app is fetched with a sync, and you install it from All Files. The plugin brings the new version by itself if it is at 1.84.0; an older one needs **More > Settings > Update** once.
+
 ## [2.1.114]
 
 ### 🔖 Your place in a book

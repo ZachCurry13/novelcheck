@@ -60,8 +60,9 @@ Three tabs at the top.
 **Device:**
 
 - **Finish this book…** (while a book is open) marks it finished in NovelCheck and KOReader, with stars if you like. The same
-  window comes by itself at the end of a book, and where the story ends when a sample of another book follows. It then offers
-  the next book of the series, or to ask for it when the library doesn't have it.
+  window comes by itself at the end of a book, and where the story ends when a sample of another book follows. It asks a parent
+  whether the AI's spice level was right (the answer is kept in NovelCheck; the book keeps its level). It then offers the next
+  book of the series, or to ask for it when the library doesn't have it.
 - **On this Kindle** (**On this device** elsewhere): the books here with your progress. Tap one to open or delete it.
 - **Sync now** does what NovelCheck asked this e-reader to do, and sends its books, highlights and reading statistics.
 - **Back up now**, see below. **Restore from NovelCheck…** brings back files that are missing here from the backup. It never
