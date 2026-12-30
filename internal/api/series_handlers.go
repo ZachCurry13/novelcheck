@@ -158,7 +158,7 @@ func (s *Server) FillSeries(ctx context.Context) bool {
 			continue
 		}
 		for _, n := range seriesNames(books) {
-			due := "titles: " + strings.ToLower(n)
+			due := "places: " + strings.ToLower(n)
 			if !s.Store.SeriesDue(due, time.Now()) {
 				continue
 			}

@@ -105,7 +105,7 @@ func TestOwnBooksTakeTheirPlaces(t *testing.T) {
 		{"book_id": 3, "title": "Maré Viva", "language": {"code3": "por"}}, {"book_id": 4, "title": "O Guarda do Farol", "language": {"code3": "por"}}, {"book_id": 4, "title": "The Lantern Keeper"}]}}`
 	server.FillSeries(context.Background())
 	want("not asked again the same day", before+arrived)
-	const due = "titles: tidewater: the lost logs"
+	const due = "places: tidewater: the lost logs"
 	if st.SeriesDue(due, time.Now().Add(23*time.Hour)) || !st.SeriesDue(due, time.Now().Add(25*time.Hour)) {
 		t.Error("the languages are asked for again after a day")
 	}

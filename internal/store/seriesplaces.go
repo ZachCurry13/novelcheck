@@ -19,7 +19,10 @@ func (s *Store) SettleSeries(series, author string, entries []SeriesFill) {
 	for _, e := range entries {
 		own := s.listedBook(series, author, e)
 		if b, err := s.BookByID(own, nil); err == nil {
-			if in := s.Owned(own); in && !slices.Equal(seriesKey(b.Series), seriesKey(series)) || !in && b.Series != "" { // AddSeriesBooks fills in the rest
+			// A library book's series may be one that was only written here, which the next reading of Calibre empties: where the
+			// number is the list's, the place is kept as well. Another number in this series is Calibre's own.
+			other := !slices.Equal(seriesKey(b.Series), seriesKey(series))
+			if in := s.Owned(own); in && (other || b.SeriesIndex == e.Position) || !in && b.Series != "" { // AddSeriesBooks fills in the rest
 				s.placeIn(series, own, e.Position)
 			}
 		}
