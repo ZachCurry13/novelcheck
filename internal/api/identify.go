@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -39,10 +40,14 @@ func printedIn(text, title string) bool {
 	return len(t) >= 3 && strings.Contains(norm(text), t)
 }
 
-// looksOff says whether a title looks like a file name or junk.
+var codeWord = regexp.MustCompile(`^\S*[a-z]\S*\d\S*[a-z]\S*\d\S*$`)
+
+// looksOff says whether a title looks like a file name or junk, such as a program's own code for the file
+// (IdentifyCandidates in internal/store looks for the same).
 func looksOff(title string) bool {
 	l := strings.ToLower(strings.TrimSpace(title))
-	return l == "" || l == "unknown" || l == "untitled" || strings.Contains(l, "_") || strings.Contains(l, "oceanofpdf") || strings.Contains(l, ".epub")
+	return l == "" || l == "unknown" || l == "untitled" || strings.Contains(l, "_") || strings.Contains(l, "oceanofpdf") || strings.Contains(l, ".epub") ||
+		len(l) >= 15 && codeWord.MatchString(l)
 }
 
 func authorUnknown(a string) bool {
@@ -104,6 +109,13 @@ func (s *Server) nameFromPages(ctx context.Context, bookID int64) bool {
 			}
 		}
 	}
+	author := b.Author
+	if authorUnknown(author) {
+		author = ident.Author
+	}
+	if s.anothers(b.ID, ident.Title, author) { // two books must not become one by a name: pages may only print that of the series
+		return false
+	}
 	calibreID := 0
 	copies, _ := s.Store.BookCopies(bookID)
 	for _, c := range copies {
@@ -153,9 +165,9 @@ func (s *Server) IdentifyLoop(ctx context.Context) {
 		case <-time.After(wait):
 		}
 		wait = 6 * time.Hour
-		if s.Store.Setting(identifyPagesKey) != "1" { // the pages of many files were missed before (2.1.114)
+		if s.Store.Setting(identifyPagesKey) != "2" { // a file may only have named its series before (2.1.115)
 			s.Store.ForgetUnsaid()
-			_ = s.Store.SetSetting(identifyPagesKey, "1")
+			_ = s.Store.SetSetting(identifyPagesKey, "2")
 		}
 		if s.identifyOn() {
 			s.identifyOnce(ctx, 15, 10)

@@ -44,6 +44,8 @@ var (
 	labelLead = regexp.MustCompile(`(?i)^` + label + `\s*` + number + `(?:\s*(?:` + dash + `|[_.:)])\s*|\s+)`)
 	// "Title (Series, #2)", "Title (Series Book 2)", "Title [Book 2 of 3]".
 	parenTail = regexp.MustCompile(`(?i)\s*[(\[]\s*(?:([^()\[\]]*?)[\s,;:–—-]*)?(?:#|\b` + label + `|\bno\.)\s*` + number + `(?:\s+of\s+\w+)?\s*[)\]]\s*$`)
+	// "[Series 04.3] Title", "[Series 2] - Title": how some programs name files.
+	bracketLead = regexp.MustCompile(`(?i)^[(\[]\s*([^()\[\]]*?\pL[^()\[\]]*?)(?:[\s,:]+` + label + `)?[\s,#]+(` + digits + `)\s*[)\]]\s*(?:` + dash + `\s*)?`)
 	// "Title, Book 2", "Title: Book Two", "Title - Vol 2".
 	labelTail = regexp.MustCompile(`(?i)(?:\s*[,:;]|\s+` + dash + `)\s*` + label + `\s*` + number + `\s*$`)
 	spaces    = regexp.MustCompile(`\s+`)
@@ -71,7 +73,9 @@ func Parse(raw string) Parsed {
 	}
 	out := Parsed{Title: title}
 	rest := title
-	if m := parenTail.FindStringSubmatch(rest); m != nil && hasLetter(rest[:len(rest)-len(m[0])]) {
+	if m := bracketLead.FindStringSubmatch(rest); m != nil && hasLetter(rest[len(m[0]):]) {
+		rest, out.Series, out.Index = rest[len(m[0]):], strings.TrimRight(m[1], " ,;:-–—"), toNumber(m[2])
+	} else if m := parenTail.FindStringSubmatch(rest); m != nil && hasLetter(rest[:len(rest)-len(m[0])]) {
 		rest, out.Index = rest[:len(rest)-len(m[0])], toNumber(m[2])
 		out.Series = strings.Trim(m[1], " ,;:-–—")
 	} else if m := labelTail.FindStringSubmatch(rest); m != nil && hasLetter(rest[:len(rest)-len(m[0])]) {

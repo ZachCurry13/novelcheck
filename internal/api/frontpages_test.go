@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/zachcurry13/novelcheck/internal/deepread"
 	"github.com/zachcurry13/novelcheck/internal/store"
 )
 
@@ -42,6 +43,40 @@ func TestNoRenameOnAGuess(t *testing.T) {
 	real := b.have("The Far Shore", "Tomas Reed", "", "", 0, "NIGHT FERRY<br/>Lena Voss", "")
 	if b.s.nameFromPages(context.Background(), real) || b.shelf.books[1]["title"] != "The Far Shore" {
 		t.Errorf("a real title went for one that Hardcover does not have: %v", b.shelf.books[1])
+	}
+}
+
+// A file may only say whose world it is: what it calls itself, or all that its pages say, is the name of the series, the title of the
+// first book. No book gets the title of another one here that way, unless both hold the same text.
+func TestTheNameOfASeriesIsNoTitle(t *testing.T) {
+	const code = "q27k4ab8s91mvvx3cd0pqrz5t6"
+	b := newConfirmBench(t)
+	text := b.text
+	b.text = wordsOf(1)
+	b.have("Tidewater", "Mara Ellison", "", "Tidewater", 1, "TIDEWATER<br/>Mara Ellison", "")
+	b.label, b.text = "Tidewater", wordsOf(2)
+	ferry := b.have("Night Ferry", "Mara Ellison", "", "", 0, "TIDEWATER<br/>THE LOST LOGS<br/>NIGHT FERRY<br/>Mara Ellison", "")
+	book, _ := b.s.Store.BookByID(ferry, nil)
+	if _, _, said := b.s.FixWrongFile(context.Background(), book); said != deepread.FileAgrees {
+		t.Errorf("both titles are on the title page: %v", said)
+	}
+	b.label = ""
+	gap, _ := b.s.Store.UpsertBook("Low Water", "Mara Ellison", "", "")
+	list, _ := b.s.Store.EnsureCatalog(store.LookedUpCatalog, "custom")
+	_ = b.s.Store.AddCopy(list, gap, "series:Low Water", "list", "") // on the series page, not in the library
+	for _, x := range []struct {
+		what, pages, says, text, want string
+	}{
+		{"only the series' name", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(3), code},
+		{"the same text", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(1), "Tidewater"},
+		{"a book that is only known of", "TIDEWATER<br/>LOW WATER<br/>Mara Ellison", "Low Water", text, "Low Water"},
+	} {
+		b.answer, b.text = `{"title": "`+x.says+`", "author": "Mara Ellison", "certain": true}`, x.text
+		id := b.have(code, "Mara Ellison", "", "", 0, x.pages, "")
+		if done := b.s.nameFromPages(context.Background(), id); done != (x.want != code) || b.shelf.books[len(b.shelf.books)-1]["title"] != x.want {
+			t.Errorf("%s: %v, %v", x.what, done, b.shelf.books[len(b.shelf.books)-1])
+		}
+		_, _ = b.s.Store.DB.Exec(`DELETE FROM books WHERE id = ?`, id)
 	}
 }
 

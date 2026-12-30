@@ -11,9 +11,9 @@ import (
 )
 
 // checkUpload asks Hardcover about a Calibre book that was just added from a file called name, and saves what is sure. The answer's
-// status is "matched" (checked, and fixed where needed), "named" (the file calls itself by its place in a series only, so the title
-// comes from its name), "unsure" (with a guess for a person to confirm) or "unchecked" (Hardcover isn't connected or didn't answer:
-// the book is in with the file's own details).
+// status is "matched" (checked, and fixed where needed), "named" (what the file calls itself is only its place in a series, or no
+// title at all, so the title comes from its name), "unsure" (with a guess for a person to confirm) or "unchecked" (Hardcover isn't
+// connected or didn't answer: the book is in with the file's own details).
 func (s *Server) checkUpload(ctx context.Context, cal *calibresrv.Client, id int, name string) map[string]any {
 	out := map[string]any{"calibre_id": id, "status": "unchecked"}
 	defer s.syncSoon(nil) // NovelCheck reads Calibre again so the book shows up
@@ -26,7 +26,9 @@ func (s *Server) checkUpload(ctx context.Context, cal *calibresrv.Client, id int
 	inName := titleInName(name, d.Title, author)
 	info, sure, err := s.askHardcover(ctx, readings(name, d.Title, author), d.Identifiers["isbn"])
 	_, series, number := titles.SeriesInName(name)
-	named := inName != "" && titles.OnlyPlace(d.Title, series, number)
+	spelled, only := s.Store.SeriesSpelled(series), titles.OnlyPlace(d.Title, series, number)
+	placed := only || series != "" && sameWriter(s.Store.SeriesAuthor(spelled), author) // the file says so as well, or the library has that series
+	named := inName != "" && (only || looksOff(d.Title) && (placed || series == ""))
 	switch {
 	case sure:
 		out["status"] = "matched"
@@ -43,10 +45,13 @@ func (s *Server) checkUpload(ctx context.Context, cal *calibresrv.Client, id int
 	if !sure {
 		info = hardcover.BookInfo{}
 		if named {
-			info.Title, info.Series, info.Position = inName, s.Store.SeriesSpelled(series), number
+			info.Title = inName
 		} else if inName != "" && s.Store.Owned(s.Store.MatchBook(d.Title, author)) {
 			info.Title = inName // the library has another book with the title inside this file: they must not become one
 		}
+	}
+	if placed && info.Series == "" {
+		info.Series, info.Position = spelled, number
 	}
 	fixed := s.applyUploadMatch(ctx, cal, id, d, info)
 	out["title"], out["authors"], out["fixed"] = d.Title, d.Authors, fixed

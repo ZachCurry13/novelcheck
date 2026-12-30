@@ -59,7 +59,7 @@ function say(row, name, r) {
   if (r.status === "matched") {
     li.innerHTML = `✓ <b>${t}</b> added${r.fixed?.length ? ` <span class="text-xs text-slate-400">(checked with Hardcover; fixed the ${esc(r.fixed.join(", "))})</span>` : ` <span class="text-xs text-slate-400">(checked with Hardcover)</span>`}`;
   } else if (r.status === "named") {
-    li.innerHTML = `✓ <b>${t}</b> added <span class="text-xs text-slate-400">(the title comes from the file's name; inside, the file only says its place in the series)</span>`;
+    li.innerHTML = `✓ <b>${t}</b> added <span class="text-xs text-slate-400">(the title comes from the file's name, as there is no real one inside)</span>`;
   } else if (r.status === "unsure") {
     const g = r.guess || {};
     li.innerHTML = `<p>⚠ <b>${t}</b> added, but Hardcover couldn't be sure what it is. ${g.from ? "The title in the file's name is filled in:" : g.title ? "Its best guess is filled in:" : "Type its title and author:"}</p>

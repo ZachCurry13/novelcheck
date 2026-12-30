@@ -3,6 +3,7 @@ package api
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -42,11 +43,13 @@ type confirmBench struct {
 	asked  string // what it was asked last
 	hc     string // the editions Hardcover has, as JSON
 	about  string // the description Open Library has of "Low Water", whatever is asked
+	label  string // what the next file calls itself ("" = the title it gets in Calibre)
+	text   string // the text of the next file
 	mux    http.Handler
 }
 
 func newConfirmBench(t *testing.T) *confirmBench {
-	b := &confirmBench{T: t, dir: t.TempDir(), shelf: &shelfCalibre{}}
+	b := &confirmBench{T: t, dir: t.TempDir(), shelf: &shelfCalibre{}, text: strings.Repeat("The boat came in before the light. ", 20)}
 	out := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		switch {
@@ -115,12 +118,12 @@ func (b *confirmBench) have(title, author, isbn, series string, number float64, 
 	z := zip.NewWriter(&buf)
 	for name, body := range map[string]string{
 		"META-INF/container.xml": `<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>`,
-		"b.opf": `<package xmlns:dc="x"><metadata><dc:title>` + title + `</dc:title><dc:creator>` + author + `</dc:creator></metadata><manifest>
+		"b.opf": `<package xmlns:dc="x"><metadata><dc:title>` + cmp.Or(b.label, title) + `</dc:title><dc:creator>` + author + `</dc:creator></metadata><manifest>
 			<item id="titlepage" href="t.xhtml" media-type="application/xhtml+xml"/><item id="copyright" href="c.xhtml" media-type="application/xhtml+xml"/>
 			<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="titlepage"/><itemref idref="copyright"/><itemref idref="a"/></spine></package>`,
 		"t.xhtml": `<html><body><p>` + titlePage + `</p></body></html>`,
 		"c.xhtml": `<html><body><p>` + copyright + `</p></body></html>`,
-		"a.xhtml": `<html><body><p>` + strings.Repeat("The boat came in before the light. ", 20) + `</p></body></html>`,
+		"a.xhtml": `<html><body><p>` + b.text + `</p></body></html>`,
 	} {
 		f, _ := z.Create(name)
 		_, _ = io.WriteString(f, body)

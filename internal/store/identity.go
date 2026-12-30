@@ -34,8 +34,10 @@ func (s *Store) IdentityOf(bookID int64) (Identity, bool) {
 	return id, true
 }
 
-// ForgetUnsaid has the books whose pages did not say what they are read again.
-func (s *Store) ForgetUnsaid() { _, _ = s.DB.Exec(`DELETE FROM book_identity WHERE title = ''`) }
+// ForgetUnsaid has the books read again whose pages did not say what they are, or said something else than their title.
+func (s *Store) ForgetUnsaid() {
+	_, _ = s.DB.Exec(`DELETE FROM book_identity WHERE title = '' OR title != (SELECT b.title FROM books b WHERE b.id = book_id)`)
+}
 
 // IdentifyCandidates are library books with a title that looks like a file name or junk, or that Hardcover was asked about and
 // does not know, that were not read yet, newest first. The caller keeps those that have an EPUB.
@@ -44,7 +46,8 @@ func (s *Store) IdentifyCandidates(limit int) []int64 {
 	_ = s.DB.Select(&ids, `SELECT b.id FROM books b WHERE `+ownedCond+` AND NOT `+discoverOnlyCond+`
 		AND NOT EXISTS (SELECT 1 FROM book_identity i WHERE i.book_id = b.id AND (i.title != '' OR i.at > ?))
 		AND ((b.hc_id = 0 AND b.hc_rated_at > 0) OR b.title LIKE '%\_%' ESCAPE '\' OR LOWER(b.title) LIKE '%oceanofpdf%'
-			OR LOWER(b.title) LIKE '%.epub%' OR LOWER(b.title) IN ('unknown', 'untitled', ''))
+			OR LOWER(b.title) LIKE '%.epub%' OR LOWER(b.title) IN ('unknown', 'untitled', '')
+			OR LENGTH(b.title) >= 15 AND b.title NOT LIKE '% %' AND LOWER(b.title) GLOB '*[a-z]*[0-9]*[a-z]*[0-9]*')
 		ORDER BY b.id DESC LIMIT ?`, time.Now().Add(-30*24*time.Hour).Unix(), limit)
 	return ids
 }

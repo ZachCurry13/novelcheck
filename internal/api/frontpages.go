@@ -36,6 +36,9 @@ func (s *Server) pagesSay(ctx context.Context, bookID int64, fm epub.FrontMatter
 		is.ISBN = fm.ISBNs[0]
 	}
 	label := !looksOff(fm.Title) && !authorUnknown(fm.Author) && printedIn(front, fm.Title)
+	if b, err := s.Store.BookByID(bookID, nil); label && err == nil && !looksOff(b.Title) && printedIn(fm.TitlePage, b.Title) && s.anothers(bookID, fm.Title, fm.Author) {
+		fm.Title = b.Title // the title page has both, and the file calls itself by the name of its series, the title of the first book
+	}
 	text := front + "\n" + fm.Opening
 	if strings.TrimSpace(text) != "" && (afresh || !label) {
 		var got llm.Identity
@@ -61,6 +64,12 @@ func (s *Server) pagesSay(ctx context.Context, bookID int64, fm epub.FrontMatter
 		return is, info, "", nil
 	}
 	return is, info, by, err
+}
+
+// anothers says whether another book of the library has that title, and not because it is the same one a second time.
+func (s *Server) anothers(bookID int64, title, author string) bool {
+	id := s.Store.LibraryBookByKey(store.NormKey(title, author))
+	return id != 0 && id != bookID && s.Store.Owned(id) && !s.sameFiles(bookID, id)
 }
 
 // hcCalls says whether Hardcover has the book under such a title.

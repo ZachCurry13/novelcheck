@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,9 +19,23 @@ import (
 )
 
 func TestIdentifyHelpers(t *testing.T) {
-	for title, want := range map[string]bool{"_OceanofPDF.com_My_Merry_Mistake": true, "Unknown": true, "x.epub": true, "Emma": false, "The Gunslinger": false} {
+	conn, err := db.OpenDSN("file:looksoff?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	st := &store.Store{DB: conn}
+	cat, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
+	for title, want := range map[string]bool{"_OceanofPDF.com_My_Merry_Mistake": true, "Unknown": true, "x.epub": true, "Emma": false, "The Gunslinger": false,
+		"q27k4ab8s91mvvx3cd0pqrz5t6": true, "8f14e45f-ceea-467f-a0e6-7d5b1c2a3f40": true, "Fahrenheit451": false, "Antidisestablishmentarianism": false, "Area 51 and Unit 731 in 1945": false} {
 		if looksOff(title) != want {
 			t.Errorf("looksOff(%q) = %v", title, !want)
+		}
+		id, _ := st.UpsertBook(title, "Mara Ellison", "", "")
+		_, _ = conn.Exec(`UPDATE books SET title = ? WHERE id = ?`, title, id)
+		_ = st.AddCopy(cat, id, "/c/"+title, "epub", title)
+		if got := slices.Contains(st.IdentifyCandidates(50), id); got != want {
+			t.Errorf("%q: its pages are read %v", title, got)
 		}
 	}
 	if !printedIn("... THE GUNSLINGER by Stephen King ...", "The Gunslinger") || printedIn("a story about a cat", "The Gunslinger") {

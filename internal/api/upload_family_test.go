@@ -100,10 +100,10 @@ func TestUploadIsCheckedWithHardcover(t *testing.T) {
 	}
 }
 
-// A file that only calls itself by its place in a series gets its title from its name, and the series as the library writes it.
+// A file that only calls itself by its place in a series, or by a program's code, gets its title from its name. The place in a series
+// that the name gives counts when the file says so too or the library has that series, spelled as it is there.
 func TestUploadNamedByTheFilesName(t *testing.T) {
-	cal := &fakeCalibreDetails{book: map[string]any{"title": "The Lost Logs # 10", "authors": "Mara Ellison", "series": "", "series_index": 1.0,
-		"tags": []string{}, "comments": "", "identifiers": map[string]string{}}}
+	cal := &fakeCalibreDetails{book: map[string]any{"authors": "Mara Ellison", "tags": []string{}, "comments": "", "identifiers": map[string]string{}}}
 	cs := cal.serve(t)
 	srv, st := setup(t)
 	admin := login(t, srv, "admin", "adminpass1")
@@ -112,12 +112,28 @@ func TestUploadNamedByTheFilesName(t *testing.T) {
 	if _, err := st.UpsertCalibreBook(cat, store.CalibreEntry{ExtID: "9", Title: "Salt Letters", Authors: "Mara Ellison", Series: "Tidewater: The Lost Logs", SeriesIndex: 1}); err != nil {
 		t.Fatal(err)
 	}
-	body, ct := multipartBody(nil, [][2]string{{"Tidewater_The_Lost_Logs_10_Low_Water_-_Mara_Ellison.epub", "PK"}})
-	code, out := postForm(t, admin, "/api/upload/ebook", body, ct)
-	if code != 200 || out["status"] != "named" || out["title"] != "Low Water" {
-		t.Errorf("%d %v", code, out)
-	}
-	if b := cal.book; b["title"] != "Low Water" || b["series"] != "Tidewater: The Lost Logs" || b["series_index"] != 10.0 {
-		t.Errorf("in Calibre: %v", b)
+	const logs, code = "Tidewater: The Lost Logs", "q27k4ab8s91mvvx3cd0pqrz5t6"
+	for _, c := range []struct {
+		name, inside         string
+		status, title, serie string
+		number               float64
+	}{
+		{"Tidewater_The_Lost_Logs_10_Low_Water_-_Mara_Ellison.epub", "The Lost Logs # 10", "named", "Low Water", logs, 10},
+		{"Harbor_Lights_10_Low_Water_-_Mara_Ellison.epub", "Harbor Lights 10", "named", "Low Water", "Harbor Lights", 10},
+		{"Tidewater_The_Lost_Logs_11_Night_Ferry_-_Mara_Ellison.epub", code, "named", "Night Ferry", logs, 11},
+		{"Mara Ellison - Night Ferry.epub", code, "named", "Night Ferry", "", 1},
+		{"Tidewater_The_Lost_Logs_12_Spring_Tide_-_Mara_Ellison.epub", "Spring Tide", "unchecked", "Spring Tide", logs, 12},
+		{"Pier_51_Night_Ferry_-_Mara_Ellison.epub", code, "unchecked", code, "", 1}, // the title may well be "Pier 51 Night Ferry"
+		{"Pier_51_Night_Ferry_-_Mara_Ellison.epub", "Night Ferry", "unchecked", "Night Ferry", "", 1},
+	} {
+		cal.book["title"], cal.book["series"], cal.book["series_index"] = c.inside, "", 1.0
+		body, ct := multipartBody(nil, [][2]string{{c.name, "PK"}})
+		code, out := postForm(t, admin, "/api/upload/ebook", body, ct)
+		if code != 200 || out["status"] != c.status || out["title"] != c.title {
+			t.Errorf("%s (%s): %d %v", c.name, c.inside, code, out)
+		}
+		if b := cal.book; b["title"] != c.title || b["series"] != c.serie || b["series_index"] != c.number {
+			t.Errorf("%s (%s) in Calibre: %v", c.name, c.inside, b)
+		}
 	}
 }
