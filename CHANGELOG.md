@@ -8,6 +8,7 @@ becomes the release notes for that version and is shown in the app under
 
 ### 📚 Series
 - **A book no longer drops out of its series' list.** After 2.1.115, a book of yours that Calibre has no series for could disappear from the list once Calibre was read again. It keeps its place now, and every series is gone over once more after the update.
+- **✓ Read, ▶ Reading and Nightstand are in the same spot on every book** of a series: the top right of its card, not after the other labels. Long titles show in full there.
 
 ## [2.1.115]
 

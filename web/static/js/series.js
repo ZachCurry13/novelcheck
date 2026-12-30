@@ -52,7 +52,7 @@ async function renderOne(view, state, name) {
   const read = data.books.filter((b) => b.my_status === "finished").length;
   const here = data.books.filter((b) => b.owned).length;
   const status = (b) => ({ finished: `<span class="chip-none">✓ Read</span>`, reading: `<span class="chip-busy">▶ Reading</span>`,
-    queued: `<span class="chip-cat">On your Nightstand</span>` })[b.my_status] || "";
+    queued: `<span class="chip-cat">Nightstand</span>` })[b.my_status] || "";
   view.innerHTML = `${shelfTabsHTML("series")}
     <a href="#/series" class="mb-2 inline-block text-sm text-slate-400 hover:text-white">← All series</a>
     <h1 class="page-title">${esc(data.name)}</h1>
@@ -66,11 +66,13 @@ async function renderOne(view, state, name) {
           <span class="w-8 shrink-0 pt-1 text-center font-semibold text-slate-400">${b.order}</span>
           <button type="button" data-open class="shrink-0">${coverImg(b.id, "h-20 w-14")}</button>
           <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-start justify-between gap-2"><div class="min-w-0 space-y-1">
             ${b.id === data.next ? `<p class="text-xs font-medium text-indigo-300">Next up</p>` : ""}
             ${b.also ? `<p class="text-xs text-slate-400">${esc(b.also)}</p>` : ""}
-            <button type="button" data-open class="text-left font-semibold leading-snug line-clamp-2">${esc(b.short || b.title)}</button>
+            <button type="button" data-open class="text-left font-semibold leading-snug">${esc(b.short || b.title)}</button>
             <p class="truncate text-xs text-slate-400">${esc(b.author || "")}</p>
-            <div class="flex flex-wrap gap-1">${classChip(b)} ${novellaChip(b)} ${contentIcons(b)} ${status(b)} ${b.missing ? `<span class="chip-pending">${esc(b.missing)}</span>` : ""}</div>
+            </div><span data-status class="shrink-0">${status(b)}</span></div>
+            <div class="flex flex-wrap gap-1">${classChip(b)} ${novellaChip(b)} ${contentIcons(b)} ${b.missing ? `<span class="chip-pending">${esc(b.missing)}</span>` : ""}</div>
             ${b.missing ? `<div class="flex flex-wrap items-center gap-2"><button type="button" data-wish class="btn-secondary py-1 text-sm" ${b.asked ? "disabled" : ""}>${b.asked ? "On the wishlist" : "Request it"}</button>${queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}<span data-libby="${b.id}" class="flex flex-wrap gap-1"></span></div>`
               : queueOn && !b.my_status ? `<button type="button" data-queue class="btn-secondary py-1 text-sm">＋ Nightstand</button>` : ""}
           </div></li>`).join("")}</ol>`;
@@ -104,7 +106,8 @@ async function renderOne(view, state, name) {
     }
     const add = e.target.closest("[data-queue]");
     if (add && (await attempt(() => post("/api/queue", { book_id: id })))) {
-      add.outerHTML = `<span class="chip-cat">On your Nightstand</span>`;
+      li.querySelector("[data-status]").innerHTML = `<span class="chip-cat">Nightstand</span>`;
+      add.remove();
       toast("Added to your Nightstand", false, { label: "View Nightstand", href: "#/queue" });
     }
   };
