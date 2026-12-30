@@ -44,8 +44,10 @@ func TestWasTheLevelRight(t *testing.T) {
 	add("The Far Shore", 0, "deep: test-model", 3)
 	add("Salt Letters", 1, "test-model", 90)
 	add("Night Ferry", 3, "manual: admin", 2)
-	add("Spring Tide", -1, "", 2)                   // not rated yet
-	add("The Iron Quay", 1, "test-model", -1)       // not read
+	add("Spring Tide", -1, "", 2)             // not rated yet
+	add("The Iron Quay", 1, "test-model", -1) // not read by the parent, only by the child
+	_ = st.Enqueue(child.ID, ids["The Iron Quay"])
+	st.DB.MustExec(`UPDATE queue_items SET status = 'finished' WHERE book_id = ?`, ids["The Iron Quay"])
 	st.DB.MustExec(`UPDATE books SET approved = 1`) // for the child as well
 	asked := func(who *client, path, field string) string {
 		t.Helper()
@@ -68,6 +70,9 @@ func TestWasTheLevelRight(t *testing.T) {
 		}
 		if got := asked(kid, "/api/home", "ask_levels"); got != "" {
 			t.Errorf("%s: a child is asked about %q", when, got)
+		}
+		if n := len(st.LevelsToAsk(child, "", 9)); n != 0 {
+			t.Errorf("%s: %d books to ask a child about", when, n)
 		}
 	}
 	want("three books read", "Low Water 2, The Far Shore 0", "Low Water 2, The Far Shore 0, Salt Letters 1")

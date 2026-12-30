@@ -91,6 +91,13 @@ func TestUploadIsCheckedWithHardcover(t *testing.T) {
 		t.Fatalf("Calibre was not fixed: %v", cal.book)
 	}
 
+	// The file and its name have another series and number: Hardcover knows better.
+	cal.book["title"], cal.book["series"] = "Moon Files 7", ""
+	body, ct := multipartBody(nil, [][2]string{{"Moon_Files_7_Cinder_-_Marissa_Meyer.epub", "PK"}})
+	if _, r = postForm(t, admin, "/api/upload/ebook", body, ct); r["status"] != "matched" || cal.book["title"] != "Cinder" || cal.book["series"] != "The Lunar Chronicles" || cal.book["series_index"] != 1.0 {
+		t.Fatalf("the place in the file's name won over Hardcover's: %v, %v", r, cal.book)
+	}
+
 	cal.book["title"] = "Some Other Book"
 	cal.book["authors"] = "Someone Else"
 	r = uploadJSON(t, admin)

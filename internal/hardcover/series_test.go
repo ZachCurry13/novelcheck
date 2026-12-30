@@ -28,7 +28,8 @@ func TestSeriesInEnglish(t *testing.T) {
 		{"book_id": 12, "title": "Salt Letters, a Workbook"` + eng + `, {"book_id": 21, "title": "Night Ferry", "cached_image": {"url": "https://img.example/ferry.jpg"}` + eng + `,
 		{"book_id": 21, "title": "The Night Ferry"` + eng + `, {"book_id": 21, "title": "Die Nachtfähre"` + ger + `, {"book_id": 31, "title": "Maré Viva"` + por + `,
 		{"book_id": 32, "title": "Spring Tide"` + eng + `, {"book_id": 41, "title": "Verão"` + por + `, {"book_id": 41, "title": "Verão "` + ger + `,
-		{"book_id": 45, "title": "Porto de papel"` + por + `, {"book_id": 45, "title": "The Paper Harbor", "language": null}, {"book_id": 51, "title": "Marina"` + por + `,
+		{"book_id": 45, "title": "Porto de papel"` + por + `, {"book_id": 45, "title": "Papierhafen"` + ger + `,
+		{"book_id": 45, "title": "Papierhafen", "language": null}, {"book_id": 45, "title": "The Paper Harbor", "language": null}, {"book_id": 51, "title": "Marina"` + por + `,
 		{"book_id": 51, "title": "Marina", "language": null}, {"book_id": 61, "title": " "` + eng + `, {"book_id": 61, "title": "Niedrigwasser"` + ger + `]}}`
 	languages := editions
 	answer := second
@@ -69,7 +70,7 @@ func TestSeriesInEnglish(t *testing.T) {
 		}
 		return strings.Join(got, "; ")
 	}
-	want := "1 Salt Letters (Cartas de sal); 2 Night Ferry (Die Nachtfähre, A balsa da noite); 3 Spring Tide (Maré Viva); 4  (Verão, Verão); 4.5 The Paper Harbor (Porto de papel); 5 Marina (Marina); 6 Low Water (Niedrigwasser)"
+	want := "1 Salt Letters (Cartas de sal); 2 Night Ferry (Die Nachtfähre, A balsa da noite); 3 Spring Tide (Maré Viva); 4  (Verão, Verão); 4.5 The Paper Harbor (Porto de papel, Papierhafen); 5 Marina (Marina); 6 Low Water (Niedrigwasser)"
 	if got := ask(); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
@@ -93,5 +94,28 @@ func TestSeriesInEnglish(t *testing.T) {
 		if got := ask(); got != x.want || refused != x.refused {
 			t.Errorf("%s: %s, refused %v\nwant %s, %v", x.what, got, refused, x.want, x.refused)
 		}
+	}
+}
+
+// The editions are asked for 20 books at a time: much read books have hundreds of them, and an answer holds no more than 1,000.
+func TestLanguagesInParts(t *testing.T) {
+	var asked []int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_, ids, _ := strings.Cut(string(raw), "_in: [")
+		ids, _, _ = strings.Cut(ids, "]")
+		asked = append(asked, len(strings.Split(ids, ",")))
+		io.WriteString(w, `{"data": {"editions": [{"book_id": 44, "title": "Low Water"}]}}`)
+	}))
+	defer srv.Close()
+	old := MinGap
+	MinGap = 0
+	defer func() { MinGap = old }()
+	rows := make([]seriesRow, 45)
+	for i := range rows {
+		rows[i].Book.ID = i
+	}
+	if err := (&Client{Token: "parts", URL: srv.URL}).languages(context.Background(), rows); err != nil || fmt.Sprint(asked) != "[20 20 5]" || len(rows[44].unmarked) != 1 {
+		t.Errorf("%v, asked for %v books, the last one has %v", err, asked, rows[44].unmarked)
 	}
 }

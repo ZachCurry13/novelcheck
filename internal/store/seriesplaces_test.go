@@ -35,6 +35,7 @@ func TestSettleSeries(t *testing.T) {
 	keeper := add(cat, "The lantern keeper", main, 1.7) // the novella
 	alone := add(cat, "Winter at Fallow House", "", 0)  // Calibre has no series for it
 	add(cat, "Salt Letters", logs, 1)
+	add(cat, "Low Water", logs, 7.5) // Hardcover has another number for it, and the series in front
 	ferry := add(looked, "A Balsa da Noite", logs, 2)
 	tide := add(looked, "Maré Viva", logs, 3)
 	guard := add(looked, "O Guarda do Farol", logs, 4)
@@ -60,6 +61,7 @@ func TestSettleSeries(t *testing.T) {
 		{Position: 6.7, Title: "Nine Summers"},
 		{Position: 7, Title: "The Breakwater", Foreign: []string{"O quebra-mar"}},
 		{Position: 8, Foreign: []string{"Verão"}},
+		{Position: 7.6, Title: "Tidewater: The Lost Logs: Low Water"},
 	}
 	for range 2 { // the second time changes nothing
 		st.SettleSeries(logs, me, list)
@@ -74,7 +76,7 @@ func TestSettleSeries(t *testing.T) {
 		want := "Tidewater #1 = The Glass Harbor, Tidewater #2 = The Iron Quay, The Lost Logs #1 = Salt Letters, The Lost Logs #2 = Night Ferry, " +
 			"The Lost Logs #3 = Spring Tide, The Lost Logs #4 = The lantern keeper, The Lost Logs #5 = Winter at Fallow House, " +
 			"The Lost Logs #6 = Só em Português, The Lost Logs #6.5 = Neun Sommer, The Lost Logs #6.6 = The Paper Orchard, " +
-			"The Lost Logs #6.7 = Nine Summers, The Lost Logs #7 = Outra Coisa"
+			"The Lost Logs #6.7 = Nine Summers, The Lost Logs #7 = Outra Coisa, The Lost Logs #7.5 = Low Water"
 		if s := strings.Join(got, ", "); err != nil || s != want {
 			t.Fatalf("%v\n%s\nwant\n%s", err, s, want)
 		}
@@ -116,7 +118,7 @@ func TestSettleSeries(t *testing.T) {
 	}
 	// Hardcover had nothing to say this time: what it said before stays.
 	st.SettleSeries(logs, me, nil)
-	if _, books, _ := st.SeriesInOrder(logs, u); len(books) != 12 || books[5].ID != keeper {
+	if _, books, _ := st.SeriesInOrder(logs, u); len(books) != 13 || books[5].ID != keeper {
 		t.Errorf("no answer: %d books", len(books))
 	}
 	// Later its list counts the novella another way.

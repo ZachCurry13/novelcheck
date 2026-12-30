@@ -27,7 +27,7 @@ func TestIdentifyHelpers(t *testing.T) {
 	st := &store.Store{DB: conn}
 	cat, _ := st.EnsureCatalog(store.CalibreCatalogName, "calibre")
 	for title, want := range map[string]bool{"_OceanofPDF.com_My_Merry_Mistake": true, "Unknown": true, "x.epub": true, "Emma": false, "The Gunslinger": false,
-		"q27k4ab8s91mvvx3cd0pqrz5t6": true, "8f14e45f-ceea-467f-a0e6-7d5b1c2a3f40": true, "Fahrenheit451": false, "Antidisestablishmentarianism": false, "Area 51 and Unit 731 in 1945": false} {
+		"q27k4ab8s91mvvx3cd0pqrz5t6": true, "8f14e45f-ceea-467f-a0e6-7d5b1c2a3f40": true, "Fahrenheit451": false, "K9B4": false, "Antidisestablishmentarianism": false, "Area 51 and Unit 731 in 1945": false} {
 		if looksOff(title) != want {
 			t.Errorf("looksOff(%q) = %v", title, !want)
 		}
@@ -36,6 +36,18 @@ func TestIdentifyHelpers(t *testing.T) {
 		_ = st.AddCopy(cat, id, "/c/"+title, "epub", title)
 		if got := slices.Contains(st.IdentifyCandidates(50), id); got != want {
 			t.Errorf("%q: its pages are read %v", title, got)
+		}
+	}
+	right, _ := st.UpsertBook("Low Water", "Mara Ellison", "", "")
+	other, _ := st.UpsertBook("Spring Tide", "Mara Ellison", "", "")
+	none, _ := st.UpsertBook("Night Ferry", "Mara Ellison", "", "")
+	st.SaveIdentity(right, "Low Water", "Mara Ellison", "")
+	st.SaveIdentity(other, "Tidewater", "Mara Ellison", "")
+	st.SaveIdentity(none, "", "", "")
+	st.ForgetUnsaid()
+	for id, want := range map[int64]bool{right: true, other: false, none: false} {
+		if _, read := st.IdentityOf(id); read != want {
+			t.Errorf("book %d: what its pages say is still known %v", id, read)
 		}
 	}
 	if !printedIn("... THE GUNSLINGER by Stephen King ...", "The Gunslinger") || printedIn("a story about a cat", "The Gunslinger") {

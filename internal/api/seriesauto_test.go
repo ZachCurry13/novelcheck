@@ -87,7 +87,9 @@ func TestSeriesCompletedByItself(t *testing.T) {
 	}
 	want := func(when, requests, books string) {
 		t.Helper()
-		server.FillSeries(context.Background())
+		if answered := server.FillSeries(context.Background()); answered == (requests == "Tidewater") { // the round that found Hardcover down
+			t.Errorf("%s: Hardcover answered: %v", when, answered)
+		}
 		if got := strings.Join(asked, ", "); got != requests {
 			t.Fatalf("%s: asked for %q, want %q", when, got, requests)
 		}

@@ -54,25 +54,34 @@ func TestTheNameOfASeriesIsNoTitle(t *testing.T) {
 	text := b.text
 	b.text = wordsOf(1)
 	b.have("Tidewater", "Mara Ellison", "", "Tidewater", 1, "TIDEWATER<br/>Mara Ellison", "")
-	b.label, b.text = "Tidewater", wordsOf(2)
-	ferry := b.have("Night Ferry", "Mara Ellison", "", "", 0, "TIDEWATER<br/>THE LOST LOGS<br/>NIGHT FERRY<br/>Mara Ellison", "")
-	book, _ := b.s.Store.BookByID(ferry, nil)
-	if _, _, said := b.s.FixWrongFile(context.Background(), book); said != deepread.FileAgrees {
-		t.Errorf("both titles are on the title page: %v", said)
+	for i, x := range []struct {
+		title, label, pages string
+		want                deepread.FileVerdict
+	}{
+		{"Night Ferry", "Tidewater", "TIDEWATER<br/>THE LOST LOGS<br/>NIGHT FERRY<br/>Mara Ellison", deepread.FileAgrees}, // both titles are on the title page
+		{"Spring Tide", "Tidewater", "TIDEWATER<br/>Mara Ellison", deepread.FileUnsure},                                   // nothing in the file says that it is Spring Tide
+		{"The Lost Logs", "The Slack Tide", "THE LOST LOGS<br/>THE SLACK TIDE<br/>Mara Ellison", deepread.FileIs},         // filed under the name of its series
+	} {
+		b.label, b.text = x.label, wordsOf(uint64(10+i))
+		book, _ := b.s.Store.BookByID(b.have(x.title, "Mara Ellison", "", "", 0, x.pages, ""), nil)
+		if _, _, said := b.s.FixWrongFile(context.Background(), book); said != x.want {
+			t.Errorf("%q in a file that calls itself %q: %v, want %v", x.title, x.label, said, x.want)
+		}
 	}
 	b.label = ""
 	gap, _ := b.s.Store.UpsertBook("Low Water", "Mara Ellison", "", "")
 	list, _ := b.s.Store.EnsureCatalog(store.LookedUpCatalog, "custom")
 	_ = b.s.Store.AddCopy(list, gap, "series:Low Water", "list", "") // on the series page, not in the library
 	for _, x := range []struct {
-		what, pages, says, text, want string
+		what, author, pages, says, text, want string
 	}{
-		{"only the series' name", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(3), code},
-		{"the same text", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(1), "Tidewater"},
-		{"a book that is only known of", "TIDEWATER<br/>LOW WATER<br/>Mara Ellison", "Low Water", text, "Low Water"},
+		{"only the series' name", "Mara Ellison", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(3), code},
+		{"and Calibre has no author", "Unknown", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(4), code},
+		{"the same text", "Mara Ellison", "TIDEWATER<br/>Mara Ellison", "Tidewater", wordsOf(1), "Tidewater"},
+		{"a book that is only known of", "Mara Ellison", "TIDEWATER<br/>LOW WATER<br/>Mara Ellison", "Low Water", text, "Low Water"},
 	} {
 		b.answer, b.text = `{"title": "`+x.says+`", "author": "Mara Ellison", "certain": true}`, x.text
-		id := b.have(code, "Mara Ellison", "", "", 0, x.pages, "")
+		id := b.have(code, x.author, "", "", 0, x.pages, "")
 		if done := b.s.nameFromPages(context.Background(), id); done != (x.want != code) || b.shelf.books[len(b.shelf.books)-1]["title"] != x.want {
 			t.Errorf("%s: %v, %v", x.what, done, b.shelf.books[len(b.shelf.books)-1])
 		}
