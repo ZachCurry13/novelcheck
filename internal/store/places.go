@@ -24,11 +24,12 @@ type SyncedPlace struct {
 	Device   string `db:"device"`
 	BookID   int64  `db:"book_id"`
 	Title    string `db:"title"`
+	At       int64  `db:"updated_at"`
 }
 
 // PlacesSince lists the files a person synced a place in since a time (Unix), the newest first.
 func (s *Store) PlacesSince(userID, since int64) (out []SyncedPlace) {
-	_ = s.DB.Select(&out, `SELECT p.document, p.device, d.book_id, b.title FROM kosync_progress p JOIN `+docsSQL+` d ON d.document = p.document
+	_ = s.DB.Select(&out, `SELECT p.document, p.device, d.book_id, b.title, p.updated_at FROM kosync_progress p JOIN `+docsSQL+` d ON d.document = p.document
 		JOIN books b ON b.id = d.book_id WHERE p.user_id = ? AND p.updated_at >= ? ORDER BY p.updated_at DESC`, userID, userID, since)
 	return out
 }

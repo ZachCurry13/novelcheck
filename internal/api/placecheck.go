@@ -29,7 +29,8 @@ func (s *Server) writePlaceCheck(b *strings.Builder) {
 			}
 		}
 		for _, p := range s.Store.PlacesSince(u.ID, time.Now().AddDate(0, -2, 0).Unix()) {
-			try(p, p.Document, s.Store.DeviceName(u.ID, p.Device), store.IsXteinkSync(p.Device))
+			// The day tells an old copy from the one being read.
+			try(p, p.Document, s.Store.DeviceName(u.ID, p.Device)+", last read "+time.Unix(p.At, 0).UTC().Format(time.DateTime), store.IsXteinkSync(p.Device))
 			if file, _ := s.fileOf("", p.BookID); file != "" {
 				try(p, s.Store.FingerprintOf(file), "a new copy on an Xteink", true)
 			}
